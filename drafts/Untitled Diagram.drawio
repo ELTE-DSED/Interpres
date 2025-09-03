@@ -1,0 +1,129 @@
+<mxfile host="Electron" agent="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) draw.io/28.1.2 Chrome/138.0.7204.243 Electron/37.4.0 Safari/537.36" version="28.1.2">
+  <diagram name="Page-1" id="yuF-oPBNWlht2OTsIwXK">
+    <mxGraphModel dx="2276" dy="1033" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="BqG_H8EG2vpv_ankxj_A-10" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" parent="1" source="BqG_H8EG2vpv_ankxj_A-1" target="BqG_H8EG2vpv_ankxj_A-9" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="BqG_H8EG2vpv_ankxj_A-1" value="" style="rounded=1;whiteSpace=wrap;html=1;" parent="1" vertex="1">
+          <mxGeometry x="-40" y="160" width="200" height="480" as="geometry" />
+        </mxCell>
+        <mxCell id="BqG_H8EG2vpv_ankxj_A-14" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" parent="1" source="BqG_H8EG2vpv_ankxj_A-2" target="BqG_H8EG2vpv_ankxj_A-13" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="BqG_H8EG2vpv_ankxj_A-2" value="Vector DB" style="rounded=1;whiteSpace=wrap;html=1;" parent="1" vertex="1">
+          <mxGeometry x="240" y="480" width="120" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="BqG_H8EG2vpv_ankxj_A-18" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" parent="1" source="BqG_H8EG2vpv_ankxj_A-3" target="BqG_H8EG2vpv_ankxj_A-17" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="BqG_H8EG2vpv_ankxj_A-3" value="LLM" style="rounded=1;whiteSpace=wrap;html=1;" parent="1" vertex="1">
+          <mxGeometry x="640" y="370" width="120" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="BqG_H8EG2vpv_ankxj_A-8" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" parent="1" source="BqG_H8EG2vpv_ankxj_A-7" target="BqG_H8EG2vpv_ankxj_A-1" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="BqG_H8EG2vpv_ankxj_A-7" value="Image of&amp;nbsp;&lt;div&gt;Medieval&lt;/div&gt;&lt;div&gt;transcipt&lt;/div&gt;" style="whiteSpace=wrap;html=1;aspect=fixed;" parent="1" vertex="1">
+          <mxGeometry x="-480" y="360" width="80" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="BqG_H8EG2vpv_ankxj_A-11" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" parent="1" source="BqG_H8EG2vpv_ankxj_A-9" target="BqG_H8EG2vpv_ankxj_A-2" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="BqG_H8EG2vpv_ankxj_A-9" value="text" style="rounded=0;whiteSpace=wrap;html=1;" parent="1" vertex="1">
+          <mxGeometry x="240" y="370" width="120" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="BqG_H8EG2vpv_ankxj_A-13" value="related documents&lt;div&gt;(context)&lt;/div&gt;" style="rounded=0;whiteSpace=wrap;html=1;" parent="1" vertex="1">
+          <mxGeometry x="440" y="480" width="120" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="BqG_H8EG2vpv_ankxj_A-15" value="" style="endArrow=classic;html=1;rounded=0;" parent="1" source="BqG_H8EG2vpv_ankxj_A-9" target="BqG_H8EG2vpv_ankxj_A-3" edge="1">
+          <mxGeometry width="50" height="50" relative="1" as="geometry">
+            <mxPoint x="470" y="320" as="sourcePoint" />
+            <mxPoint x="520" y="270" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="BqG_H8EG2vpv_ankxj_A-16" value="" style="endArrow=classic;html=1;rounded=0;" parent="1" source="BqG_H8EG2vpv_ankxj_A-13" target="BqG_H8EG2vpv_ankxj_A-3" edge="1">
+          <mxGeometry width="50" height="50" relative="1" as="geometry">
+            <mxPoint x="700" y="410" as="sourcePoint" />
+            <mxPoint x="980" y="410" as="targetPoint" />
+            <Array as="points">
+              <mxPoint x="700" y="510" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="BqG_H8EG2vpv_ankxj_A-17" value="Translated transcipt&lt;div&gt;(English)&lt;/div&gt;" style="whiteSpace=wrap;html=1;aspect=fixed;" parent="1" vertex="1">
+          <mxGeometry x="840" y="360" width="80" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="BqG_H8EG2vpv_ankxj_A-19" value="Segmentation&lt;div&gt;(Kraken)&lt;/div&gt;" style="whiteSpace=wrap;html=1;aspect=fixed;" parent="1" vertex="1">
+          <mxGeometry x="20" y="180" width="80" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="BqG_H8EG2vpv_ankxj_A-20" value="OCR Model&lt;div&gt;(TrOCR)&lt;/div&gt;" style="whiteSpace=wrap;html=1;aspect=fixed;" parent="1" vertex="1">
+          <mxGeometry x="20" y="360" width="80" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="BqG_H8EG2vpv_ankxj_A-22" value="Correct OCR&lt;div&gt;model&lt;/div&gt;&lt;div&gt;(ByT5)&lt;/div&gt;" style="whiteSpace=wrap;html=1;aspect=fixed;" parent="1" vertex="1">
+          <mxGeometry x="20" y="540" width="80" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="BqG_H8EG2vpv_ankxj_A-24" value="" style="endArrow=classic;html=1;rounded=0;" parent="1" source="BqG_H8EG2vpv_ankxj_A-19" target="BqG_H8EG2vpv_ankxj_A-20" edge="1">
+          <mxGeometry width="50" height="50" relative="1" as="geometry">
+            <mxPoint x="290" y="220" as="sourcePoint" />
+            <mxPoint x="340" y="170" as="targetPoint" />
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="BqG_H8EG2vpv_ankxj_A-25" value="" style="endArrow=classic;html=1;rounded=0;" parent="1" source="BqG_H8EG2vpv_ankxj_A-20" target="BqG_H8EG2vpv_ankxj_A-22" edge="1">
+          <mxGeometry width="50" height="50" relative="1" as="geometry">
+            <mxPoint x="-110" y="330" as="sourcePoint" />
+            <mxPoint x="10" y="360" as="targetPoint" />
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="2l0dsBE2C23Wqask6rtz-1" value="Finetuning ByT5 model from Google" style="text;html=1;align=center;verticalAlign=middle;resizable=0;points=[];autosize=1;strokeColor=none;fillColor=none;" parent="1" vertex="1">
+          <mxGeometry x="-460" y="758" width="220" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="2l0dsBE2C23Wqask6rtz-2" value="Improvement 2: There is a lot of styles of transcript,&lt;div&gt;and there is a lot of available TrOCR for each type of script too&lt;/div&gt;&lt;div&gt;-&amp;gt; Create a CNN classification for recognizing the type of script first, then using the suitable&lt;/div&gt;&lt;div&gt;TrOCR (and train the suitable Correct OCR)&lt;/div&gt;" style="text;html=1;align=center;verticalAlign=middle;resizable=0;points=[];autosize=1;strokeColor=none;fillColor=none;" parent="1" vertex="1">
+          <mxGeometry x="-620" y="170" width="510" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="2l0dsBE2C23Wqask6rtz-3" value="" style="endArrow=none;dashed=1;html=1;dashPattern=1 3;strokeWidth=2;rounded=0;" parent="1" source="2l0dsBE2C23Wqask6rtz-4" target="BqG_H8EG2vpv_ankxj_A-22" edge="1">
+          <mxGeometry width="50" height="50" relative="1" as="geometry">
+            <mxPoint x="110" y="740" as="sourcePoint" />
+            <mxPoint x="80" y="740" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="2l0dsBE2C23Wqask6rtz-4" value="Improvement 1: Using a correct model to improve the&amp;nbsp;&lt;div&gt;accuracy of the OCR block&lt;/div&gt;" style="text;html=1;align=center;verticalAlign=middle;resizable=0;points=[];autosize=1;strokeColor=none;fillColor=none;" parent="1" vertex="1">
+          <mxGeometry x="65" y="753" width="310" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="2l0dsBE2C23Wqask6rtz-5" value="" style="endArrow=none;dashed=1;html=1;dashPattern=1 3;strokeWidth=2;rounded=0;" parent="1" target="2l0dsBE2C23Wqask6rtz-2" edge="1">
+          <mxGeometry width="50" height="50" relative="1" as="geometry">
+            <mxPoint x="-240" y="400" as="sourcePoint" />
+            <mxPoint x="230" y="700" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="2l0dsBE2C23Wqask6rtz-6" value="" style="endArrow=classic;html=1;rounded=0;" parent="1" source="2l0dsBE2C23Wqask6rtz-4" target="2l0dsBE2C23Wqask6rtz-1" edge="1">
+          <mxGeometry width="50" height="50" relative="1" as="geometry">
+            <mxPoint x="-370" y="690" as="sourcePoint" />
+            <mxPoint x="-320" y="640" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="2l0dsBE2C23Wqask6rtz-7" value="Improvement 1.1: Using PEFT, LoRA for finetuning" style="text;html=1;align=center;verticalAlign=middle;resizable=0;points=[];autosize=1;strokeColor=none;fillColor=none;" parent="1" vertex="1">
+          <mxGeometry x="-240" y="960" width="290" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="2l0dsBE2C23Wqask6rtz-8" value="" style="endArrow=none;dashed=1;html=1;dashPattern=1 3;strokeWidth=2;rounded=0;" parent="1" source="2l0dsBE2C23Wqask6rtz-7" target="2l0dsBE2C23Wqask6rtz-1" edge="1">
+          <mxGeometry width="50" height="50" relative="1" as="geometry">
+            <mxPoint x="-530" y="650" as="sourcePoint" />
+            <mxPoint x="150" y="890" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="k4SBkthofAMKY3Dw0AIy-1" value="Synthetic dataset from medieval dataset using Gemini" style="text;html=1;align=center;verticalAlign=middle;resizable=0;points=[];autosize=1;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="-630" y="920" width="310" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="k4SBkthofAMKY3Dw0AIy-3" value="" style="endArrow=classic;html=1;rounded=0;" edge="1" parent="1" source="2l0dsBE2C23Wqask6rtz-1" target="k4SBkthofAMKY3Dw0AIy-1">
+          <mxGeometry width="50" height="50" relative="1" as="geometry">
+            <mxPoint x="115" y="770" as="sourcePoint" />
+            <mxPoint x="-190" y="770" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
