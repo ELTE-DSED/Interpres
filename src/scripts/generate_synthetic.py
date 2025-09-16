@@ -1,12 +1,9 @@
-import io
 import os
-import time
 import logging
-from google import genai
-from google.genai import types
-from datasets import load_dataset
+from datasets import load_dataset, Dataset, concatenate_datasets
 from huggingface_hub.hf_api import HfFolder
 from dotenv import load_dotenv
+from openai import OpenAI
 
 # Configure logging
 logging.basicConfig(
@@ -14,19 +11,6 @@ logging.basicConfig(
     format='%(asctime)s - %(levelname)s - %(message)s'
 )
 logger = logging.getLogger(__name__)
-
-def send_request(client, model, prompt: str, config = {}) -> str:
-    response = client.models.generate_content(
-        model=model,
-        contents=[prompt],
-        config=config
-    )
-
-    return response.text
-
-def get_balanced_client(curr_key_id, all_keys):
-    api_key = all_keys[curr_key_id]
-    return genai.Client(api_key=api_key), (curr_key_id + 1) % len(all_keys)
 
 SYSTEM_PROMPT = """
 You are a text corruption assistant specializing in historical manuscripts.  
@@ -54,25 +38,30 @@ Input: <text>
 
 if __name__ == "__main__":
     load_dotenv()
+    HfFolder.save_token(os.getenv("HF_TOKEN"))
+
+    hf_repo_name = 'wnkh/medieval-synthetic-wrong-text-10k'
+    try:
+        existing_dataset = load_dataset(hf_repo_name, split='train')
+        logger.info(f"Loaded existing dataset from hub, {len(existing_dataset)} rows found.")
+    except Exception:
+        existing_dataset = Dataset.from_list([])
+        logger.info("No existing dataset found. Starting fresh.")
+
     split = 'train'
-    start_idx = 0
-    end_idx = 100
-    # DATASET_NAME = 'CATMuS/medieval'
-    DATASET_NAME = 'CATMuS/medieval-samples'
-    GEMINI_MODEL = 'gemini-2.0-flash'
+    start_idx = 10
+    end_idx = 1_000
+
+    client = OpenAI(
+        api_key=os.getenv("OPENAI_API_KEY"),
+        base_url=os.getenv("OPENAI_BASE_URL"),
+    )
 
     logger.info("Setting up and loading dataset...")
+    dataset = load_dataset('CATMuS/medieval', split=f'{split}[{start_idx}:{end_idx}]')
+    logger.info("Dataset loaded!")
 
-    HfFolder.save_token(os.getenv("HF_TOKEN"))
-    dataset = load_dataset(DATASET_NAME, split=f'{split}[{start_idx}:{end_idx}]')
-    api_keys = os.getenv("GOOGLE_API_KEYS").split(",")
-
-    client, curr_key_id = get_balanced_client(curr_key_id=0, all_keys=api_keys)
-    print(api_keys)
-
-    logger.info("Setup complete!")
-
-    synthetics = [None] * len(dataset)
+    synthetics = []
 
     for idx, row in enumerate(dataset):
         prompt = BASE_PROMPT\
@@ -82,19 +71,23 @@ if __name__ == "__main__":
                 .replace('<region>', row['region'])\
                 .replace('<text>', row['text'])
 
-        ok = False
-        while not ok:
-            try:
-                response = send_request(client, GEMINI_MODEL, prompt, config=types.GenerateContentConfig(system_instruction=SYSTEM_PROMPT))
-                ok = True
-                logger.info(f"Generated synthetic for {split} {idx} row")
-            except Exception as e:
-                logger.error(f"Error generating synthetic for {split} {idx} row: {e}")
-                client, curr_key_id = get_balanced_client(curr_key_id=curr_key_id, all_keys=api_keys)
-            finally:
-                time.sleep(5)
+        completion = client.chat.completions.create(
+            model=os.getenv("OPENAI_MODEL"),
+            messages=[
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": prompt}
+            ],
+        )
 
-        synthetics[idx] = response
+        new_row = row.copy()
+        new_row["synthetic_wrong_text"] = completion.choices[0].message.content
+        synthetics.append(new_row)
 
-    dataset.add_column('synthetic', synthetics)
-    dataset.save_to_disk(f'{DATASET_NAME}-synthetic-{split}-{start_idx}-{end_idx}')
+    dataset = Dataset.from_list(synthetics)
+    dataset = dataset.remove_columns(
+        [col for col in dataset.column_names if col not in ["text", "synthetic_wrong_text"]]
+    )
+    dataset = concatenate_datasets([existing_dataset, dataset])
+    dataset.push_to_hub(hf_repo_name, split='train', private=False)
+
+    logger.info("All samples processed and uploaded!")
