@@ -128,7 +128,7 @@ def load_and_validate_dataset(dataset_id: str, split: str = "train") -> pd.DataF
     df = hf_dataset.to_pandas()
     
     # Validate required columns
-    required_columns = ['syncthetic_wrong_text', 'text']
+    required_columns = ['synthetic_wrong_text', 'text']
     missing_columns = [col for col in required_columns if col not in df.columns]
     if missing_columns:
         raise ValueError(f"Missing required columns: {missing_columns}")
@@ -137,12 +137,12 @@ def load_and_validate_dataset(dataset_id: str, split: str = "train") -> pd.DataF
     logger.info(f"Dataset loaded successfully:")
     logger.info(f"  - Total samples: {len(df):,}")
     logger.info(f"  - Columns: {list(df.columns)}")
-    logger.info(f"  - Average OCR length: {df['syncthetic_wrong_text'].str.len().mean():.1f} chars")
+    logger.info(f"  - Average OCR length: {df['synthetic_wrong_text'].str.len().mean():.1f} chars")
     logger.info(f"  - Average target length: {df['text'].str.len().mean():.1f} chars")
     
     # Remove any null values
     initial_len = len(df)
-    df = df.dropna(subset=['syncthetic_wrong_text', 'text'])
+    df = df.dropna(subset=['synthetic_wrong_text', 'text'])
     if len(df) < initial_len:
         logger.warning(f"Removed {initial_len - len(df)} samples with null values")
     
@@ -174,7 +174,7 @@ def prepare_ocr_correction_dataset(
     def preprocess_function(examples):
         """Tokenize and format examples for ByT5."""
         # Add task prefix to inputs (as used in T5 training)
-        inputs = [config.task_prefix + text for text in examples['syncthetic_wrong_text']]
+        inputs = [config.task_prefix + text for text in examples['synthetic_wrong_text']]
         targets = examples['text']
 
         # Tokenize inputs
