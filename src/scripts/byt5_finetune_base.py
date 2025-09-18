@@ -6,7 +6,7 @@ import datetime
 import csv
 from typing import List, Dict, Tuple, Optional
 from dataclasses import dataclass
-
+from datasets import load_dataset
 import numpy as np
 import pandas as pd
 import torch
@@ -38,7 +38,7 @@ logger = logging.getLogger(__name__)
 
 # Model and training configuration
 MODEL_NAME = "google/byt5-small"
-DATASET_PATH = ''
+DATASET_PATH = 'wnkh/medieval-synthetic-wrong-text-10k'
 OUTPUT_DIR = './byt5-ocr-correction'
 MAX_SEQUENCE_LENGTH = 128
 TASK_PREFIX = "correct OCR: "
@@ -71,7 +71,6 @@ TRAINING_CONFIG = {
 @dataclass
 class OCRDatasetConfig:
     """Configuration for OCR correction dataset processing."""
-    csv_separator: str = ';'
     train_ratio: float = 0.8
     validation_ratio: float = 0.1
     test_ratio: float = 0.1
@@ -108,30 +107,28 @@ def setup_device_and_seed(seed: int = 42) -> str:
     return str(device)
 
 
-def load_and_validate_dataset(dataset_path: str) -> pd.DataFrame:
+def load_and_validate_dataset(dataset_id: str, split: str = "train") -> pd.DataFrame:
     """
-    Load and validate the OCR correction dataset.
+    Load and validate the OCR correction dataset from Hugging Face Hub.
     
     Args:
-        dataset_path (str): Path to the CSV dataset file
+        dataset_id (str): Hugging Face dataset identifier (e.g., "wnkh/ocr_dataset")
+        split (str): Which split to load (default: "train")
         
     Returns:
         pd.DataFrame: Validated dataset
         
     Raises:
-        FileNotFoundError: If dataset file doesn't exist
         ValueError: If required columns are missing
     """
-    logger.info(f"Loading dataset from: {dataset_path}")
+    logger.info(f"Loading dataset from Hugging Face: {dataset_id} [{split}]")
     
-    if not os.path.exists(dataset_path):
-        raise FileNotFoundError(f"Dataset file not found: {dataset_path}")
-    
-    # Load dataset with proper encoding for medieval characters
-    df = pd.read_csv(dataset_path, sep=';', encoding='utf-8')
+    # Load dataset from Hugging Face
+    hf_dataset = load_dataset(dataset_id, split=split)
+    df = hf_dataset.to_pandas()
     
     # Validate required columns
-    required_columns = ['ocr_prediction', 'text']
+    required_columns = ['syncthetic_wrong_text', 'text']
     missing_columns = [col for col in required_columns if col not in df.columns]
     if missing_columns:
         raise ValueError(f"Missing required columns: {missing_columns}")
@@ -140,12 +137,12 @@ def load_and_validate_dataset(dataset_path: str) -> pd.DataFrame:
     logger.info(f"Dataset loaded successfully:")
     logger.info(f"  - Total samples: {len(df):,}")
     logger.info(f"  - Columns: {list(df.columns)}")
-    logger.info(f"  - Average OCR length: {df['ocr_prediction'].str.len().mean():.1f} chars")
+    logger.info(f"  - Average OCR length: {df['syncthetic_wrong_text'].str.len().mean():.1f} chars")
     logger.info(f"  - Average target length: {df['text'].str.len().mean():.1f} chars")
     
     # Remove any null values
     initial_len = len(df)
-    df = df.dropna(subset=['ocr_prediction', 'text'])
+    df = df.dropna(subset=['syncthetic_wrong_text', 'text'])
     if len(df) < initial_len:
         logger.warning(f"Removed {initial_len - len(df)} samples with null values")
     
@@ -177,7 +174,7 @@ def prepare_ocr_correction_dataset(
     def preprocess_function(examples):
         """Tokenize and format examples for ByT5."""
         # Add task prefix to inputs (as used in T5 training)
-        inputs = [config.task_prefix + text for text in examples['ocr_prediction']]
+        inputs = [config.task_prefix + text for text in examples['syncthetic_wrong_text']]
         targets = examples['text']
 
         # Tokenize inputs
