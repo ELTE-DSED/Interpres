@@ -1,0 +1,42 @@
+{
+    "model_id": "medieval-data/trocr-medieval-semitextualis",
+    "dataset": "wnkh/medieval-latin/final",
+    "split": "test",
+    "total_samples": 2269,
+    "batch_size": 16,
+    "num_beams": 4,
+    "max_length": 160,
+    "timestamp": "2025-12-13T18:21:41.217159",
+    "metrics": {
+        "raw": {
+            "avg_cer": 0.2611285476426025,
+            "avg_wer": 0.7289974815038877,
+            "exact_match_count": 144,
+            "exact_match_rate": 6.346408109299251,
+            "bleu": 36.55552228545123,
+            "avg_edit_distance": 10.94050242397532,
+            "median_edit_distance": 7.0,
+            "total_samples": 2269
+        },
+        "normalized": {
+            "avg_cer": 0.235152426102832,
+            "avg_wer": 0.680501934870985,
+            "exact_match_count": 171,
+            "exact_match_rate": 7.536359629792861,
+            "bleu": 36.55552228545123,
+            "avg_edit_distance": 9.072719259585721,
+            "median_edit_distance": 6.0,
+            "total_samples": 2269
+        },
+        "cleaned": {
+            "avg_cer": 0.229142334747707,
+            "avg_wer": 0.6487271785340792,
+            "exact_match_count": 205,
+            "exact_match_rate": 9.034817100044073,
+            "bleu": 41.11336169005198,
+            "avg_edit_distance": 8.5385632437197,
+            "median_edit_distance": 6.0,
+            "total_samples": 2269
+        }
+    }
+}

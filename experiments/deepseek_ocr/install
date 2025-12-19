@@ -1,0 +1,8 @@
+uv pip install -U vllm
+uv pip install unsloth
+uv pip install transformers==4.56.2
+uv pip install --no-deps trl==0.22.2
+uv pip install jiwer
+uv pip install einops addict easydict
+uv pip install scipy
+uv pip install matplotlib

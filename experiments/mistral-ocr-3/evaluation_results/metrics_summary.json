@@ -1,0 +1,46 @@
+{
+  "model": "Mistral-OCR-3-Latest",
+  "jsonl_path": "mistral-ocr-3-latest-on-catmus-latin.jsonl",
+  "dataset": "wnkh/medieval-latin/final",
+  "split": "test",
+  "total_samples": 2269,
+  "predictions_found": 2269,
+  "missing_predictions": 0,
+  "missing_rate": 0.0,
+  "timestamp": "2025-12-19T21:29:03.536158",
+  "metrics": {
+    "raw": {
+      "avg_cer": 0.9230323364997709,
+      "avg_wer": 1.1299108696819053,
+      "exact_match_count": 12,
+      "exact_match_rate": 0.5288673424416042,
+      "bleu": 0.0,
+      "avg_edit_distance": 36.38695460555311,
+      "median_edit_distance": 29.0,
+      "total_samples": 2269,
+      "hallucinations": 1007
+    },
+    "normalized": {
+      "avg_cer": 0.888895280631071,
+      "avg_wer": 1.0968388167917051,
+      "exact_match_count": 12,
+      "exact_match_rate": 0.5288673424416042,
+      "bleu": 0.0,
+      "avg_edit_distance": 31.78360511238431,
+      "median_edit_distance": 26.0,
+      "total_samples": 2269,
+      "hallucinations": 1007
+    },
+    "cleaned": {
+      "avg_cer": 0.8475193965545195,
+      "avg_wer": 1.0868017918544604,
+      "exact_match_count": 17,
+      "exact_match_rate": 0.7492287351256061,
+      "bleu": 0.0,
+      "avg_edit_distance": 28.652269722344645,
+      "median_edit_distance": 25.0,
+      "total_samples": 2269,
+      "hallucinations": 1007
+    }
+  }
+}

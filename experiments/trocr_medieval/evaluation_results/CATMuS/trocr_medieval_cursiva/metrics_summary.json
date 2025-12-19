@@ -1,0 +1,42 @@
+{
+    "model_id": "medieval-data/trocr-medieval-cursiva",
+    "dataset": "wnkh/medieval-latin/final",
+    "split": "test",
+    "total_samples": 2269,
+    "batch_size": 16,
+    "num_beams": 4,
+    "max_length": 160,
+    "timestamp": "2025-12-13T18:08:58.688109",
+    "metrics": {
+        "raw": {
+            "avg_cer": 0.2655621022726752,
+            "avg_wer": 0.7276454082310065,
+            "exact_match_count": 99,
+            "exact_match_rate": 4.363155575143235,
+            "bleu": 32.46679154750991,
+            "avg_edit_distance": 10.00661084178052,
+            "median_edit_distance": 7.0,
+            "total_samples": 2269
+        },
+        "normalized": {
+            "avg_cer": 0.23128185522956538,
+            "avg_wer": 0.6751733064152577,
+            "exact_match_count": 126,
+            "exact_match_rate": 5.553107095636845,
+            "bleu": 32.46679154750991,
+            "avg_edit_distance": 8.044953724107536,
+            "median_edit_distance": 6.0,
+            "total_samples": 2269
+        },
+        "cleaned": {
+            "avg_cer": 0.22043524857649932,
+            "avg_wer": 0.6354705656491197,
+            "exact_match_count": 173,
+            "exact_match_rate": 7.624504186866461,
+            "bleu": 32.46679154750991,
+            "avg_edit_distance": 7.486557955046276,
+            "median_edit_distance": 6.0,
+            "total_samples": 2269
+        }
+    }
+}
