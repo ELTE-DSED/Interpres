@@ -1,3 +1,8 @@
 # Environment
 .venv/
+.DS_Store
 .env
+*data/
+**/__pycache__/
+
+**/surya/train/
