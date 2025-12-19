@@ -1,0 +1,42 @@
+{
+    "model_id": "medieval-data/trocr-medieval-humanistica",
+    "dataset": "wnkh/medieval-latin/final",
+    "split": "test",
+    "total_samples": 2269,
+    "batch_size": 16,
+    "num_beams": 4,
+    "max_length": 160,
+    "timestamp": "2025-12-13T17:39:36.093095",
+    "metrics": {
+        "raw": {
+            "avg_cer": 0.2986991748702189,
+            "avg_wer": 0.7735040660777507,
+            "exact_match_count": 114,
+            "exact_match_rate": 5.02423975319524,
+            "bleu": 64.34588841607616,
+            "avg_edit_distance": 12.320846187747907,
+            "median_edit_distance": 9.0,
+            "total_samples": 2269
+        },
+        "normalized": {
+            "avg_cer": 0.27363308787386864,
+            "avg_wer": 0.7393203279564615,
+            "exact_match_count": 134,
+            "exact_match_rate": 5.905685323931247,
+            "bleu": 100.00000000000004,
+            "avg_edit_distance": 10.327016306743058,
+            "median_edit_distance": 7.0,
+            "total_samples": 2269
+        },
+        "cleaned": {
+            "avg_cer": 0.2684753568531462,
+            "avg_wer": 0.7074429821773477,
+            "exact_match_count": 165,
+            "exact_match_rate": 7.271925958572058,
+            "bleu": 100.00000000000004,
+            "avg_edit_distance": 9.778757161745263,
+            "median_edit_distance": 7.0,
+            "total_samples": 2269
+        }
+    }
+}

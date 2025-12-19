@@ -1,0 +1,41 @@
+{
+    "model": "dots.ocr",
+    "source_file": "evaluation_results/filtered/detailed_results.json",
+    "total_samples": 2269,
+    "hallucinations": 29,
+    "hallucination_rate": 0.012780960775672102,
+    "max_length_ratio": 3.0,
+    "timestamp": "2025-12-14T07:26:30.928967",
+    "metrics": {
+        "raw": {
+            "avg_cer": 0.42756539892222123,
+            "avg_wer": 0.8631962349067441,
+            "exact_match_count": 41,
+            "exact_match_rate": 1.8069634200088145,
+            "bleu": 16.515821590069034,
+            "avg_edit_distance": 15.076245041868665,
+            "median_edit_distance": 11.0,
+            "total_samples": 2269
+        },
+        "normalized": {
+            "avg_cer": 0.4143008497001153,
+            "avg_wer": 0.8540565187719013,
+            "exact_match_count": 55,
+            "exact_match_rate": 2.4239753195240197,
+            "bleu": 17.286039232097053,
+            "avg_edit_distance": 13.310709563684442,
+            "median_edit_distance": 10.0,
+            "total_samples": 2269
+        },
+        "cleaned": {
+            "avg_cer": 0.4010822878211311,
+            "avg_wer": 0.8121475408202625,
+            "exact_match_count": 71,
+            "exact_match_rate": 3.129131776112825,
+            "bleu": 25.40663740773074,
+            "avg_edit_distance": 12.299691494050242,
+            "median_edit_distance": 9.0,
+            "total_samples": 2269
+        }
+    }
+}

@@ -1,0 +1,40 @@
+{
+  "model_name": "tesseract-latinocr",
+  "tesseract_lang": "lat",
+  "dataset": "wnkh/medieval-latin/final",
+  "split": "test",
+  "total_samples": 2269,
+  "timestamp": "2025-12-14T14:54:01.334592",
+  "metrics": {
+    "raw": {
+      "avg_cer": 0.9313365399829944,
+      "avg_wer": 1.0502566500725494,
+      "exact_match_count": 1,
+      "exact_match_rate": 0.044072278536800354,
+      "bleu": 0.0,
+      "avg_edit_distance": 36.75980608197444,
+      "median_edit_distance": 35.0,
+      "total_samples": 2269
+    },
+    "normalized": {
+      "avg_cer": 0.9271125335881789,
+      "avg_wer": 1.0510558008534163,
+      "exact_match_count": 2,
+      "exact_match_rate": 0.08814455707360071,
+      "bleu": 0.0,
+      "avg_edit_distance": 33.77523137946232,
+      "median_edit_distance": 32.0,
+      "total_samples": 2269
+    },
+    "cleaned": {
+      "avg_cer": 0.9260126616268523,
+      "avg_wer": 1.0471746429390651,
+      "exact_match_count": 3,
+      "exact_match_rate": 0.13221683561040104,
+      "bleu": 0.0,
+      "avg_edit_distance": 32.57514323490525,
+      "median_edit_distance": 31.0,
+      "total_samples": 2269
+    }
+  }
+}
