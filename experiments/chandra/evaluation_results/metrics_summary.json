@@ -1,0 +1,45 @@
+{
+    "model": "Chandra (datalab-to/chandra)",
+    "inference_method": "vllm",
+    "prompt_type": "ocr",
+    "batch_size": 8,
+    "dataset": "wnkh/medieval-latin/final",
+    "split": "test",
+    "total_samples": 2269,
+    "timestamp": "2025-12-19T18:40:48.350245",
+    "metrics": {
+        "raw": {
+            "avg_cer": 0.9971799190391412,
+            "avg_wer": 0.999065387871029,
+            "exact_match_count": 0,
+            "exact_match_rate": 0.0,
+            "bleu": 0.0,
+            "avg_edit_distance": 40.06081974438079,
+            "median_edit_distance": 40.0,
+            "total_samples": 2269,
+            "hallucinations": 0
+        },
+        "normalized": {
+            "avg_cer": 0.9970457334663004,
+            "avg_wer": 0.9988144207293612,
+            "exact_match_count": 1,
+            "exact_match_rate": 0.044072278536800354,
+            "bleu": 0.0,
+            "avg_edit_distance": 37.05597179374173,
+            "median_edit_distance": 37.0,
+            "total_samples": 2269,
+            "hallucinations": 0
+        },
+        "cleaned": {
+            "avg_cer": 0.9970522565784267,
+            "avg_wer": 0.9987024911330773,
+            "exact_match_count": 1,
+            "exact_match_rate": 0.044072278536800354,
+            "bleu": 0.0,
+            "avg_edit_distance": 35.7809607756721,
+            "median_edit_distance": 36.0,
+            "total_samples": 2269,
+            "hallucinations": 0
+        }
+    }
+}
