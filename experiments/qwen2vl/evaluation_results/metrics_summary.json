@@ -1,0 +1,38 @@
+{
+    "model": "medieval-data/qwen2-vl-2b-catmus",
+    "dataset": "wnkh/medieval-latin/final",
+    "total_samples": 2269,
+    "timestamp": "2025-12-21T00: 49: 54.277386",
+    "metrics": {
+        "raw": {
+            "avg_cer": 0.3174203422260601,
+            "avg_wer": 0.7829844641026993,
+            "exact_match_count": 68,
+            "exact_match_rate": 2.9969149405024242,
+            "avg_edit_distance": 11.499338915821948,
+            "median_edit_distance": 9.0,
+            "total_samples": 2269,
+            "hallucinations": 22
+        },
+        "normalized": {
+            "avg_cer": 0.24879480888755168,
+            "avg_wer": 0.7058573361919751,
+            "exact_match_count": 118,
+            "exact_match_rate": 5.200528867342442,
+            "avg_edit_distance": 8.080652269722345,
+            "median_edit_distance": 6.0,
+            "total_samples": 2269,
+            "hallucinations": 22
+        },
+        "cleaned": {
+            "avg_cer": 0.23516058320781266,
+            "avg_wer": 0.651051579181086,
+            "exact_match_count": 164,
+            "exact_match_rate": 7.227853680035258,
+            "avg_edit_distance": 7.118554429263993,
+            "median_edit_distance": 5.0,
+            "total_samples": 2269,
+            "hallucinations": 22
+        }
+    }
+}
