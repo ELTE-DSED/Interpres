@@ -241,7 +241,7 @@ def main():
     parser.add_argument("--model_id", type=str, 
                         default="medieval-data/trocr-medieval-base",
                         help="HuggingFace model ID")
-    parser.add_argument("--dataset_name", type=str, default="wnkh/medieval-latin",
+    parser.add_argument("--dataset_name", type=str, default="tridis-sample",
                         help="Dataset name")
     parser.add_argument("--dataset_config", type=str, default="final",
                         help="Dataset config")
@@ -284,7 +284,7 @@ def main():
     model, processor = load_model(config, device)
     
     # Load dataset
-    print("\nLoading dataset...")
+    print(f"\nLoading dataset... {config.dataset_name}")
     dataset = load_dataset(
         config.dataset_name,
         config.dataset_config,

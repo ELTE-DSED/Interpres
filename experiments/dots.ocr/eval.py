@@ -19,8 +19,7 @@ from datasets import load_dataset
 from tqdm import tqdm
 from openai import OpenAI
 
-# Import eval_metrics - expects it to be in the same directory or in PYTHONPATH
-# If running from a different location, copy eval_metrics.py to the same directory
+# Import eval_metrics - expects it to be in the parent directory
 try:
     from eval_metrics import (
         compute_all_metrics,
@@ -28,13 +27,14 @@ try:
         format_metrics_summary,
     )
 except ImportError:
-    # Try adding current script directory to path
+    # Try adding parent directory to path
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     from eval_metrics import (
         compute_all_metrics,
         compute_sample_metrics,
         format_metrics_summary,
     )
+
 
 def pil_image_to_base64(image: Image.Image, format: str = 'PNG') -> str:
     """Convert PIL Image to base64 encoded string."""
@@ -202,16 +202,9 @@ def evaluate_model(
     predictions = [r.get('prediction', '') for r in all_results]
     ground_truths = [r.get('ground_truth', '') for r in all_results]
     
-    # Compute aggregate metrics using eval_metrics module (raw, normalized, cleaned)
-    raw_metrics = compute_all_metrics(predictions, ground_truths)
-    
-    normalized_preds = [normalize_text(p) for p in predictions]
-    normalized_gts = [normalize_text(gt) for gt in ground_truths]
-    normalized_metrics = compute_all_metrics(normalized_preds, normalized_gts)
-    
-    cleaned_preds = [clean_text(p) for p in predictions]
-    cleaned_gts = [clean_text(gt) for gt in ground_truths]
-    cleaned_metrics = compute_all_metrics(cleaned_preds, cleaned_gts)
+    # Compute aggregate metrics using eval_metrics module
+    # compute_all_metrics already handles raw, normalized, and cleaned variants internally
+    all_metrics = compute_all_metrics(predictions, ground_truths)
     
     metrics = {
         'model_name': config.model_name,
@@ -220,11 +213,7 @@ def evaluate_model(
         'split': config.dataset_split,
         'total_samples': total_samples,
         'timestamp': datetime.now().isoformat(),
-        'metrics': {
-            'raw': raw_metrics,
-            'normalized': normalized_metrics,
-            'cleaned': cleaned_metrics
-        }
+        'metrics': all_metrics  # Already contains 'raw', 'normalized', 'cleaned' keys
     }
     
     # Save detailed results
@@ -246,7 +235,7 @@ def main():
     parser = argparse.ArgumentParser(description="Evaluate dots.ocr model on a dataset")
     parser.add_argument("--ip", type=str, default="localhost", help="vLLM server IP")
     parser.add_argument("--port", type=int, default=8000, help="vLLM server port")
-    parser.add_argument("--model_name", type=str, default="model", help="Model name")
+    parser.add_argument("--model_name", type=str, default="rednote-hilab/dots.ocr", help="Model name")
     parser.add_argument("--dataset_name", type=str, default="wnkh/medieval-latin", help="Dataset name")
     parser.add_argument("--dataset_config", type=str, default="final", help="Dataset config")
     parser.add_argument("--dataset_split", type=str, default="test", help="Dataset split to evaluate")

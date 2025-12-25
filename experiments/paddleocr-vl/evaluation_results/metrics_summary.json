@@ -1,0 +1,14 @@
+{
+    "total_samples": 2269,
+    "exact_matches": 11,
+    "exact_match_accuracy": 0.48479506390480387,
+    "average_cer": 386.524765048276,
+    "bleu_score": 1.1169266878355417,
+    "avg_edit_distance": 80.34111943587483,
+    "median_edit_distance": 70.0,
+    "model_name": "PaddleOCR-VL",
+    "use_doc_orientation_classify": false,
+    "use_doc_unwarping": false,
+    "use_layout_detection": true,
+    "timestamp": "2025-12-20T17:35:08.003459"
+}
