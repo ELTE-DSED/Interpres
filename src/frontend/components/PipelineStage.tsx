@@ -1,13 +1,36 @@
-import React from 'react';
+'use client';
+import React, { useState, useEffect } from 'react';
+import ReactMarkdown from 'react-markdown';
 
 interface PipelineStageProps {
     title: string;
-    status: 'idle' | 'running' | 'completed' | 'error';
+    status: 'idle' | 'running' | 'completed' | 'error' | 'skipped';
     output?: string | string[];
     stepNumber: number;
 }
 
+// Animated loading dots component
+function AnimatedDots() {
+    const [dots, setDots] = useState('');
+
+    useEffect(() => {
+        const interval = setInterval(() => {
+            setDots(prev => {
+                if (prev === '') return '.';
+                if (prev === '.') return '..';
+                if (prev === '..') return '...';
+                return '';
+            });
+        }, 500);
+        return () => clearInterval(interval);
+    }, []);
+
+    return <span>{dots}</span>;
+}
+
 export default function PipelineStage({ title, status, output, stepNumber }: PipelineStageProps) {
+    const [copied, setCopied] = useState(false);
+
     const getStatusConfig = () => {
         switch (status) {
             case 'idle':
@@ -35,6 +58,14 @@ export default function PipelineStage({ title, status, output, stepNumber }: Pip
                     badgeColor: '#6b8e23',
                     icon: '●',
                 };
+            case 'skipped':
+                return {
+                    borderColor: 'rgba(139, 115, 85, 0.3)',
+                    bgColor: 'rgba(61, 41, 20, 0.4)',
+                    badgeBg: 'rgba(139, 115, 85, 0.2)',
+                    badgeColor: '#8b7355',
+                    icon: '⊘',
+                };
             case 'error':
                 return {
                     borderColor: 'rgba(114, 47, 55, 0.5)',
@@ -48,12 +79,35 @@ export default function PipelineStage({ title, status, output, stepNumber }: Pip
 
     const config = getStatusConfig();
 
+    const handleCopy = async () => {
+        if (!output) return;
+
+        const textToCopy = Array.isArray(output) ? output.join('\n') : output;
+        try {
+            await navigator.clipboard.writeText(textToCopy);
+            setCopied(true);
+            setTimeout(() => setCopied(false), 2000);
+        } catch (err) {
+            console.error('Failed to copy:', err);
+        }
+    };
+
     const renderOutput = () => {
         if (!output) {
             return (
                 <div className="flex items-center justify-center h-full">
                     <span className="text-sm italic" style={{ color: '#8b7355', fontFamily: 'Cormorant Garamond, serif' }}>
                         Awaiting thy command...
+                    </span>
+                </div>
+            );
+        }
+        // Show animated dots when loading
+        if (output === '...') {
+            return (
+                <div className="flex items-center h-full">
+                    <span className="text-sm" style={{ color: '#c9a227', fontFamily: 'Cormorant Garamond, serif' }}>
+                        <AnimatedDots />
                     </span>
                 </div>
             );
@@ -70,10 +124,11 @@ export default function PipelineStage({ title, status, output, stepNumber }: Pip
                 </ul>
             );
         }
+        // Render as markdown
         return (
-            <p className="text-sm leading-relaxed whitespace-pre-wrap" style={{ color: '#d4c5a9', fontFamily: 'Cormorant Garamond, serif' }}>
-                {output}
-            </p>
+            <div className="prose prose-sm prose-invert max-w-none" style={{ color: '#d4c5a9', fontFamily: 'Cormorant Garamond, serif' }}>
+                <ReactMarkdown>{output}</ReactMarkdown>
+            </div>
         );
     };
 
@@ -110,22 +165,43 @@ export default function PipelineStage({ title, status, output, stepNumber }: Pip
                         {title}
                     </h3>
                 </div>
-                <span
-                    className="px-3 py-1 rounded text-xs font-medium uppercase tracking-wide"
-                    style={{
-                        background: config.badgeBg,
-                        color: config.badgeColor,
-                        fontFamily: 'Cinzel, serif',
-                        letterSpacing: '0.1em',
-                    }}
-                >
-                    {config.icon} {status}
-                </span>
+                <div className="flex items-center gap-2">
+                    {/* Copy Button */}
+                    {output && status === 'completed' && (
+                        <button
+                            onClick={handleCopy}
+                            className="p-1.5 rounded transition-colors hover:bg-white/10"
+                            title="Copy to clipboard"
+                            style={{ color: copied ? '#6b8e23' : '#8b7355' }}
+                        >
+                            {copied ? (
+                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7" />
+                                </svg>
+                            ) : (
+                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                                </svg>
+                            )}
+                        </button>
+                    )}
+                    <span
+                        className="px-3 py-1 rounded text-xs font-medium uppercase tracking-wide"
+                        style={{
+                            background: config.badgeBg,
+                            color: config.badgeColor,
+                            fontFamily: 'Cinzel, serif',
+                            letterSpacing: '0.1em',
+                        }}
+                    >
+                        {config.icon} {status}
+                    </span>
+                </div>
             </div>
 
-            {/* Content */}
+            {/* Content - Auto-resize */}
             <div
-                className="p-4 min-h-[80px] max-h-[150px] overflow-auto"
+                className="p-4 min-h-[80px] overflow-auto"
                 style={{ background: 'rgba(26, 21, 16, 0.4)' }}
             >
                 {renderOutput()}
@@ -140,3 +216,4 @@ export default function PipelineStage({ title, status, output, stepNumber }: Pip
         </div>
     );
 }
+

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
 interface ApiKeyModalProps {
     isOpen: boolean;
@@ -21,6 +21,20 @@ export default function ApiKeyModal({ isOpen, onClose, savedKeys, token, onKeysU
     const [loading, setLoading] = useState<string | null>(null);
     const [inputs, setInputs] = useState<Record<string, string>>({});
     const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
+    const [maskedKeys, setMaskedKeys] = useState<Record<string, string>>({});
+    const [showKeys, setShowKeys] = useState<Record<string, boolean>>({});
+
+    // Fetch masked keys when modal opens
+    useEffect(() => {
+        if (isOpen && token) {
+            fetch(`${API_URL}/user/api-keys/masked`, {
+                headers: { Authorization: `Bearer ${token}` },
+            })
+                .then(res => res.json())
+                .then(data => setMaskedKeys(data))
+                .catch(() => setMaskedKeys({}));
+        }
+    }, [isOpen, token]);
 
     if (!isOpen) return null;
 
@@ -46,6 +60,12 @@ export default function ApiKeyModal({ isOpen, onClose, savedKeys, token, onKeysU
             setInputs(prev => ({ ...prev, [provider]: "" }));
             setMessage({ type: "success", text: `${provider.toUpperCase()} key saved!` });
             onKeysUpdated();
+            // Refresh masked keys
+            const maskedRes = await fetch(`${API_URL}/user/api-keys/masked`, {
+                headers: { Authorization: `Bearer ${token}` },
+            });
+            const maskedData = await maskedRes.json();
+            setMaskedKeys(maskedData);
         } catch {
             setMessage({ type: "error", text: "Failed to save key" });
         } finally {
@@ -66,6 +86,11 @@ export default function ApiKeyModal({ isOpen, onClose, savedKeys, token, onKeysU
             if (!res.ok) throw new Error("Failed to delete");
 
             setMessage({ type: "success", text: `${provider.toUpperCase()} key deleted` });
+            setMaskedKeys(prev => {
+                const updated = { ...prev };
+                delete updated[provider];
+                return updated;
+            });
             onKeysUpdated();
         } catch {
             setMessage({ type: "error", text: "Failed to delete key" });
@@ -134,10 +159,36 @@ export default function ApiKeyModal({ isOpen, onClose, savedKeys, token, onKeysU
                                 )}
                             </label>
 
+                            {/* Show masked key if exists */}
+                            {maskedKeys[provider.id] && (
+                                <div className="flex items-center gap-2 mb-2">
+                                    <span
+                                        className="flex-1 px-3 py-2 rounded text-sm font-mono"
+                                        style={{
+                                            background: 'rgba(107, 142, 35, 0.15)',
+                                            border: '1px solid rgba(107, 142, 35, 0.3)',
+                                            color: '#9bc53d',
+                                        }}
+                                    >
+                                        {showKeys[provider.id] ? maskedKeys[provider.id] : '••••••••••••'}
+                                    </span>
+                                    <button
+                                        onClick={() => setShowKeys(prev => ({ ...prev, [provider.id]: !prev[provider.id] }))}
+                                        className="px-2 py-2 rounded text-xs"
+                                        style={{
+                                            background: 'rgba(201, 162, 39, 0.2)',
+                                            color: '#c9a227',
+                                        }}
+                                    >
+                                        {showKeys[provider.id] ? '🙈' : '👁'}
+                                    </button>
+                                </div>
+                            )}
+
                             <div className="flex gap-2">
                                 <input
                                     type="password"
-                                    placeholder={savedKeys[provider.id] ? "••••••••" : provider.placeholder}
+                                    placeholder={savedKeys[provider.id] ? "Enter new key to update..." : provider.placeholder}
                                     value={inputs[provider.id] || ""}
                                     onChange={(e) => setInputs(prev => ({ ...prev, [provider.id]: e.target.value }))}
                                     className="flex-1 px-4 py-2.5 rounded-lg text-sm focus:outline-none"
@@ -188,3 +239,4 @@ export default function ApiKeyModal({ isOpen, onClose, savedKeys, token, onKeysU
         </div>
     );
 }
+

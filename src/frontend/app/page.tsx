@@ -1,57 +1,49 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import PipelineStage from "@/components/PipelineStage";
 import UserMenu from "@/components/UserMenu";
 import ApiKeyModal from "@/components/ApiKeyModal";
+import { SelectDropdown, ModelVariantInput, SubModelSelect } from "@/components/FormControls";
+import { ImageUpload } from "@/components/ImageUpload";
+import { PromptInput } from "@/components/PromptInput";
+import ReactMarkdown from "react-markdown";
+import {
+  PipelineResult,
+  AvailableModels,
+  User,
+  SavedPrompt,
+  PipelineStatus,
+  PartialResults,
+  API_URL
+} from "@/lib/types";
 
-interface PipelineResult {
-  ocr_text: string;
-  corrected_text: string;
-  rag_context: string[];
-  llm_response: string;
-}
-
-interface SubModel {
-  id: string;
-  name: string;
-}
-
-interface ModelOption {
-  id: string;
-  name: string;
-  description: string;
-  accepts_model_input?: boolean;
-  default_model?: string;
-  sub_models?: SubModel[];
-}
-
-interface AvailableModels {
-  ocr: ModelOption[];
-  correction: ModelOption[];
-  llm: ModelOption[];
-}
-
-interface User {
-  id: string;
-  email: string;
-  name?: string;
-  picture?: string;
-  api_keys: Record<string, boolean>;
-}
-
-const API_URL = "http://localhost:8001";
 
 export default function Home() {
   const [prompt, setPrompt] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<PipelineResult | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const [imageUrl, setImageUrl] = useState("");
+  const [urlLoading, setUrlLoading] = useState(false);
+
+  // Pipeline stage status tracking
+  const [pipelineStatus, setPipelineStatus] = useState<PipelineStatus>({
+    ocr: 'idle',
+    correction: 'idle',
+    rag: 'idle',
+    llm: 'idle',
+  });
+
+  // Partial results that update as each stage completes
+  const [partialResults, setPartialResults] = useState<PartialResults>({});
 
   const [availableModels, setAvailableModels] = useState<AvailableModels | null>(null);
   const [ocrModel, setOcrModel] = useState("paddleocr");
   const [correctionModel, setCorrectionModel] = useState("skip");
+  const [ragModel, setRagModel] = useState("chromadb");
   const [llmModel, setLlmModel] = useState("local-llm");
 
   // Model variant inputs for API models and sub-models
@@ -62,6 +54,15 @@ export default function Home() {
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState(false);
+
+  // Saved prompts for picker
+  const [savedPrompts, setSavedPrompts] = useState<SavedPrompt[]>([]);
+
+  // Final prompt display (with RAG context)
+  const [finalPrompt, setFinalPrompt] = useState<string>("");
+
+  // Abort controller for stopping requests
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   // Check for token in URL (from OAuth callback) or localStorage
   useEffect(() => {
@@ -106,6 +107,29 @@ export default function Home() {
       .then(data => setAvailableModels(data))
       .catch(err => console.error("Failed to fetch models:", err));
   }, []);
+
+  // Check for selected prompt from prompts gallery
+  useEffect(() => {
+    const selectedPrompt = sessionStorage.getItem('selected_prompt');
+    if (selectedPrompt) {
+      setPrompt(selectedPrompt);
+      sessionStorage.removeItem('selected_prompt');
+    }
+  }, []);
+
+  // Fetch saved prompts when logged in
+  useEffect(() => {
+    if (token) {
+      fetch(`${API_URL}/prompts`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+        .then(res => res.json())
+        .then(data => setSavedPrompts(data.prompts || []))
+        .catch(() => setSavedPrompts([]));
+    } else {
+      setSavedPrompts([]);
+    }
+  }, [token]);
 
   const handleLogin = () => {
     window.location.href = `${API_URL}/auth/login`;
@@ -152,14 +176,22 @@ export default function Home() {
       return;
     }
 
+    // Create new abort controller
+    abortControllerRef.current = new AbortController();
+
     setLoading(true);
     setResult(null);
+    setPartialResults({}); // Reset partial results
+    setFinalPrompt(""); // Clear old final prompt
+    // Set OCR to running immediately - other stages will update via SSE
+    setPipelineStatus({ ocr: 'running', correction: 'idle', rag: 'idle', llm: 'idle' });
 
     const formData = new FormData();
     formData.append("image", file);
     formData.append("prompt", llmModel === "skip" ? "" : prompt);
     formData.append("ocr_model", ocrModel);
     formData.append("correction_model", correctionModel);
+    formData.append("rag_model", ragModel);
     formData.append("llm_model", llmModel);
 
     // Add model variants if specified
@@ -176,140 +208,128 @@ export default function Home() {
         headers["Authorization"] = `Bearer ${token}`;
       }
 
-      const res = await fetch(`${API_URL}/pipeline/run`, {
+      // Use streaming endpoint
+      const res = await fetch(`${API_URL}/pipeline/run/stream`, {
         method: "POST",
         body: formData,
         headers,
+        signal: abortControllerRef.current.signal,
       });
 
       if (!res.ok) throw new Error("Failed to run pipeline");
-      const data = await res.json();
-      setResult(data);
+
+      const reader = res.body?.getReader();
+      const decoder = new TextDecoder();
+
+      if (!reader) throw new Error("No response body");
+
+      let buffer = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+
+        // Process complete SSE events
+        const lines = buffer.split('\n\n');
+        buffer = lines.pop() || ''; // Keep incomplete event in buffer
+
+        for (const line of lines) {
+          if (line.startsWith('data: ')) {
+            try {
+              const event = JSON.parse(line.slice(6));
+              console.log('SSE Event received:', event);
+
+              // Update pipeline status and partial results based on stage
+              if (event.stage === 'ocr') {
+                setPipelineStatus(prev => ({ ...prev, ocr: event.status }));
+                if (event.status === 'completed') {
+                  setPartialResults(prev => ({ ...prev, ocr_text: event.result }));
+                }
+              } else if (event.stage === 'ocr_chunk') {
+                // Stream OCR text
+                setPartialResults(prev => ({
+                  ...prev,
+                  ocr_text: (prev.ocr_text || '') + event.chunk
+                }));
+              } else if (event.stage === 'correction') {
+                setPipelineStatus(prev => ({ ...prev, correction: event.status }));
+                if (event.status === 'completed') {
+                  setPartialResults(prev => ({ ...prev, corrected_text: event.result }));
+                }
+              } else if (event.stage === 'correction_chunk') {
+                // Stream correction text
+                setPartialResults(prev => ({
+                  ...prev,
+                  corrected_text: (prev.corrected_text || '') + event.chunk
+                }));
+              } else if (event.stage === 'rag') {
+                setPipelineStatus(prev => ({ ...prev, rag: event.status }));
+                if (event.status === 'completed') {
+                  setPartialResults(prev => ({ ...prev, rag_context: event.result }));
+                }
+              } else if (event.stage === 'rag_chunk') {
+                // Stream RAG context - store as string temporarily
+                setPartialResults(prev => ({
+                  ...prev,
+                  rag_context: [(prev.rag_context?.[0] || '') + event.chunk]
+                }));
+              } else if (event.stage === 'llm') {
+                setPipelineStatus(prev => ({ ...prev, llm: event.status }));
+                if (event.status === 'completed') {
+                  setPartialResults(prev => ({ ...prev, llm_response: event.result }));
+                }
+              } else if (event.stage === 'llm_chunk') {
+                // Stream LLM text
+                setPartialResults(prev => ({
+                  ...prev,
+                  llm_response: (prev.llm_response || '') + event.chunk
+                }));
+              } else if (event.stage === 'done') {
+                setResult(event.result);
+                // Save final prompt for display
+                if (event.result?.final_prompt) {
+                  setFinalPrompt(event.result.final_prompt);
+                }
+              } else if (event.stage === 'saved') {
+                // Translation saved, update result with ID
+                setResult(prev => prev ? { ...prev, translation_id: event.translation_id } : prev);
+              }
+            } catch (e) {
+              console.error('Failed to parse SSE event:', e);
+            }
+          }
+        }
+      }
     } catch (error) {
-      console.error(error);
-      alert("Error running pipeline. Is the backend running?");
+      if (error instanceof Error && error.name === 'AbortError') {
+        console.log('Pipeline stopped by user');
+        // Reset status on abort
+        setPipelineStatus({ ocr: 'idle', correction: 'idle', rag: 'idle', llm: 'idle' });
+      } else {
+        console.error(error);
+        alert("Error running pipeline. Is the backend running?");
+      }
     } finally {
       setLoading(false);
+      abortControllerRef.current = null;
     }
   };
 
-  const SelectDropdown = ({
-    label,
-    value,
-    onChange,
-    options,
-    icon
-  }: {
-    label: string;
-    value: string;
-    onChange: (v: string) => void;
-    options: ModelOption[];
-    icon: string;
-  }) => (
-    <div className="mb-4">
-      <label className="flex items-center gap-2 mb-2 text-sm font-medium" style={{ color: '#c9a227', fontFamily: 'Cinzel, serif' }}>
-        <span>{icon}</span> {label}
-      </label>
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="w-full px-4 py-3 rounded-lg text-sm focus:outline-none cursor-pointer appearance-none"
-        style={{
-          background: 'rgba(61, 41, 20, 0.8)',
-          border: '1px solid rgba(201, 162, 39, 0.4)',
-          color: '#f5f0e6',
-          fontFamily: 'Cormorant Garamond, serif',
-          backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%23c9a227'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E")`,
-          backgroundRepeat: 'no-repeat',
-          backgroundPosition: 'right 12px center',
-          backgroundSize: '20px',
-        }}
-      >
-        {options.map(opt => (
-          <option key={opt.id} value={opt.id} style={{ background: '#3d2914' }}>
-            {opt.name}
-          </option>
-        ))}
-      </select>
-    </div>
-  );
+  const handleStopPipeline = () => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+  };
 
-  const ModelVariantInput = ({
-    label,
-    value,
-    onChange,
-    placeholder,
-    defaultValue,
-  }: {
-    label: string;
-    value: string;
-    onChange: (v: string) => void;
-    placeholder: string;
-    defaultValue?: string;
-  }) => (
-    <div className="mb-4 ml-4 pl-4" style={{ borderLeft: '2px solid rgba(201, 162, 39, 0.3)' }}>
-      <label className="flex items-center gap-2 mb-2 text-xs font-medium" style={{ color: '#8b7355', fontFamily: 'Cinzel, serif' }}>
-        {label}
-        {defaultValue && (
-          <span className="text-xs" style={{ color: '#6b5a45' }}>
-            (default: {defaultValue})
-          </span>
-        )}
-      </label>
-      <input
-        type="text"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-        className="w-full px-3 py-2 rounded-lg text-sm focus:outline-none"
-        style={{
-          background: 'rgba(26, 21, 16, 0.6)',
-          border: '1px solid rgba(201, 162, 39, 0.3)',
-          color: '#f5f0e6',
-          fontFamily: 'Cormorant Garamond, serif',
-        }}
-      />
-    </div>
-  );
+  // Get model options
+  const ocrOptions = availableModels?.ocr || [];
+  const correctionOptions = availableModels?.correction || [];
+  const llmOptions = availableModels?.llm || [];
 
-  const SubModelSelect = ({
-    label,
-    value,
-    onChange,
-    options,
-  }: {
-    label: string;
-    value: string;
-    onChange: (v: string) => void;
-    options: SubModel[];
-  }) => (
-    <div className="mb-4 ml-4 pl-4" style={{ borderLeft: '2px solid rgba(201, 162, 39, 0.3)' }}>
-      <label className="flex items-center gap-2 mb-2 text-xs font-medium" style={{ color: '#8b7355', fontFamily: 'Cinzel, serif' }}>
-        {label}
-      </label>
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="w-full px-3 py-2 rounded-lg text-sm focus:outline-none cursor-pointer appearance-none"
-        style={{
-          background: 'rgba(26, 21, 16, 0.6)',
-          border: '1px solid rgba(201, 162, 39, 0.3)',
-          color: '#f5f0e6',
-          fontFamily: 'Cormorant Garamond, serif',
-          backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%23c9a227'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E")`,
-          backgroundRepeat: 'no-repeat',
-          backgroundPosition: 'right 8px center',
-          backgroundSize: '16px',
-        }}
-      >
-        {options.map(opt => (
-          <option key={opt.id} value={opt.id} style={{ background: '#3d2914' }}>
-            {opt.name}
-          </option>
-        ))}
-      </select>
-    </div>
-  );
+  const selectedOcrModel = ocrOptions.find(m => m.id === ocrModel);
+  const selectedLlmModel = llmOptions.find(m => m.id === llmModel);
 
   return (
     <div
@@ -355,19 +375,40 @@ export default function Home() {
             </div>
 
             <div className="flex items-center gap-3">
-              <Link
-                href="/history"
-                className="px-3 py-1.5 rounded-lg text-sm transition-all duration-300 hover:scale-105"
-                style={{
-                  background: 'rgba(201, 162, 39, 0.15)',
-                  border: '1px solid rgba(201, 162, 39, 0.3)',
-                  color: '#c9a227',
-                  fontFamily: 'Cinzel, serif',
-                }}
-              >
-                History
-              </Link>
-              <UserMenu user={user} onLogin={handleLogin} onLogout={handleLogout} onOpenSettings={() => setShowSettings(true)} />
+              {user && (
+                <>
+                  <Link
+                    href="/history"
+                    className="px-3 py-1.5 rounded-lg text-sm transition-all duration-300 hover:scale-105"
+                    style={{
+                      background: 'rgba(201, 162, 39, 0.15)',
+                      border: '1px solid rgba(201, 162, 39, 0.3)',
+                      color: '#c9a227',
+                      fontFamily: 'Cinzel, serif',
+                    }}
+                  >
+                    History
+                  </Link>
+                  <Link
+                    href="/prompts"
+                    className="px-3 py-1.5 rounded-lg text-sm transition-all duration-300 hover:scale-105"
+                    style={{
+                      background: 'rgba(201, 162, 39, 0.15)',
+                      border: '1px solid rgba(201, 162, 39, 0.3)',
+                      color: '#c9a227',
+                      fontFamily: 'Cinzel, serif',
+                    }}
+                  >
+                    Prompts
+                  </Link>
+                </>
+              )}
+              <UserMenu
+                user={user}
+                onLogin={handleLogin}
+                onLogout={handleLogout}
+                onOpenSettings={() => setShowSettings(true)}
+              />
             </div>
           </div>
 
@@ -412,7 +453,7 @@ export default function Home() {
 
               {availableModels ? (
                 <>
-                  <SelectDropdown label="OCR Model" value={ocrModel} onChange={setOcrModel} options={availableModels.ocr} icon="📜" />
+                  <SelectDropdown label="OCR Model" value={ocrModel} onChange={setOcrModel} options={availableModels.ocr} icon="📜" disabled={loading} />
 
                   {/* Show model input for API models (Gemini/GPT) */}
                   {getSelectedOcrModel()?.accepts_model_input && (
@@ -422,6 +463,7 @@ export default function Home() {
                       onChange={setOcrModelVariant}
                       placeholder="Enter model name"
                       defaultValue={getSelectedOcrModel()?.default_model}
+                      disabled={loading}
                     />
                   )}
 
@@ -432,12 +474,15 @@ export default function Home() {
                       value={ocrModelVariant}
                       onChange={setOcrModelVariant}
                       options={getSelectedOcrModel()!.sub_models!}
+                      disabled={loading}
                     />
                   )}
 
-                  <SelectDropdown label="Correction Model" value={correctionModel} onChange={setCorrectionModel} options={availableModels.correction} icon="✒" />
+                  <SelectDropdown label="Correction Model" value={correctionModel} onChange={setCorrectionModel} options={availableModels.correction} icon="✒" disabled={loading} />
 
-                  <SelectDropdown label="LLM Model" value={llmModel} onChange={setLlmModel} options={availableModels.llm} icon="🔮" />
+                  <SelectDropdown label="RAG Retrieval" value={ragModel} onChange={setRagModel} options={availableModels.rag} icon="📚" disabled={loading} />
+
+                  <SelectDropdown label="LLM Model" value={llmModel} onChange={setLlmModel} options={availableModels.llm} icon="🔮" disabled={loading} />
 
                   {/* Show model input for API LLM models */}
                   {getSelectedLlmModel()?.accepts_model_input && (
@@ -447,6 +492,7 @@ export default function Home() {
                       onChange={setLlmModelVariant}
                       placeholder="Enter model name"
                       defaultValue={getSelectedLlmModel()?.default_model}
+                      disabled={loading}
                     />
                   )}
                 </>
@@ -465,55 +511,17 @@ export default function Home() {
               }}
             >
               {/* Upload Section */}
-              <div className="mb-5">
-                <label className="flex items-center gap-2 mb-3 text-sm font-medium" style={{ fontFamily: 'Cinzel, serif', color: '#c9a227' }}>
-                  <span>📜</span> Upload Manuscript
-                </label>
+              <ImageUpload
+                file={file}
+                setFile={setFile}
+                imageUrl={imageUrl}
+                setImageUrl={setImageUrl}
+                urlLoading={urlLoading}
+                setUrlLoading={setUrlLoading}
+                isDragging={isDragging}
+                setIsDragging={setIsDragging}
+              />
 
-                <label
-                  className="flex flex-col items-center justify-center w-full h-28 rounded-lg cursor-pointer transition-all"
-                  style={{
-                    background: 'rgba(26, 21, 16, 0.6)',
-                    border: '2px dashed rgba(201, 162, 39, 0.4)',
-                  }}
-                >
-                  <div className="flex flex-col items-center justify-center py-4">
-                    <span className="text-3xl mb-2" style={{ color: '#8b7355' }}>📄</span>
-                    <p className="text-sm" style={{ color: file ? '#c9a227' : '#8b7355', fontFamily: 'Cormorant Garamond, serif' }}>
-                      {file ? file.name : "Click to upload manuscript image"}
-                    </p>
-                  </div>
-                  <input
-                    type="file"
-                    className="hidden"
-                    accept="image/*"
-                    onChange={(e) => setFile(e.target.files?.[0] || null)}
-                  />
-                </label>
-              </div>
-
-              {/* Prompt Section - Only show if LLM is not skip */}
-              {llmModel !== "skip" && (
-                <div className="mb-5">
-                  <label className="flex items-center gap-2 mb-3 text-sm font-medium" style={{ fontFamily: 'Cinzel, serif', color: '#c9a227' }}>
-                    <span>✍</span> Enter Thy Query
-                  </label>
-
-                  <textarea
-                    value={prompt}
-                    onChange={(e) => setPrompt(e.target.value)}
-                    placeholder="e.g., Translate this medieval Latin manuscript..."
-                    className="w-full h-24 rounded-lg p-4 text-sm resize-none focus:outline-none"
-                    style={{
-                      background: 'rgba(26, 21, 16, 0.6)',
-                      border: '1px solid rgba(201, 162, 39, 0.3)',
-                      color: '#f5f0e6',
-                      fontFamily: 'Cormorant Garamond, serif',
-                      fontSize: '16px',
-                    }}
-                  />
-                </div>
-              )}
 
               {/* Run Button */}
               <button
@@ -545,6 +553,26 @@ export default function Home() {
                   </span>
                 )}
               </button>
+
+              {/* Stop Button */}
+              <button
+                onClick={handleStopPipeline}
+                disabled={!loading}
+                className="w-full py-3 mt-2 rounded-lg font-semibold transition-all disabled:opacity-30 disabled:cursor-not-allowed"
+                style={{
+                  fontFamily: 'Cinzel, serif',
+                  letterSpacing: '0.1em',
+                  background: loading
+                    ? 'rgba(114, 47, 55, 0.6)'
+                    : 'rgba(61, 41, 20, 0.4)',
+                  color: '#f5f0e6',
+                  border: '1px solid rgba(114, 47, 55, 0.4)',
+                }}
+              >
+                <span className="flex items-center justify-center gap-2">
+                  ■ STOP
+                </span>
+              </button>
             </div>
           </div>
 
@@ -553,27 +581,50 @@ export default function Home() {
             <PipelineStage
               title="OCR Extraction"
               stepNumber={1}
-              status={loading ? "running" : result ? "completed" : "idle"}
-              output={result?.ocr_text}
+              status={pipelineStatus.ocr}
+              output={partialResults.ocr_text || (pipelineStatus.ocr === 'running' ? '...' : result?.ocr_text)}
             />
             <PipelineStage
               title="Text Correction"
               stepNumber={2}
-              status={loading ? "running" : result ? "completed" : "idle"}
-              output={correctionModel === "skip" && result ? "(Skipped)" : result?.corrected_text}
+              status={pipelineStatus.correction}
+              output={correctionModel === "skip" && (partialResults.corrected_text || result) ? "(Skipped)" : (partialResults.corrected_text || (pipelineStatus.correction === 'running' ? '...' : result?.corrected_text))}
             />
             <PipelineStage
               title="RAG Retrieval"
               stepNumber={3}
-              status={loading ? "running" : result ? "completed" : "idle"}
-              output={result?.rag_context}
+              status={pipelineStatus.rag}
+              output={ragModel === "skip" && (partialResults.rag_context || result) ? "(Skipped)" : (Array.isArray(partialResults.rag_context) ? partialResults.rag_context.join('\n\n') : (partialResults.rag_context || (pipelineStatus.rag === 'running' ? '...' : (Array.isArray(result?.rag_context) ? result?.rag_context.join('\n\n') : result?.rag_context))))}
             />
             <PipelineStage
               title="LLM Translation"
               stepNumber={4}
-              status={loading ? "running" : result ? "completed" : "idle"}
-              output={result?.llm_response}
+              status={pipelineStatus.llm}
+              output={partialResults.llm_response || (pipelineStatus.llm === 'running' ? '...' : result?.llm_response)}
             />
+
+            {/* Final Prompt Display - Show complete prompt with RAG context */}
+            {finalPrompt && (
+              <div className="mt-6 p-6 bg-white dark:bg-gray-800 rounded-lg border-2 border-amber-600/30">
+                <h3 className="text-xl font-semibold mb-3 text-amber-800 dark:text-amber-200">
+                  Final Prompt (with RAG Context)
+                </h3>
+                <div className="prose prose-sm dark:prose-invert max-w-none">
+                  <ReactMarkdown>{finalPrompt}</ReactMarkdown>
+                </div>
+              </div>
+            )}
+
+            {/* Prompt Section - Only show if LLM is not skip */}
+            {llmModel !== "skip" && (
+              <PromptInput
+                prompt={prompt}
+                setPrompt={setPrompt}
+                savedPrompts={savedPrompts}
+                token={token}
+                loading={loading}
+              />
+            )}
           </div>
         </div>
 

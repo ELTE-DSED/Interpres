@@ -107,6 +107,15 @@ export default function UserMenu({ user, onLogin, onLogout, onOpenSettings }: Us
                         <span>⚙</span> API Keys
                     </button>
 
+                    {/* Switch Account */}
+                    <button
+                        onClick={() => { setIsOpen(false); onLogout(); onLogin(); }}
+                        className="w-full px-4 py-3 text-left text-sm hover:bg-black/20 transition-colors flex items-center gap-2"
+                        style={{ color: '#d4c5a9', fontFamily: 'Cinzel, serif', borderBottom: '1px solid rgba(201, 162, 39, 0.2)' }}
+                    >
+                        Switch Account
+                    </button>
+
                     {/* Logout */}
                     <button
                         onClick={() => { setIsOpen(false); onLogout(); }}

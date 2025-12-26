@@ -15,6 +15,7 @@ interface Translation {
     rag_context: string[];
     llm_response: string | null;
     prompt: string | null;
+    final_prompt: string | null;  // Complete prompt with RAG context
     created_at: string;
 }
 
@@ -34,6 +35,7 @@ export default function HistoryPage() {
     const [error, setError] = useState<string | null>(null);
     const [expandedId, setExpandedId] = useState<number | null>(null);
     const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
+    const [deleteAllConfirm, setDeleteAllConfirm] = useState(false);
     const [page, setPage] = useState(0);
     const limit = 10;
 
@@ -102,6 +104,28 @@ export default function HistoryPage() {
         }
     };
 
+    const handleDeleteAll = async () => {
+        try {
+            const token = localStorage.getItem("auth_token");
+            const res = await fetch(`${API_URL}/translations`, {
+                method: "DELETE",
+                headers: {
+                    Authorization: `Bearer ${token}`,
+                },
+            });
+
+            if (res.ok) {
+                setTranslations([]);
+                setTotal(0);
+                setPage(0);
+            }
+        } catch (err) {
+            console.error("Failed to delete all translations:", err);
+        } finally {
+            setDeleteAllConfirm(false);
+        }
+    };
+
     const formatDate = (dateStr: string) => {
         try {
             return new Date(dateStr).toLocaleDateString("en-US", {
@@ -149,17 +173,33 @@ export default function HistoryPage() {
                     >
                         Translation History
                     </h1>
-                    <Link
-                        href="/"
-                        className="px-4 py-2 rounded-lg text-sm font-medium transition-all duration-300 hover:scale-105"
-                        style={{
-                            background: "linear-gradient(135deg, #c9a227 0%, #8b6914 100%)",
-                            color: "#1a1510",
-                            fontFamily: "Cinzel, serif",
-                        }}
-                    >
-                        ← Back to Translator
-                    </Link>
+                    <div className="flex items-center gap-3">
+                        {total > 0 && (
+                            <button
+                                onClick={() => setDeleteAllConfirm(true)}
+                                className="px-4 py-2 rounded-lg text-sm font-medium transition-all duration-300 hover:scale-105"
+                                style={{
+                                    background: "rgba(139, 68, 68, 0.3)",
+                                    color: "#cf6679",
+                                    fontFamily: "Cinzel, serif",
+                                    border: "1px solid rgba(139, 68, 68, 0.5)",
+                                }}
+                            >
+                                Delete All
+                            </button>
+                        )}
+                        <Link
+                            href="/"
+                            className="px-4 py-2 rounded-lg text-sm font-medium transition-all duration-300 hover:scale-105"
+                            style={{
+                                background: "linear-gradient(135deg, #c9a227 0%, #8b6914 100%)",
+                                color: "#1a1510",
+                                fontFamily: "Cinzel, serif",
+                            }}
+                        >
+                            ← Back to Translator
+                        </Link>
+                    </div>
                 </div>
                 {total > 0 && (
                     <p
@@ -185,20 +225,25 @@ export default function HistoryPage() {
                     </div>
                 ) : error ? (
                     <div
-                        className="text-center py-12 rounded-xl"
-                        style={{ background: "rgba(26, 21, 16, 0.8)" }}
+                        className="text-center py-12 rounded-xl mx-auto max-w-md"
+                        style={{ background: "rgba(61, 41, 20, 0.8)", border: "1px solid rgba(201, 162, 39, 0.3)" }}
                     >
-                        <p style={{ color: "#c9a227" }}>{error}</p>
+                        <h2 className="text-xl mb-4" style={{ fontFamily: 'Cinzel, serif', color: '#c9a227' }}>
+                            🔒 Authentication Required
+                        </h2>
+                        <p className="mb-4 px-4" style={{ color: "#d4c5a9", fontFamily: 'Cormorant Garamond, serif' }}>
+                            Sign in to access thy translation history.
+                        </p>
                         <Link
                             href="/"
-                            className="mt-4 inline-block px-4 py-2 rounded-lg"
+                            className="inline-block px-6 py-2 rounded"
                             style={{
-                                background: "rgba(201, 162, 39, 0.2)",
-                                color: "#c9a227",
-                                border: "1px solid rgba(201, 162, 39, 0.3)",
+                                background: "linear-gradient(135deg, #722f37 0%, #8b3a42 100%)",
+                                color: "#f5f0e6",
+                                fontFamily: "Cinzel, serif",
                             }}
                         >
-                            Go to Translator
+                            ← Return to Main Page
                         </Link>
                     </div>
                 ) : translations.length === 0 ? (
@@ -322,7 +367,7 @@ export default function HistoryPage() {
                                                     <h4 className="text-xs font-medium mb-1" style={{ color: "#8b7355", fontFamily: "Cinzel, serif" }}>
                                                         Prompt
                                                     </h4>
-                                                    <p className="text-sm p-3 rounded-lg" style={{ background: "rgba(0,0,0,0.3)", color: "#a69070", fontFamily: "Cormorant Garamond, serif" }}>
+                                                    <p className="text-sm p-3 rounded-lg whitespace-pre-wrap" style={{ background: "rgba(0,0,0,0.3)", color: "#a69070", fontFamily: "Cormorant Garamond, serif" }}>
                                                         {t.prompt}
                                                     </p>
                                                 </div>
@@ -465,6 +510,59 @@ export default function HistoryPage() {
                                 }}
                             >
                                 Delete
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Delete All Confirmation Modal */}
+            {deleteAllConfirm && (
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center"
+                    style={{ background: "rgba(0, 0, 0, 0.7)" }}
+                    onClick={() => setDeleteAllConfirm(false)}
+                >
+                    <div
+                        className="p-6 rounded-xl max-w-sm mx-4"
+                        style={{
+                            background: "rgba(26, 21, 16, 0.98)",
+                            border: "2px solid rgba(139, 68, 68, 0.5)",
+                            boxShadow: "0 10px 40px rgba(0, 0, 0, 0.5)",
+                        }}
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <h3
+                            className="text-lg font-bold mb-4"
+                            style={{ color: "#cf6679", fontFamily: "Cinzel, serif" }}
+                        >
+                            Delete All History?
+                        </h3>
+                        <p className="mb-6" style={{ color: "#a69070" }}>
+                            This will permanently delete all {total} translation{total !== 1 ? "s" : ""} and their images. This action cannot be undone.
+                        </p>
+                        <div className="flex gap-3 justify-end">
+                            <button
+                                onClick={() => setDeleteAllConfirm(false)}
+                                className="px-4 py-2 rounded-lg"
+                                style={{
+                                    background: "rgba(201, 162, 39, 0.2)",
+                                    color: "#c9a227",
+                                    border: "1px solid rgba(201, 162, 39, 0.3)",
+                                }}
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                onClick={handleDeleteAll}
+                                className="px-4 py-2 rounded-lg"
+                                style={{
+                                    background: "rgba(139, 68, 68, 0.8)",
+                                    color: "#fff",
+                                    border: "1px solid rgba(139, 68, 68, 0.5)",
+                                }}
+                            >
+                                Delete All
                             </button>
                         </div>
                     </div>

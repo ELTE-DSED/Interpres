@@ -53,3 +53,66 @@ h4 {
 ::-webkit-scrollbar-thumb:hover {
   background: var(--gold-light);
 }
+
+/* Markdown prose styles for prompts */
+.prose strong {
+  color: var(--gold);
+  font-weight: 600;
+}
+
+.prose em {
+  color: var(--parchment);
+}
+
+.prose code {
+  background: rgba(26, 21, 16, 0.6);
+  padding: 0.2em 0.4em;
+  border-radius: 4px;
+  font-size: 0.9em;
+  color: var(--gold-light);
+}
+
+.prose pre {
+  background: rgba(26, 21, 16, 0.8);
+  padding: 1em;
+  border-radius: 8px;
+  border: 1px solid var(--border-ornate);
+  overflow-x: auto;
+}
+
+.prose p {
+  margin-bottom: 0.75em;
+}
+
+.prose ul,
+.prose ol {
+  margin-left: 1.5em;
+  margin-bottom: 0.75em;
+}
+
+.prose li {
+  margin-bottom: 0.25em;
+}
+
+.prose h1,
+.prose h2,
+.prose h3,
+.prose h4 {
+  color: var(--gold);
+  font-family: 'Cinzel', serif;
+  margin-top: 1em;
+  margin-bottom: 0.5em;
+}
+
+.prose a {
+  color: var(--gold-light);
+  text-decoration: underline;
+}
+
+.prose blockquote {
+  border-left: 3px solid var(--gold);
+  padding-left: 1em;
+  margin-left: 0;
+  font-style: italic;
+  color: var(--parchment-dark);
+}
