@@ -20,6 +20,7 @@ from .correction_services import (
 
 from .rag_services import (
     PlaceholderRAGService,
+    ChromaDBRAGService,
     get_rag_service,
 )
 
@@ -47,6 +48,7 @@ __all__ = [
     "get_correction_service",
     # RAG
     "PlaceholderRAGService",
+    "ChromaDBRAGService",
     "get_rag_service",
     # LLM
     "SkipLLMService",

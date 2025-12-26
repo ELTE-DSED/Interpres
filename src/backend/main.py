@@ -11,8 +11,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.sessions import SessionMiddleware
 
-from api import router
-from auth import router as auth_router, api_keys_router
+from routes import router
 
 app = FastAPI(title="Interpres API")
 
@@ -31,10 +30,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Include routers
+# Include router
 app.include_router(router)
-app.include_router(auth_router)
-app.include_router(api_keys_router)
 
 if __name__ == "__main__":
     import uvicorn

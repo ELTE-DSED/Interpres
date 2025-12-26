@@ -76,7 +76,7 @@ OCR_MODELS: Dict[str, ModelConfig] = {
         requires_api_key=True,
         api_key_provider="gemini",
         accepts_model_input=True,
-        default_model="gemini-2.0-flash"
+        default_model="gemini-2.5-flash"
     ),
     "gpt": ModelConfig(
         id="gpt",
@@ -128,7 +128,7 @@ LLM_MODELS: Dict[str, ModelConfig] = {
         requires_api_key=True,
         api_key_provider="gemini",
         accepts_model_input=True,
-        default_model="gemini-2.0-flash"
+        default_model="gemini-2.5-flash"
     ),
     "openai": ModelConfig(
         id="openai",
@@ -145,6 +145,22 @@ LLM_MODELS: Dict[str, ModelConfig] = {
         name="Local LLM",
         provider="local",
         description="Local LLM via Ollama or similar"
+    ),
+}
+
+# Available RAG Models
+RAG_MODELS: Dict[str, ModelConfig] = {
+    "chromadb": ModelConfig(
+        id="chromadb",
+        name="ChromaDB (Local)",
+        provider="local",
+        description="Local vector RAG with BGE-M3"
+    ),
+    "skip": ModelConfig(
+        id="skip",
+        name="Skip RAG",
+        provider="local",
+        description="Skip context retrieval"
     ),
 }
 
@@ -172,6 +188,17 @@ def get_available_models() -> Dict[str, List[dict]]:
                 "sub_models": m.sub_models,
             } 
             for m in CORRECTION_MODELS.values()
+        ],
+        "rag": [
+            {
+                "id": m.id, 
+                "name": m.name, 
+                "description": m.description,
+                "accepts_model_input": m.accepts_model_input,
+                "default_model": m.default_model,
+                "sub_models": m.sub_models,
+            } 
+            for m in RAG_MODELS.values()
         ],
         "llm": [
             {

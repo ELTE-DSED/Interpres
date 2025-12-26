@@ -9,7 +9,7 @@ from fastapi.responses import RedirectResponse
 from authlib.integrations.starlette_client import OAuth
 from jose import jwt, JWTError
 from starlette.config import Config
-from db import create_or_update_user, get_user, save_api_key, get_api_key, get_user_api_keys, delete_api_key
+from db import create_or_update_user, get_user, save_api_key, get_api_key, get_user_api_keys, get_masked_api_keys, delete_api_key
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -152,3 +152,9 @@ async def delete_user_api_key(
 async def list_user_api_keys(user: dict = Depends(get_current_user_required)):
     """List which providers have API keys saved."""
     return get_user_api_keys(user["id"])
+
+
+@api_keys_router.get("/masked")
+async def list_masked_api_keys(user: dict = Depends(get_current_user_required)):
+    """Get masked API keys for display (first 4 + last 4 chars visible)."""
+    return get_masked_api_keys(user["id"])

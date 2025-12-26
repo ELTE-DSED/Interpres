@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from typing import Any, List, Optional
+from typing import Any, List, Optional, AsyncGenerator
 
 class OCRInterface(ABC):
     @abstractmethod
@@ -24,3 +24,9 @@ class LLMInterface(ABC):
     async def generate_response(self, prompt: str, context: Optional[List[str]] = None) -> str:
         """Generate a response based on prompt and optional context."""
         pass
+    
+    async def generate_response_streaming(self, prompt: str, context: Optional[List[str]] = None) -> AsyncGenerator[str, None]:
+        """Generate a response with streaming - yields text chunks as they're generated.
+        Default implementation falls back to non-streaming."""
+        result = await self.generate_response(prompt, context)
+        yield result

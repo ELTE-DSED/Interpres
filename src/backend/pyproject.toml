@@ -16,10 +16,7 @@ dependencies = [
     "python-multipart>=0.0.21",
     "uvicorn>=0.40.0",
     "pillow>=10.0.0",
-]
-
-[project.optional-dependencies]
-ocr = [
+    "accelerate>=1.12.0",
     "torch>=2.0.0",
     "transformers>=4.35.0",
     "safetensors>=0.4.0",
@@ -28,11 +25,12 @@ ocr = [
     "paddleocr>=2.7.0",
     "qwen-vl-utils>=0.0.2",
     "kraken>=5.0.0",
-]
-llm = [
     "google-generativeai>=0.3.0",
     "openai>=1.0.0",
-]
-all = [
-    "backend[ocr,llm]",
+    "google-genai>=1.56.0",
+    "chromadb>=1.4.0",
+    "sentence-transformers>=5.2.0",
+    "datasets>=4.4.2",
+    "flagembedding>=1.3.5",
+    "hf-transfer>=0.1.9",
 ]

@@ -3,14 +3,15 @@ LLM Service implementations.
 """
 import os
 import httpx
-from typing import List, Optional
+import json
+from typing import List, Optional, AsyncGenerator
 from interfaces import LLMInterface
 
 
 class GeminiLLMService(LLMInterface):
     """Google Gemini API - supports user-specified model."""
     
-    DEFAULT_MODEL = "gemini-2.0-flash"
+    DEFAULT_MODEL = "gemini-2.5-flash"
     
     def __init__(self, api_key: Optional[str] = None, model: Optional[str] = None):
         self.api_key = api_key or os.getenv("GEMINI_API_KEY", "")
@@ -21,18 +22,46 @@ class GeminiLLMService(LLMInterface):
             return "[Gemini Error] GEMINI_API_KEY not set"
         
         try:
-            import google.generativeai as genai
-            genai.configure(api_key=self.api_key)
-            model = genai.GenerativeModel(self.model)
+            from google import genai
+            
+            client = genai.Client(api_key=self.api_key)
             
             full_prompt = prompt
             if context:
                 full_prompt = f"Context:\n{chr(10).join(context)}\n\n{prompt}"
             
-            response = model.generate_content(full_prompt)
+            response = client.models.generate_content(
+                model=self.model,
+                contents=full_prompt
+            )
             return response.text
         except Exception as e:
             return f"[Gemini Error] {str(e)}"
+    
+    async def generate_response_streaming(self, prompt: str, context: Optional[List[str]] = None) -> AsyncGenerator[str, None]:
+        """Gemini streaming - uses generate_content_stream."""
+        if not self.api_key:
+            yield "[Gemini Error] GEMINI_API_KEY not set"
+            return
+        
+        try:
+            from google import genai
+            
+            client = genai.Client(api_key=self.api_key)
+            
+            full_prompt = prompt
+            if context:
+                full_prompt = f"Context:\n{chr(10).join(context)}\n\n{prompt}"
+            
+            # Use streaming version
+            for chunk in client.models.generate_content_stream(
+                model=self.model,
+                contents=full_prompt
+            ):
+                if chunk.text:
+                    yield chunk.text
+        except Exception as e:
+            yield f"[Gemini Error] {str(e)}"
 
 
 class OpenAILLMService(LLMInterface):
@@ -64,6 +93,33 @@ class OpenAILLMService(LLMInterface):
             return response.choices[0].message.content
         except Exception as e:
             return f"[OpenAI Error] {str(e)}"
+    
+    async def generate_response_streaming(self, prompt: str, context: Optional[List[str]] = None) -> AsyncGenerator[str, None]:
+        """OpenAI streaming with stream=True."""
+        if not self.api_key:
+            yield "[OpenAI Error] OPENAI_API_KEY not set"
+            return
+        
+        try:
+            from openai import OpenAI
+            client = OpenAI(api_key=self.api_key)
+            
+            messages = []
+            if context:
+                messages.append({"role": "system", "content": f"Context:\n{chr(10).join(context)}"})
+            messages.append({"role": "user", "content": prompt})
+            
+            stream = client.chat.completions.create(
+                model=self.model,
+                messages=messages,
+                stream=True
+            )
+            
+            for chunk in stream:
+                if chunk.choices[0].delta.content:
+                    yield chunk.choices[0].delta.content
+        except Exception as e:
+            yield f"[OpenAI Error] {str(e)}"
 
 
 class LocalLLMService(LLMInterface):
@@ -90,6 +146,36 @@ class LocalLLMService(LLMInterface):
             return "[LocalLLM Error] Cannot connect to Ollama. Please start Ollama with 'ollama serve' or select a different LLM model (Gemini/OpenAI)."
         except Exception as e:
             return f"[LocalLLM Error] {str(e)}"
+    
+    async def generate_response_streaming(self, prompt: str, context: Optional[List[str]] = None) -> AsyncGenerator[str, None]:
+        """Ollama streaming with stream=True - yields text as it's generated."""
+        full_prompt = prompt
+        if context:
+            full_prompt = f"Context:\n{chr(10).join(context)}\n\n{prompt}"
+        
+        try:
+            async with httpx.AsyncClient(timeout=120) as client:
+                async with client.stream(
+                    "POST",
+                    self.api_url,
+                    json={"model": self.model, "prompt": full_prompt, "stream": True}
+                ) as response:
+                    if response.status_code != 200:
+                        yield f"[LocalLLM Error] {response.status_code}"
+                        return
+                    
+                    async for line in response.aiter_lines():
+                        if line:
+                            try:
+                                data = json.loads(line)
+                                if "response" in data:
+                                    yield data["response"]
+                            except json.JSONDecodeError:
+                                pass
+        except httpx.ConnectError:
+            yield "[LocalLLM Error] Cannot connect to Ollama. Please start Ollama with 'ollama serve' or select a different LLM model (Gemini/OpenAI)."
+        except Exception as e:
+            yield f"[LocalLLM Error] {str(e)}"
 
 
 class SkipLLMService(LLMInterface):
