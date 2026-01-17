@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import Link from "next/link";
 
 interface Prompt {
     id: number;
@@ -15,13 +16,6 @@ export default function PromptsPage() {
     const [prompts, setPrompts] = useState<Prompt[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
-
-    // Create/Edit form state
-    const [showForm, setShowForm] = useState(false);
-    const [editingId, setEditingId] = useState<number | null>(null);
-    const [formTitle, setFormTitle] = useState("");
-    const [formContent, setFormContent] = useState("");
-    const [saving, setSaving] = useState(false);
 
     const fetchPrompts = useCallback(async () => {
         try {
@@ -56,50 +50,6 @@ export default function PromptsPage() {
         fetchPrompts();
     }, [fetchPrompts]);
 
-    const handleSubmit = async (e: React.FormEvent) => {
-        e.preventDefault();
-        if (!formTitle.trim() || !formContent.trim()) return;
-
-        setSaving(true);
-        try {
-            const token = localStorage.getItem("auth_token");
-            const url = editingId
-                ? `${API_URL}/prompts/${editingId}`
-                : `${API_URL}/prompts`;
-
-            const res = await fetch(url, {
-                method: editingId ? "PUT" : "POST",
-                headers: {
-                    Authorization: `Bearer ${token}`,
-                    "Content-Type": "application/json",
-                },
-                body: JSON.stringify({
-                    title: formTitle,
-                    content: formContent,
-                }),
-            });
-
-            if (!res.ok) throw new Error("Failed to save prompt");
-
-            setShowForm(false);
-            setEditingId(null);
-            setFormTitle("");
-            setFormContent("");
-            fetchPrompts();
-        } catch (err) {
-            setError(err instanceof Error ? err.message : "Failed to save");
-        } finally {
-            setSaving(false);
-        }
-    };
-
-    const handleEdit = (prompt: Prompt) => {
-        setEditingId(prompt.id);
-        setFormTitle(prompt.title);
-        setFormContent(prompt.content);
-        setShowForm(true);
-    };
-
     const handleDelete = async (id: number) => {
         if (!confirm("Are you sure you want to delete this prompt?")) return;
 
@@ -115,13 +65,6 @@ export default function PromptsPage() {
         } catch (err) {
             setError(err instanceof Error ? err.message : "Failed to delete");
         }
-    };
-
-    const handleNewPrompt = () => {
-        setEditingId(null);
-        setFormTitle("");
-        setFormContent("");
-        setShowForm(true);
     };
 
     const formatDate = (dateStr: string) => {
@@ -149,12 +92,15 @@ export default function PromptsPage() {
                     </p>
                 </div>
 
-                <button onClick={handleNewPrompt} className="btn-primary flex items-center gap-2">
+                <Link
+                    href="/prompts/new"
+                    className="btn-primary flex items-center gap-2"
+                >
                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
                     </svg>
                     New Prompt
-                </button>
+                </Link>
             </div>
 
             {/* Error */}
@@ -168,169 +114,6 @@ export default function PromptsPage() {
             {loading && (
                 <div className="flex items-center justify-center py-20">
                     <div className="spinner" />
-                </div>
-            )}
-
-            {/* Create/Edit Modal */}
-            {showForm && (
-                <div
-                    className="fixed flex items-center justify-center p-4"
-                    style={{
-                        top: 0,
-                        left: 0,
-                        right: 0,
-                        bottom: 0,
-                        backgroundColor: 'rgba(0, 0, 0, 0.85)',
-                        zIndex: 9999,
-                    }}
-                    onClick={() => setShowForm(false)}
-                >
-                    <div
-                        className="w-full max-w-2xl rounded-xl shadow-2xl"
-                        style={{
-                            background: 'linear-gradient(135deg, #2a2015 0%, #1a1510 100%)',
-                            border: '2px solid rgba(201, 162, 39, 0.5)',
-                            maxHeight: '90vh',
-                            overflow: 'hidden',
-                        }}
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        {/* Modal Header */}
-                        <div
-                            className="px-6 py-4 rounded-t-xl flex items-center justify-between"
-                            style={{
-                                borderBottom: '1px solid rgba(201, 162, 39, 0.3)',
-                                background: 'rgba(201, 162, 39, 0.1)'
-                            }}
-                        >
-                            <h2
-                                className="text-xl"
-                                style={{
-                                    color: '#c9a227',
-                                    fontFamily: "'Cinzel', serif",
-                                    fontWeight: 600
-                                }}
-                            >
-                                {editingId ? "Edit Prompt" : "Create New Prompt"}
-                            </h2>
-                            <button
-                                type="button"
-                                onClick={() => setShowForm(false)}
-                                style={{
-                                    padding: '8px',
-                                    borderRadius: '8px',
-                                    background: 'transparent',
-                                    border: 'none',
-                                    color: '#8b7355',
-                                    cursor: 'pointer',
-                                }}
-                            >
-                                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                                </svg>
-                            </button>
-                        </div>
-
-                        {/* Modal Body */}
-                        <form onSubmit={handleSubmit} className="p-6 space-y-5">
-                            {/* Title Field */}
-                            <div>
-                                <label
-                                    className="block mb-2 text-sm font-medium"
-                                    style={{ color: '#d4c5a9', fontFamily: "'Cinzel', serif" }}
-                                >
-                                    Title
-                                </label>
-                                <input
-                                    type="text"
-                                    value={formTitle}
-                                    onChange={(e) => setFormTitle(e.target.value)}
-                                    placeholder="e.g., Latin Translation, Paleography Analysis"
-                                    required
-                                    autoFocus
-                                    style={{
-                                        width: '100%',
-                                        padding: '12px 16px',
-                                        borderRadius: '8px',
-                                        background: 'rgba(26, 21, 16, 0.9)',
-                                        border: '1px solid rgba(201, 162, 39, 0.4)',
-                                        color: '#f5f0e6',
-                                        fontSize: '16px',
-                                        fontFamily: "'Cormorant Garamond', serif",
-                                    }}
-                                />
-                            </div>
-
-                            {/* Content Field */}
-                            <div>
-                                <label
-                                    className="block mb-2 text-sm font-medium"
-                                    style={{ color: '#d4c5a9', fontFamily: "'Cinzel', serif" }}
-                                >
-                                    Prompt Content
-                                </label>
-                                <textarea
-                                    value={formContent}
-                                    onChange={(e) => setFormContent(e.target.value)}
-                                    placeholder="Enter your prompt template here..."
-                                    required
-                                    rows={8}
-                                    style={{
-                                        width: '100%',
-                                        padding: '12px 16px',
-                                        borderRadius: '8px',
-                                        background: 'rgba(26, 21, 16, 0.9)',
-                                        border: '1px solid rgba(201, 162, 39, 0.4)',
-                                        color: '#f5f0e6',
-                                        fontSize: '16px',
-                                        fontFamily: "'Cormorant Garamond', serif",
-                                        resize: 'vertical',
-                                        minHeight: '160px',
-                                    }}
-                                />
-                            </div>
-
-                            {/* Buttons */}
-                            <div className="flex gap-4 pt-2">
-                                <button
-                                    type="button"
-                                    onClick={() => setShowForm(false)}
-                                    style={{
-                                        flex: 1,
-                                        padding: '12px 24px',
-                                        borderRadius: '8px',
-                                        background: 'transparent',
-                                        border: '1px solid rgba(201, 162, 39, 0.4)',
-                                        color: '#d4c5a9',
-                                        fontFamily: "'Cinzel', serif",
-                                        fontSize: '14px',
-                                        cursor: 'pointer',
-                                    }}
-                                >
-                                    Cancel
-                                </button>
-                                <button
-                                    type="submit"
-                                    disabled={saving || !formTitle.trim() || !formContent.trim()}
-                                    style={{
-                                        flex: 1,
-                                        padding: '12px 24px',
-                                        borderRadius: '8px',
-                                        background: 'linear-gradient(135deg, #c9a227 0%, #8b7355 100%)',
-                                        border: 'none',
-                                        color: '#1a1510',
-                                        fontFamily: "'Cinzel', serif",
-                                        fontSize: '14px',
-                                        fontWeight: 600,
-                                        cursor: saving ? 'not-allowed' : 'pointer',
-                                        opacity: saving || !formTitle.trim() || !formContent.trim() ? 0.5 : 1,
-                                    }}
-                                >
-                                    {saving ? "Saving..." : editingId ? "Update" : "Create"}
-                                </button>
-                            </div>
-                        </form>
-                    </div>
                 </div>
             )}
 
@@ -348,9 +131,9 @@ export default function PromptsPage() {
                     <p className="text-[var(--parchment-dark)] mb-6" style={{ fontFamily: "var(--font-cormorant), serif" }}>
                         Create reusable prompt templates for your transcription work
                     </p>
-                    <button onClick={handleNewPrompt} className="btn-primary">
+                    <Link href="/prompts/new" className="btn-primary">
                         Create Your First Prompt
-                    </button>
+                    </Link>
                 </div>
             )}
 
@@ -360,33 +143,31 @@ export default function PromptsPage() {
                     {prompts.map((prompt) => (
                         <div
                             key={prompt.id}
-                            className="group card-scholarly hover:border-[var(--gold)]/50 transition-all duration-300 cursor-pointer"
-                            onClick={() => handleEdit(prompt)}
+                            className="group relative card-scholarly hover:border-[var(--gold)]/50 transition-all duration-300"
                         >
                             {/* Header */}
                             <div className="flex items-start justify-between mb-3">
-                                <h3 className="text-lg text-[var(--gold)]" style={{ fontFamily: "var(--font-cinzel), serif" }}>
-                                    {prompt.title}
-                                </h3>
+                                <Link
+                                    href={`/prompts/${prompt.id}/edit`}
+                                    className="flex-1"
+                                >
+                                    <h3 className="text-lg text-[var(--gold)] hover:text-[var(--gold-light)] cursor-pointer transition-colors" style={{ fontFamily: "var(--font-cinzel), serif" }}>
+                                        {prompt.title}
+                                    </h3>
+                                </Link>
 
                                 {/* Actions */}
                                 <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                                    <button
-                                        onClick={(e) => {
-                                            e.stopPropagation();
-                                            handleEdit(prompt);
-                                        }}
+                                    <Link
+                                        href={`/prompts/${prompt.id}/edit`}
                                         className="p-1.5 rounded text-[var(--parchment-dark)] hover:text-[var(--gold)] hover:bg-[var(--deep-brown)] transition-colors"
                                     >
                                         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                                         </svg>
-                                    </button>
+                                    </Link>
                                     <button
-                                        onClick={(e) => {
-                                            e.stopPropagation();
-                                            handleDelete(prompt.id);
-                                        }}
+                                        onClick={() => handleDelete(prompt.id)}
                                         className="p-1.5 rounded text-red-400 hover:bg-red-900/30 transition-colors"
                                     >
                                         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -397,22 +178,27 @@ export default function PromptsPage() {
                             </div>
 
                             {/* Content preview */}
-                            <p
-                                className="text-[var(--parchment)] text-sm leading-relaxed mb-4 line-clamp-3"
-                                style={{ fontFamily: "var(--font-cormorant), serif" }}
-                            >
-                                {prompt.content}
-                            </p>
+                            <Link href={`/prompts/${prompt.id}/edit`}>
+                                <p
+                                    className="text-[var(--parchment)] text-sm leading-relaxed mb-4 line-clamp-3 cursor-pointer"
+                                    style={{ fontFamily: "var(--font-cormorant), serif" }}
+                                >
+                                    {prompt.content}
+                                </p>
+                            </Link>
 
                             {/* Footer */}
                             <div className="flex items-center justify-between text-xs text-[var(--parchment-dark)]">
                                 <span>{formatDate(prompt.created_at)}</span>
-                                <span className="flex items-center gap-1 text-[var(--gold)]/60 group-hover:text-[var(--gold)] transition-colors">
+                                <Link
+                                    href={`/prompts/${prompt.id}/edit`}
+                                    className="flex items-center gap-1 text-[var(--gold)]/60 hover:text-[var(--gold)] transition-colors"
+                                >
                                     <span>Edit</span>
                                     <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                                     </svg>
-                                </span>
+                                </Link>
                             </div>
 
                             {/* Decorative corner */}
