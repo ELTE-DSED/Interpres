@@ -83,16 +83,16 @@
 **Goal:** Expose the asynchronous capabilities to the user.
 
 ### Task 5.1: Batch Upload Endpoint
-- [ ] Update `POST /api/process` (or create new `POST /api/batch`).
-- [ ] Accept `List[UploadFile]`.
-- [ ] Create `Job` record in DB.
-- [ ] Trigger Celery task.
-- [ ] Return `job_id` immediately.
+- [x] Update `POST /api/process` (or create new `POST /api/batch`).
+- [x] Accept `List[UploadFile]`.
+- [x] Create `Job` record in DB.
+- [x] Trigger Celery task.
+- [x] Return `job_id` immediately.
 > **USER ACTION**: Commit "feat(api): implement batch upload and async job triggering"
 
 ### Task 5.2: Job Status Endpoint
-- [ ] Create `GET /api/jobs/{id}`.
-- [ ] Return status (`queued`, `processing`, `completed`) and results if done.
+- [x] Create `GET /api/jobs/{id}`.
+- [x] Return status (`queued`, `processing`, `completed`) and results if done.
 > **USER ACTION**: Commit "feat(api): add job status polling endpoint"
 
 ### Task 5.3: Frontend Polling
