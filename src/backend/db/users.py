@@ -1,30 +1,43 @@
 """
 User account management operations.
 """
-import sqlite3
 from typing import Optional, Dict, Any
-from .base import DB_PATH
-
+from .base import get_session
+from .models import User
 
 def get_user(user_id: str) -> Optional[Dict[str, Any]]:
     """Get user by ID."""
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    cursor = conn.cursor()
-    cursor.execute("SELECT * FROM users WHERE id = ?", (user_id,))
-    row = cursor.fetchone()
-    conn.close()
-    return dict(row) if row else None
-
+    with get_session() as session:
+        user = session.query(User).filter(User.id == user_id).first()
+        if user:
+            return {
+                "id": user.id,
+                "email": user.email,
+                "name": user.name,
+                "picture": user.picture,
+                "created_at": user.created_at.isoformat() if user.created_at else None
+            }
+        return None
 
 def create_or_update_user(user_id: str, email: str, name: str = None, picture: str = None) -> Dict[str, Any]:
     """Create or update a user."""
-    conn = sqlite3.connect(DB_PATH)
-    cursor = conn.cursor()
-    cursor.execute("""
-        INSERT INTO users (id, email, name, picture) VALUES (?, ?, ?, ?)
-        ON CONFLICT(id) DO UPDATE SET email=?, name=?, picture=?
-    """, (user_id, email, name, picture, email, name, picture))
-    conn.commit()
-    conn.close()
-    return {"id": user_id, "email": email, "name": name, "picture": picture}
+    with get_session() as session:
+        # Check if exists
+        user = session.query(User).filter(User.id == user_id).first()
+        if user:
+            user.email = email
+            user.name = name
+            user.picture = picture
+        else:
+            user = User(id=user_id, email=email, name=name, picture=picture)
+            session.add(user)
+        
+        # Commit handled by context manager
+        session.flush() # flush to ensure we return what will be saved
+        
+        return {
+            "id": user.id,
+            "email": user.email,
+            "name": user.name,
+            "picture": user.picture
+        }

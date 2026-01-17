@@ -50,15 +50,15 @@
 **Goal:** Move to a robust database capable of handling concurrent writes.
 
 ### Task 3.1: Database Configuration
-- [ ] Refactor `src/backend/db.py` to support PostgreSQL connection strings.
-- [ ] Ensure `models.py` or schema definitions are compatible.
-- [ ] **Verification**: App starts and connects to Postgres container instead of `interpres.db`.
+- [x] Refactor `src/backend/db.py` to support PostgreSQL connection strings.
+- [x] Ensure `models.py` or schema definitions are compatible.
+- [x] **Verification**: App starts and connects to Postgres container instead of `interpres.db`.
 > **USER ACTION**: Commit "refactor: switch database backend to postgresql"
 
 ### Task 3.2: Job Schema
-- [ ] Create new table `jobs` (or `tasks`) to track batch processing.
-- [ ] Columns: `id` (UUID), `status` (queued/processing/completed/failed), `created_at`, `result_json`.
-- [ ] **Verification**: Verify table creation in Adminer.
+- [x] Create new table `jobs` (or `tasks`) to track batch processing.
+- [x] Columns: `id` (UUID), `status` (queued/processing/completed/failed), `created_at`, `result_json`.
+- [x] **Verification**: Verify table creation in Adminer.
 > **USER ACTION**: Commit "feat: add jobs table schema for async tracking"
 
 ---

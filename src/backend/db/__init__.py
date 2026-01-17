@@ -5,7 +5,7 @@ This package provides a modular interface to SQLite database operations.
 All functions are exported from submodules for backward compatibility.
 """
 # Base infrastructure
-from .base import DB_PATH, UPLOADS_DIR, init_db
+from .base import UPLOADS_DIR, init_db
 
 # User operations
 from .users import (
@@ -44,7 +44,6 @@ from .prompts import (
 
 __all__ = [
     # Base
-    "DB_PATH",
     "UPLOADS_DIR",
     "init_db",
     # Users
