@@ -140,18 +140,18 @@ async def run_pipeline_stream(
         # Save translation to history if user is authenticated
         translation_id = None
         if user_id and final_result:
-            translation_id = save_translation(
+            from services.results import save_pipeline_result
+            pipeline_result = final_result
+            
+            translation_id = save_pipeline_result(
                 user_id=user_id,
                 image_name=image_name,
                 image_data=image_bytes,
+                pipeline_result=pipeline_result,
+                prompt=prompt,
                 ocr_model=ocr_model_variant or ocr_model,
                 correction_model=correction_model,
-                llm_model=llm_model_variant or llm_model,
-                ocr_text=final_result["ocr_text"],
-                corrected_text=final_result["corrected_text"],
-                rag_context=final_result["rag_context"],
-                llm_response=final_result["llm_response"],
-                prompt=prompt
+                llm_model=llm_model_variant or llm_model
             )
             # Send translation_id event
             yield f"data: {json.dumps({'stage': 'saved', 'translation_id': translation_id})}\n\n"
