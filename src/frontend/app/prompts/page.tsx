@@ -173,55 +173,132 @@ export default function PromptsPage() {
 
             {/* Create/Edit Modal */}
             {showForm && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onClick={() => setShowForm(false)}>
-                    <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
+                <div
+                    className="fixed inset-0 z-[100] flex items-center justify-center p-4"
+                    style={{ backgroundColor: 'rgba(0, 0, 0, 0.8)' }}
+                >
                     <div
-                        className="relative w-full max-w-2xl rounded-xl bg-gradient-to-br from-[#2a2015] to-[#1a1510] border border-[var(--gold)]/30 p-6"
+                        className="relative w-full max-w-2xl rounded-xl shadow-2xl"
+                        style={{
+                            background: 'linear-gradient(135deg, #2a2015 0%, #1a1510 100%)',
+                            border: '1px solid rgba(201, 162, 39, 0.4)',
+                        }}
                         onClick={(e) => e.stopPropagation()}
                     >
-                        <h2 className="text-xl text-[var(--gold)] mb-4" style={{ fontFamily: "var(--font-cinzel), serif" }}>
-                            {editingId ? "Edit Prompt" : "Create New Prompt"}
-                        </h2>
+                        {/* Modal Header */}
+                        <div
+                            className="px-6 py-4 rounded-t-xl"
+                            style={{
+                                borderBottom: '1px solid rgba(201, 162, 39, 0.3)',
+                                background: 'rgba(201, 162, 39, 0.1)'
+                            }}
+                        >
+                            <h2
+                                className="text-xl"
+                                style={{
+                                    color: '#c9a227',
+                                    fontFamily: "'Cinzel', serif",
+                                    fontWeight: 600
+                                }}
+                            >
+                                {editingId ? "Edit Prompt" : "Create New Prompt"}
+                            </h2>
+                        </div>
 
-                        <form onSubmit={handleSubmit} className="space-y-4">
-                            {/* Title */}
+                        {/* Modal Body */}
+                        <form onSubmit={handleSubmit} className="p-6 space-y-5">
+                            {/* Title Field */}
                             <div>
-                                <label className="block text-sm text-[var(--parchment-dark)] mb-1">Title</label>
+                                <label
+                                    className="block mb-2 text-sm font-medium"
+                                    style={{ color: '#d4c5a9', fontFamily: "'Cinzel', serif" }}
+                                >
+                                    Title
+                                </label>
                                 <input
                                     type="text"
                                     value={formTitle}
                                     onChange={(e) => setFormTitle(e.target.value)}
                                     placeholder="e.g., Latin Translation, Paleography Analysis"
-                                    className="input-scholarly"
                                     required
+                                    autoFocus
+                                    style={{
+                                        width: '100%',
+                                        padding: '12px 16px',
+                                        borderRadius: '8px',
+                                        background: 'rgba(26, 21, 16, 0.9)',
+                                        border: '1px solid rgba(201, 162, 39, 0.4)',
+                                        color: '#f5f0e6',
+                                        fontSize: '16px',
+                                        fontFamily: "'Cormorant Garamond', serif",
+                                    }}
                                 />
                             </div>
 
-                            {/* Content */}
+                            {/* Content Field */}
                             <div>
-                                <label className="block text-sm text-[var(--parchment-dark)] mb-1">Prompt Content</label>
+                                <label
+                                    className="block mb-2 text-sm font-medium"
+                                    style={{ color: '#d4c5a9', fontFamily: "'Cinzel', serif" }}
+                                >
+                                    Prompt Content
+                                </label>
                                 <textarea
                                     value={formContent}
                                     onChange={(e) => setFormContent(e.target.value)}
-                                    placeholder="Enter your prompt template..."
-                                    className="input-scholarly min-h-[200px] resize-y"
+                                    placeholder="Enter your prompt template here..."
                                     required
+                                    rows={8}
+                                    style={{
+                                        width: '100%',
+                                        padding: '12px 16px',
+                                        borderRadius: '8px',
+                                        background: 'rgba(26, 21, 16, 0.9)',
+                                        border: '1px solid rgba(201, 162, 39, 0.4)',
+                                        color: '#f5f0e6',
+                                        fontSize: '16px',
+                                        fontFamily: "'Cormorant Garamond', serif",
+                                        resize: 'vertical',
+                                        minHeight: '160px',
+                                    }}
                                 />
                             </div>
 
                             {/* Buttons */}
-                            <div className="flex gap-3 pt-2">
+                            <div className="flex gap-4 pt-2">
                                 <button
                                     type="button"
                                     onClick={() => setShowForm(false)}
-                                    className="btn-secondary flex-1"
+                                    style={{
+                                        flex: 1,
+                                        padding: '12px 24px',
+                                        borderRadius: '8px',
+                                        background: 'transparent',
+                                        border: '1px solid rgba(201, 162, 39, 0.4)',
+                                        color: '#d4c5a9',
+                                        fontFamily: "'Cinzel', serif",
+                                        fontSize: '14px',
+                                        cursor: 'pointer',
+                                    }}
                                 >
                                     Cancel
                                 </button>
                                 <button
                                     type="submit"
                                     disabled={saving || !formTitle.trim() || !formContent.trim()}
-                                    className="btn-primary flex-1 disabled:opacity-50"
+                                    style={{
+                                        flex: 1,
+                                        padding: '12px 24px',
+                                        borderRadius: '8px',
+                                        background: 'linear-gradient(135deg, #c9a227 0%, #8b7355 100%)',
+                                        border: 'none',
+                                        color: '#1a1510',
+                                        fontFamily: "'Cinzel', serif",
+                                        fontSize: '14px',
+                                        fontWeight: 600,
+                                        cursor: saving ? 'not-allowed' : 'pointer',
+                                        opacity: saving || !formTitle.trim() || !formContent.trim() ? 0.5 : 1,
+                                    }}
                                 >
                                     {saving ? "Saving..." : editingId ? "Update" : "Create"}
                                 </button>
