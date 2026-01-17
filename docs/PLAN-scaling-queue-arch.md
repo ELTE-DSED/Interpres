@@ -96,9 +96,9 @@
 > **USER ACTION**: Commit "feat(api): add job status polling endpoint"
 
 ### Task 5.3: Frontend Polling
-- [ ] Update Next.js API client to handle batch upload.
-- [ ] Create `useJobPolling` hook.
-- [ ] Update UI to show progress bar or status indicator.
+- [x] Update Next.js API client to handle batch upload.
+- [x] Create `useJobPolling` hook.
+- [x] Update UI to show progress bar or status indicator.
 > **USER ACTION**: Commit "feat(ui): implement polling mechanism for batch jobs"
 
 ---
@@ -110,6 +110,46 @@
 - [ ] Update PlantUML/Mermaid diagrams in `docs/` to show API, Worker, Redis, and Postgres interactions.
 - [ ] Generate new diagram images.
 > **USER ACTION**: Commit "docs: update system architecture diagrams for queue-based design"
+
+---
+
+## 🔄 Phase 7: CI/CD Pipeline
+**Goal:** Automate testing and deployment workflows for GitHub.
+
+### Task 7.1: GitHub Actions CI/CD
+- [ ] Create `.github/workflows/backend.yml`:
+  - Lint with `ruff`/`flake8`
+  - Run tests with `pytest`
+- [ ] Create `.github/workflows/frontend.yml`:
+  - Lint with `eslint`
+  - Build with `next build`
+- [ ] (Optional) Create docker build workflow.
+> **USER ACTION**: Commit "ci: add github actions pipelines for frontend and backend"
+
+---
+
+## Phase 8: PDF Support (Server-Side)
+- [ ] **Dependencies**: Install `pdf2image` and ensuring `poppler-utils` is installed on system.
+- [ ] **Validation**: Update `POST /jobs/batch` to detect PDF MIME type.
+- [ ] **Processing**:
+    - [ ] Read PDF file.
+    - [ ] Check page count (Free tier limit: 5 pages).
+    - [ ] Convert PDF pages to images (in-memory or temp directory).
+    - [ ] Create `Job` items for each generated image.
+- [ ] **Frontend**: Update `ImageUpload` validation to accept `.pdf`.
+> **USER ACTION**: Commit "feat(backend): add server-side PDF support with page limits"
+
+## Phase 9: Advanced Batch Context (Merge-then-Process)
+- [ ] **Refactor Tasks**: Break down `process_batch_task` into granular Celery tasks (`ocr_page`, `generate_context`, `translate_page`).
+- [ ] **Workflow Orchestration**:
+    - [ ] Implement Celery `chord`: Run all OCR tasks in parallel.
+    - [ ] **Callback**: Trigger `consolidate_context` task once all OCRs complete.
+    - [ ] **Final Step**: Trigger parallel translation tasks using the passed-down Global Context.
+- [ ] **Context Generation**:
+    - [ ] `consolidate_context`: Merge all pure OCR text.
+    - [ ] (Optional) Summarize merged text or prepare it for RAG injection.
+- [ ] **Translation Update**: Modify LLM prompts to include this "Global Document Context".
+> **USER ACTION**: Commit "feat(ai): implement multi-stage context-aware batch processing"
 
 ---
 
