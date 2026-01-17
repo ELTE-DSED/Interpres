@@ -41,6 +41,7 @@ async def list_translations(
                 rag_context=t["rag_context"],
                 llm_response=t["llm_response"],
                 prompt=t["prompt"],
+                final_prompt=t.get("final_prompt"),
                 created_at=str(t["created_at"])
             )
             for t in translations
@@ -77,6 +78,7 @@ async def get_translation_by_id(
         rag_context=translation["rag_context"],
         llm_response=translation["llm_response"],
         prompt=translation["prompt"],
+        final_prompt=translation.get("final_prompt"),
         created_at=str(translation["created_at"])
     )
 
