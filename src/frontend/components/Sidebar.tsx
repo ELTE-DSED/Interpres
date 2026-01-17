@@ -42,7 +42,7 @@ interface NavItem {
 }
 
 const navItems: NavItem[] = [
-    { href: "/", label: "Scriptorium", icon: <HomeIcon /> },
+    { href: "/scriptorium", label: "Scriptorium", icon: <HomeIcon /> },
     { href: "/history", label: "Archives", icon: <HistoryIcon /> },
     { href: "/prompts", label: "Prompts", icon: <PromptsIcon /> },
     { href: "/settings/api-keys", label: "API Keys", icon: <KeyIcon /> },
@@ -55,7 +55,7 @@ export default function Sidebar() {
         <aside className="fixed left-0 top-0 h-screen w-64 bg-gradient-to-b from-[#1a1510] to-[#0d0a07] border-r border-[var(--border-ornate)] flex flex-col z-50">
             {/* Logo / Brand */}
             <div className="p-6 border-b border-[var(--border-ornate)]">
-                <Link href="/" className="flex items-center gap-3 group">
+                <Link href="/scriptorium" className="flex items-center gap-3 group">
                     {/* Decorative quill icon */}
                     <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-[var(--gold)] to-[var(--parchment-dark)] flex items-center justify-center shadow-lg group-hover:shadow-[var(--gold)]/20 transition-shadow">
                         <svg className="w-6 h-6 text-[var(--ink)]" fill="currentColor" viewBox="0 0 24 24">

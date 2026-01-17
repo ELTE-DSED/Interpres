@@ -1,742 +1,369 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
-import PipelineStage from "@/components/PipelineStage";
-import UserMenu from "@/components/UserMenu";
-import ApiKeyModal from "@/components/ApiKeyModal";
-import { SelectDropdown, ModelVariantInput, SubModelSelect } from "@/components/FormControls";
-import { ImageUpload } from "@/components/ImageUpload";
-import { PromptInput } from "@/components/PromptInput";
-import ReactMarkdown from "react-markdown";
-import { useJobPolling } from "@/lib/hooks"; // Import custom hook
-import {
-  PipelineResult,
-  AvailableModels,
-  User,
-  SavedPrompt,
-  PipelineStatus,
-  PartialResults,
-  API_URL
-} from "@/lib/types";
 
-
-export default function Home() {
-  const [prompt, setPrompt] = useState("");
-  // Unified state: always use files array
-  const [files, setFiles] = useState<File[]>([]);
-  const [currentJobId, setCurrentJobId] = useState<string | null>(null);
-
-  const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState<PipelineResult | null>(null);
-  const [isDragging, setIsDragging] = useState(false);
-  const [imageUrl, setImageUrl] = useState("");
-  const [urlLoading, setUrlLoading] = useState(false);
-
-  // Pipeline stage status tracking
-  const [pipelineStatus, setPipelineStatus] = useState<PipelineStatus>({
-    ocr: 'idle',
-    correction: 'idle',
-    rag: 'idle',
-    llm: 'idle',
-  });
-
-  // Partial results that update as each stage completes
-  const [partialResults, setPartialResults] = useState<PartialResults>({});
-
-  const [availableModels, setAvailableModels] = useState<AvailableModels | null>(null);
-  const [ocrModel, setOcrModel] = useState("paddleocr");
-  const [correctionModel, setCorrectionModel] = useState("skip");
-  const [ragModel, setRagModel] = useState("chromadb");
-  const [llmModel, setLlmModel] = useState("local-llm");
-
-  // Model variant inputs for API models and sub-models
-  const [ocrModelVariant, setOcrModelVariant] = useState("");
-  const [llmModelVariant, setLlmModelVariant] = useState("");
-
-  // Auth state
-  const [user, setUser] = useState<User | null>(null);
-  const [token, setToken] = useState<string | null>(null);
-  const [showSettings, setShowSettings] = useState(false);
-
-  // Saved prompts for picker
-  const [savedPrompts, setSavedPrompts] = useState<SavedPrompt[]>([]);
-
-  // Final prompt display (with RAG context)
-  const [finalPrompt, setFinalPrompt] = useState<string>("");
-
-  // Abort controller for stopping requests
-  const abortControllerRef = useRef<AbortController | null>(null);
-
-  // Poll for job status if we have a job ID
-  const { job: batchJob, setJobId: setPollingJobId } = useJobPolling(currentJobId);
-
-  // Derived mode state
-  const isBatchMode = currentJobId !== null || (files.length > 1);
-
-  // Check for token in URL (from OAuth callback) or localStorage
-  useEffect(() => {
-    const urlParams = new URLSearchParams(window.location.search);
-    const urlToken = urlParams.get("token");
-
-    if (urlToken) {
-      setToken(urlToken);
-      localStorage.setItem("auth_token", urlToken);
-      // Clean URL
-      window.history.replaceState({}, "", "/");
-    } else {
-      const savedToken = localStorage.getItem("auth_token");
-      if (savedToken) {
-        setToken(savedToken);
-      }
-    }
-  }, []);
-
-  // Fetch user info
-  const fetchUser = useCallback(() => {
-    if (token) {
-      fetch(`${API_URL}/auth/me`, {
-        headers: { "Authorization": `Bearer ${token}` }
-      })
-        .then(res => res.ok ? res.json() : Promise.reject())
-        .then(data => setUser(data))
-        .catch(() => {
-          setToken(null);
-          setUser(null);
-          localStorage.removeItem("auth_token");
-        });
-    }
-  }, [token]);
-
-  useEffect(() => { fetchUser(); }, [fetchUser]);
-
-  // Fetch available models
-  useEffect(() => {
-    fetch(`${API_URL}/models`)
-      .then(res => res.json())
-      .then(data => setAvailableModels(data))
-      .catch(err => console.error("Failed to fetch models:", err));
-  }, []);
-
-  // Check for selected prompt from prompts gallery
-  useEffect(() => {
-    const selectedPrompt = sessionStorage.getItem('selected_prompt');
-    if (selectedPrompt) {
-      setPrompt(selectedPrompt);
-      sessionStorage.removeItem('selected_prompt');
-    }
-  }, []);
-
-  // Fetch saved prompts when logged in
-  useEffect(() => {
-    if (token) {
-      fetch(`${API_URL}/prompts`, {
-        headers: { Authorization: `Bearer ${token}` },
-      })
-        .then(res => res.json())
-        .then(data => setSavedPrompts(data.prompts || []))
-        .catch(() => setSavedPrompts([]));
-    } else {
-      setSavedPrompts([]);
-    }
-  }, [token]);
-
-  const handleLogin = () => {
-    window.location.href = `${API_URL}/auth/login`;
-  };
-
-  const handleLogout = () => {
-    setToken(null);
-    setUser(null);
-    localStorage.removeItem("auth_token");
-  };
-
-  // Check if selected model accepts model input or has sub-models
-  const getSelectedOcrModel = () => availableModels?.ocr.find(m => m.id === ocrModel);
-  const getSelectedLlmModel = () => availableModels?.llm.find(m => m.id === llmModel);
-
-  // Reset variant when model changes
-  useEffect(() => {
-    const selectedOcr = getSelectedOcrModel();
-    if (selectedOcr?.default_model) {
-      setOcrModelVariant(selectedOcr.default_model);
-    } else if (selectedOcr?.sub_models?.length) {
-      setOcrModelVariant(selectedOcr.sub_models[0].id);
-    } else {
-      setOcrModelVariant("");
-    }
-  }, [ocrModel, availableModels]);
-
-  useEffect(() => {
-    const selectedLlm = getSelectedLlmModel();
-    if (selectedLlm?.default_model) {
-      setLlmModelVariant(selectedLlm.default_model);
-    } else {
-      setLlmModelVariant("");
-    }
-  }, [llmModel, availableModels]);
-
-
-  const startBatchJob = async () => {
-    if (!files || files.length === 0) {
-      alert("Please select files to upload.");
-      return;
-    }
-    if (!token) {
-      alert("You must be logged in to use batch mode.");
-      return;
-    }
-
-    setLoading(true);
-
-    const formData = new FormData();
-    files.forEach(f => formData.append("files", f));
-    formData.append("prompt", llmModel === "skip" ? "" : prompt);
-    formData.append("ocr_model", ocrModel);
-    formData.append("correction_model", correctionModel);
-    formData.append("rag_model", ragModel);
-    formData.append("llm_model", llmModel);
-
-    if (ocrModelVariant.trim()) formData.append("ocr_model_variant", ocrModelVariant.trim());
-    if (llmModelVariant.trim()) formData.append("llm_model_variant", llmModelVariant.trim());
-
-    try {
-      const res = await fetch(`${API_URL}/jobs/batch`, {
-        method: "POST",
-        headers: { "Authorization": `Bearer ${token}` },
-        body: formData
-      });
-
-      if (!res.ok) throw new Error("Failed to start batch job");
-
-      const data = await res.json();
-      setCurrentJobId(data.job_id);
-      setPollingJobId(data.job_id); // Start polling
-
-    } catch (e) {
-      console.error(e);
-      alert("Failed to start batch job: " + (e instanceof Error ? e.message : String(e)));
-      setLoading(false);
-    }
-  };
-
-  const handleRunPipeline = async () => {
-    if (files.length === 0) {
-      alert("Please provide an image.");
-      return;
-    }
-
-    // Determine Mode Automatically
-    if (files.length > 5) {
-      alert("Batch limit is 5 files. Please select fewer files.");
-      return;
-    }
-
-    if (files.length > 1) {
-      return startBatchJob();
-    }
-
-    // Single File Mode
-    if (llmModel !== "skip" && !prompt) {
-      alert("Please provide a prompt for translation.");
-      return;
-    }
-
-    // Create new abort controller
-    abortControllerRef.current = new AbortController();
-
-    setLoading(true);
-    setResult(null);
-    setPartialResults({}); // Reset partial results
-    setFinalPrompt(""); // Clear old final prompt
-    // Set OCR to running immediately - other stages will update via SSE
-    setPipelineStatus({ ocr: 'running', correction: 'idle', rag: 'idle', llm: 'idle' });
-
-    const formData = new FormData();
-    formData.append("image", files[0]); // Use first file
-    formData.append("prompt", llmModel === "skip" ? "" : prompt);
-    formData.append("ocr_model", ocrModel);
-    formData.append("correction_model", correctionModel);
-    formData.append("rag_model", ragModel);
-    formData.append("llm_model", llmModel);
-
-    // Add model variants if specified
-    if (ocrModelVariant.trim()) {
-      formData.append("ocr_model_variant", ocrModelVariant.trim());
-    }
-    if (llmModelVariant.trim()) {
-      formData.append("llm_model_variant", llmModelVariant.trim());
-    }
-
-    try {
-      const headers: Record<string, string> = {};
-      if (token) {
-        headers["Authorization"] = `Bearer ${token}`;
-      }
-
-      // Use streaming endpoint
-      const res = await fetch(`${API_URL}/pipeline/run/stream`, {
-        method: "POST",
-        body: formData,
-        headers,
-        signal: abortControllerRef.current.signal,
-      });
-
-      if (!res.ok) throw new Error("Failed to run pipeline");
-
-      const reader = res.body?.getReader();
-      const decoder = new TextDecoder();
-
-      if (!reader) throw new Error("No response body");
-
-      let buffer = '';
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-
-        buffer += decoder.decode(value, { stream: true });
-
-        // Process complete SSE events
-        const lines = buffer.split('\n\n');
-        buffer = lines.pop() || ''; // Keep incomplete event in buffer
-
-        for (const line of lines) {
-          if (line.startsWith('data: ')) {
-            try {
-              const event = JSON.parse(line.slice(6));
-              console.log('SSE Event received:', event);
-
-              // Update pipeline status and partial results based on stage
-              if (event.stage === 'ocr') {
-                setPipelineStatus(prev => ({ ...prev, ocr: event.status }));
-                if (event.status === 'completed') {
-                  setPartialResults(prev => ({ ...prev, ocr_text: event.result }));
-                }
-              } else if (event.stage === 'ocr_chunk') {
-                // Stream OCR text
-                setPartialResults(prev => ({
-                  ...prev,
-                  ocr_text: (prev.ocr_text || '') + event.chunk
-                }));
-              } else if (event.stage === 'correction') {
-                setPipelineStatus(prev => ({ ...prev, correction: event.status }));
-                if (event.status === 'completed') {
-                  setPartialResults(prev => ({ ...prev, corrected_text: event.result }));
-                }
-              } else if (event.stage === 'correction_chunk') {
-                // Stream correction text
-                setPartialResults(prev => ({
-                  ...prev,
-                  corrected_text: (prev.corrected_text || '') + event.chunk
-                }));
-              } else if (event.stage === 'rag') {
-                setPipelineStatus(prev => ({ ...prev, rag: event.status }));
-                if (event.status === 'completed') {
-                  setPartialResults(prev => ({ ...prev, rag_context: event.result }));
-                }
-              } else if (event.stage === 'rag_chunk') {
-                // Stream RAG context - store as string temporarily
-                setPartialResults(prev => ({
-                  ...prev,
-                  rag_context: [(prev.rag_context?.[0] || '') + event.chunk]
-                }));
-              } else if (event.stage === 'llm') {
-                setPipelineStatus(prev => ({ ...prev, llm: event.status }));
-                if (event.status === 'completed') {
-                  setPartialResults(prev => ({ ...prev, llm_response: event.result }));
-                }
-              } else if (event.stage === 'llm_chunk') {
-                // Stream LLM text
-                setPartialResults(prev => ({
-                  ...prev,
-                  llm_response: (prev.llm_response || '') + event.chunk
-                }));
-              } else if (event.stage === 'done') {
-                setResult(event.result);
-                // Save final prompt for display
-                if (event.result?.final_prompt) {
-                  setFinalPrompt(event.result.final_prompt);
-                }
-              } else if (event.stage === 'saved') {
-                // Translation saved, update result with ID
-                setResult(prev => prev ? { ...prev, translation_id: event.translation_id } : prev);
-              }
-            } catch (e) {
-              console.error('Failed to parse SSE event:', e);
-            }
-          }
-        }
-      }
-    } catch (error) {
-      if (error instanceof Error && error.name === 'AbortError') {
-        console.log('Pipeline stopped by user');
-        // Reset status on abort
-        setPipelineStatus({ ocr: 'idle', correction: 'idle', rag: 'idle', llm: 'idle' });
-      } else {
-        console.error(error);
-        alert("Error running pipeline. Is the backend running?");
-      }
-    } finally {
-      setLoading(false);
-      abortControllerRef.current = null;
-    }
-  };
-
-  const handleStopPipeline = () => {
-    if (abortControllerRef.current) {
-      abortControllerRef.current.abort();
-    }
-  };
-
-  // Get model options
-  const ocrOptions = availableModels?.ocr || [];
-  const correctionOptions = availableModels?.correction || [];
-  const llmOptions = availableModels?.llm || [];
-
-  const selectedOcrModel = ocrOptions.find(m => m.id === ocrModel);
-  const selectedLlmModel = llmOptions.find(m => m.id === llmModel);
-
+export default function LandingPage() {
   return (
-    <div
-      className="min-h-screen p-6 md:p-8 relative"
-      style={{
-        background: `
-          linear-gradient(180deg, rgba(26, 21, 16, 0.95) 0%, rgba(26, 21, 16, 0.85) 50%, rgba(26, 21, 16, 0.95) 100%),
-          url('/medieval-bg.png')
-        `,
-        backgroundSize: 'cover',
-        backgroundPosition: 'center',
-        backgroundAttachment: 'fixed',
-      }}
-    >
-      {/* Ornate corner decorations */}
-      <div className="fixed top-0 left-0 w-32 h-32 opacity-30 pointer-events-none"
-        style={{
-          background: 'radial-gradient(circle at top left, rgba(201, 162, 39, 0.3) 0%, transparent 70%)',
-        }}
-      />
-      <div className="fixed bottom-0 right-0 w-32 h-32 opacity-30 pointer-events-none"
-        style={{
-          background: 'radial-gradient(circle at bottom right, rgba(201, 162, 39, 0.3) 0%, transparent 70%)',
-        }}
-      />
-
-      <div className="relative z-10 max-w-7xl mx-auto">
-        {/* Header */}
-        <header className="mb-8">
-          <div className="flex items-center justify-between mb-4">
-            <div
-              className="inline-flex items-center gap-2 px-5 py-2 rounded-sm"
-              style={{
-                background: 'rgba(61, 41, 20, 0.6)',
-                border: '1px solid rgba(201, 162, 39, 0.3)',
-              }}
-            >
-              <span style={{ color: '#c9a227' }}>✦</span>
-              <span className="text-sm" style={{ color: '#c9a227', fontFamily: 'Cinzel, serif', letterSpacing: '0.1em' }}>
-                SCRIPTORUM DIGITALE
-              </span>
-              <span style={{ color: '#c9a227' }}>✦</span>
-            </div>
-
+    <div className="min-h-screen bg-[#0d0a07] text-[#f5f0e6]">
+      {/* Navigation */}
+      <nav className="fixed top-0 left-0 right-0 z-50">
+        <div className="max-w-7xl mx-auto px-6 py-4">
+          <div
+            className="flex items-center justify-between rounded-xl px-6 py-3 backdrop-blur-md"
+            style={{
+              background: 'rgba(26, 21, 16, 0.8)',
+              border: '1px solid rgba(201, 162, 39, 0.2)',
+            }}
+          >
             <div className="flex items-center gap-3">
-              <UserMenu
-                user={user}
-                onLogin={handleLogin}
-                onLogout={handleLogout}
-                onOpenSettings={() => setShowSettings(true)}
-              />
-            </div>
-          </div>
-
-          <div className="text-center">
-            <h1
-              className="text-5xl md:text-6xl font-bold mb-3 tracking-wider"
-              style={{
-                fontFamily: 'Cinzel, serif',
-                color: '#c9a227',
-                textShadow: '0 2px 20px rgba(201, 162, 39, 0.3)',
-              }}
-            >
-              INTERPRES
-            </h1>
-            <p className="text-lg italic" style={{ color: '#8b7355', fontFamily: 'Cormorant Garamond, serif' }}>
-              Medieval Manuscript Transcription & Analysis
-            </p>
-
-            {/* Gold divider */}
-            <div
-              className="max-w-xs mx-auto mt-4 h-0.5"
-              style={{ background: 'linear-gradient(90deg, transparent 0%, #c9a227 50%, transparent 100%)' }}
-            />
-          </div>
-        </header>
-
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Input Panel */}
-          <div className="lg:col-span-1 space-y-4">
-
-            {/* Removed Mode Toggle - Unified UI */}
-
-            {/* Model Selection Card */}
-            <div
-              className="rounded-lg p-5"
-              style={{
-                background: 'linear-gradient(135deg, rgba(61, 41, 20, 0.9) 0%, rgba(43, 24, 16, 0.9) 100%)',
-                border: '1px solid rgba(201, 162, 39, 0.3)',
-                boxShadow: '0 4px 20px rgba(0, 0, 0, 0.4)',
-              }}
-            >
-              <h2 className="text-lg font-semibold mb-4 flex items-center gap-2" style={{ fontFamily: 'Cinzel, serif', color: '#f5f0e6' }}>
-                <span style={{ color: '#c9a227' }}>⚙</span> Model Configuration
-              </h2>
-
-              {availableModels ? (
-                <>
-                  <SelectDropdown label="OCR Model" value={ocrModel} onChange={setOcrModel} options={availableModels.ocr} icon="📜" disabled={loading} />
-
-                  {/* Show model input for API models (Gemini/GPT) */}
-                  {getSelectedOcrModel()?.accepts_model_input && (
-                    <ModelVariantInput
-                      label="Model Name"
-                      value={ocrModelVariant}
-                      onChange={setOcrModelVariant}
-                      placeholder="Enter model name"
-                      defaultValue={getSelectedOcrModel()?.default_model}
-                      disabled={loading}
-                    />
-                  )}
-
-                  {/* Show sub-model dropdown for models with variants (TrOCR Medieval) */}
-                  {getSelectedOcrModel()?.sub_models && getSelectedOcrModel()!.sub_models!.length > 0 && (
-                    <SubModelSelect
-                      label="Script Variant"
-                      value={ocrModelVariant}
-                      onChange={setOcrModelVariant}
-                      options={getSelectedOcrModel()!.sub_models!}
-                      disabled={loading}
-                    />
-                  )}
-
-                  <SelectDropdown label="Correction Model" value={correctionModel} onChange={setCorrectionModel} options={availableModels.correction} icon="✒" disabled={loading} />
-
-                  <SelectDropdown label="RAG Retrieval" value={ragModel} onChange={setRagModel} options={availableModels.rag} icon="📚" disabled={loading} />
-
-                  <SelectDropdown label="LLM Model" value={llmModel} onChange={setLlmModel} options={availableModels.llm} icon="🔮" disabled={loading} />
-
-                  {/* Show model input for API LLM models */}
-                  {getSelectedLlmModel()?.accepts_model_input && (
-                    <ModelVariantInput
-                      label="Model Name"
-                      value={llmModelVariant}
-                      onChange={setLlmModelVariant}
-                      placeholder="Enter model name"
-                      defaultValue={getSelectedLlmModel()?.default_model}
-                      disabled={loading}
-                    />
-                  )}
-                </>
-              ) : (
-                <p className="text-sm italic" style={{ color: '#8b7355' }}>Loading models...</p>
-              )}
-            </div>
-
-            {/* Upload & Prompt Card */}
-            <div
-              className="rounded-lg p-5"
-              style={{
-                background: 'linear-gradient(135deg, rgba(61, 41, 20, 0.9) 0%, rgba(43, 24, 16, 0.9) 100%)',
-                border: '1px solid rgba(201, 162, 39, 0.3)',
-                boxShadow: '0 4px 20px rgba(0, 0, 0, 0.4)',
-              }}
-            >
-              {/* Upload Section */}
-              <ImageUpload
-                file={null} // Deprecated
-                setFile={() => { }} // Deprecated
-                files={files}
-                setFiles={setFiles as any}
-                multiple={true} // ALWAYS TRUE
-                imageUrl={imageUrl}
-                setImageUrl={setImageUrl}
-                urlLoading={urlLoading}
-                setUrlLoading={setUrlLoading}
-                isDragging={isDragging}
-                setIsDragging={setIsDragging}
-              />
-
-
-              {/* Run Button */}
-              <button
-                onClick={handleRunPipeline}
-                disabled={loading || files.length === 0 || (llmModel !== "skip" && !prompt)}
-                className="w-full py-4 rounded-lg font-semibold transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                style={{
-                  fontFamily: 'Cinzel, serif',
-                  letterSpacing: '0.1em',
-                  background: loading
-                    ? 'rgba(61, 41, 20, 0.8)'
-                    : 'linear-gradient(135deg, #722f37 0%, #8b3a42 50%, #722f37 100%)',
-                  color: '#f5f0e6',
-                  border: '1px solid rgba(201, 162, 39, 0.4)',
-                  boxShadow: loading ? 'none' : '0 4px 15px rgba(114, 47, 55, 0.4)',
-                }}
-              >
-                {loading ? (
-                  <span className="flex items-center justify-center gap-2">
-                    <svg className="animate-spin h-5 w-5" viewBox="0 0 24 24">
-                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
-                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                    </svg>
-                    {files.length > 1 ? "Start Batch Job..." : "Processing..."}
-                  </span>
-                ) : (
-                  <span className="flex items-center justify-center gap-2">
-                    {files.length > 1 ? "Start Batch Job" : "Transcribe"} <span>→</span>
-                  </span>
-                )}
-              </button>
-
-              {/* Stop Button (Only for single mode stream) */}
-              {loading && files.length === 1 && (
-                <button
-                  onClick={handleStopPipeline}
-                  disabled={!loading}
-                  className="w-full py-3 mt-2 rounded-lg font-semibold transition-all disabled:opacity-30 disabled:cursor-not-allowed"
-                  style={{
-                    fontFamily: 'Cinzel, serif',
-                    letterSpacing: '0.1em',
-                    background: loading
-                      ? 'rgba(114, 47, 55, 0.6)'
-                      : 'rgba(61, 41, 20, 0.4)',
-                    color: '#f5f0e6',
-                    border: '1px solid rgba(114, 47, 55, 0.4)',
-                  }}
-                >
-                  <span className="flex items-center justify-center gap-2">
-                    ■ STOP
-                  </span>
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* Results Panel */}
-          <div className="lg:col-span-2 space-y-4">
-
-            {/* Batch Job Progress */}
-            {isBatchMode && currentJobId && batchJob && (
-              <div className="p-6 rounded-lg border border-amber-500/30 bg-black/40 text-amber-50">
-                <h3 className="text-xl font-cinzel mb-4 flex justify-between items-center">
-                  <span>Batch Job Status: {batchJob.status.toUpperCase()}</span>
-                  {batchJob.status === "completed" && <span className="text-green-400">✓ Done</span>}
-                </h3>
-
-                {batchJob.result?.items && (
-                  <div className="space-y-2 mt-4 max-h-96 overflow-y-auto pr-2">
-                    {batchJob.result.items.map((item, idx) => (
-                      <div key={idx} className="flex justify-between p-3 rounded bg-white/5 border border-white/10">
-                        <span>{item.filename}</span>
-                        {item.status === "completed" ? (
-                          <Link href={`/history?id=${item.translation_id}`} className="text-amber-400 hover:underline">
-                            View Result →
-                          </Link>
-                        ) : (
-                          <span className="text-gray-400">{item.status}</span>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-                {batchJob.status === "completed" && (
-                  <div className="mt-4 text-center">
-                    <button
-                      onClick={() => {
-                        setCurrentJobId(null);
-                        setPollingJobId(null);
-                        setFiles([]);
-                        setLoading(false);
-                      }}
-                      className="px-4 py-2 bg-amber-700/50 hover:bg-amber-600/50 rounded border border-amber-500/50 transition-colors"
-                    >
-                      Start New Batch
-                    </button>
-                  </div>
-                )}
+              <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-[#c9a227] to-[#8b7355] flex items-center justify-center">
+                <svg className="w-6 h-6 text-[#1a1510]" fill="currentColor" viewBox="0 0 24 24">
+                  <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" />
+                </svg>
               </div>
-            )}
+              <span className="text-xl text-[#c9a227]" style={{ fontFamily: "'Cinzel', serif" }}>
+                Interpres
+              </span>
+            </div>
 
-            {!isBatchMode && (
-              <>
-                <PipelineStage
-                  title="OCR Extraction"
-                  stepNumber={1}
-                  status={pipelineStatus.ocr}
-                  output={partialResults.ocr_text || (pipelineStatus.ocr === 'running' ? '...' : result?.ocr_text)}
-                />
-                <PipelineStage
-                  title="Text Correction"
-                  stepNumber={2}
-                  status={pipelineStatus.correction}
-                  output={correctionModel === "skip" && (partialResults.corrected_text || result) ? "(Skipped)" : (partialResults.corrected_text || (pipelineStatus.correction === 'running' ? '...' : result?.corrected_text))}
-                />
-                <PipelineStage
-                  title="RAG Retrieval"
-                  stepNumber={3}
-                  status={pipelineStatus.rag}
-                  output={ragModel === "skip" && (partialResults.rag_context || result) ? "(Skipped)" : (Array.isArray(partialResults.rag_context) ? partialResults.rag_context.join('\n\n') : (partialResults.rag_context || (pipelineStatus.rag === 'running' ? '...' : (Array.isArray(result?.rag_context) ? result?.rag_context.join('\n\n') : result?.rag_context))))}
-                />
-                <PipelineStage
-                  title="LLM Translation"
-                  stepNumber={4}
-                  status={pipelineStatus.llm}
-                  output={partialResults.llm_response || (pipelineStatus.llm === 'running' ? '...' : result?.llm_response)}
-                />
+            <div className="flex items-center gap-6">
+              <a href="#features" className="text-[#d4c5a9] hover:text-[#c9a227] transition-colors" style={{ fontFamily: "'Cinzel', serif" }}>
+                Features
+              </a>
+              <a href="#how-it-works" className="text-[#d4c5a9] hover:text-[#c9a227] transition-colors" style={{ fontFamily: "'Cinzel', serif" }}>
+                How It Works
+              </a>
+              <Link
+                href="/scriptorium"
+                className="px-5 py-2 rounded-lg bg-gradient-to-r from-[#c9a227] to-[#8b7355] text-[#1a1510] font-semibold hover:shadow-lg hover:shadow-[#c9a227]/20 transition-all"
+                style={{ fontFamily: "'Cinzel', serif" }}
+              >
+                Launch App
+              </Link>
+            </div>
+          </div>
+        </div>
+      </nav>
 
-                {/* Final Prompt Display - Show complete prompt with RAG context */}
-                {finalPrompt && (
-                  <div className="mt-6 p-6 bg-white dark:bg-gray-800 rounded-lg border-2 border-amber-600/30">
-                    <h3 className="text-xl font-semibold mb-3 text-amber-800 dark:text-amber-200">
-                      Final Prompt (with RAG Context)
-                    </h3>
-                    <div className="prose prose-sm dark:prose-invert max-w-none">
-                      <ReactMarkdown>{finalPrompt}</ReactMarkdown>
-                    </div>
-                  </div>
-                )}
-              </>
-            )}
+      {/* Hero Section */}
+      <section className="relative min-h-screen flex items-center justify-center overflow-hidden">
+        {/* Background effects */}
+        <div className="absolute inset-0">
+          <div
+            className="absolute inset-0"
+            style={{
+              background: 'radial-gradient(circle at 30% 30%, rgba(201, 162, 39, 0.15) 0%, transparent 50%)',
+            }}
+          />
+          <div
+            className="absolute inset-0"
+            style={{
+              background: 'radial-gradient(circle at 70% 70%, rgba(139, 115, 85, 0.1) 0%, transparent 50%)',
+            }}
+          />
+        </div>
 
-            {/* Prompt Section - Only show if LLM is not skip and we are in single mode or batch mode config */}
-            {((!isBatchMode && llmModel !== "skip") || (isBatchMode && llmModel !== "skip")) && (
-              <PromptInput
-                prompt={prompt}
-                setPrompt={setPrompt}
-                savedPrompts={savedPrompts}
-                token={token}
-                loading={loading}
-              />
-            )}
+        {/* Decorative border lines */}
+        <div className="absolute top-20 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[#c9a227]/30 to-transparent" />
+        <div className="absolute bottom-20 left-0 right-0 h-px bg-gradient-to-r from-transparent via-[#c9a227]/30 to-transparent" />
+
+        <div className="relative z-10 max-w-5xl mx-auto px-6 text-center">
+          <div
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-full mb-8"
+            style={{
+              background: 'rgba(201, 162, 39, 0.1)',
+              border: '1px solid rgba(201, 162, 39, 0.3)',
+            }}
+          >
+            <span className="text-[#c9a227]">✦</span>
+            <span className="text-sm text-[#c9a227]" style={{ fontFamily: "'Cinzel', serif", letterSpacing: '0.1em' }}>
+              MEDIEVAL MANUSCRIPT ANALYSIS
+            </span>
+            <span className="text-[#c9a227]">✦</span>
+          </div>
+
+          <h1
+            className="text-6xl md:text-7xl lg:text-8xl font-bold mb-6"
+            style={{
+              fontFamily: "'Cinzel', serif",
+              color: '#c9a227',
+              textShadow: '0 4px 30px rgba(201, 162, 39, 0.3)',
+            }}
+          >
+            INTERPRES
+          </h1>
+
+          <p
+            className="text-xl md:text-2xl text-[#d4c5a9] mb-4 italic"
+            style={{ fontFamily: "'Cormorant Garamond', serif" }}
+          >
+            From Ancient Script to Modern Understanding
+          </p>
+
+          <p
+            className="text-lg text-[#8b7355] max-w-2xl mx-auto mb-12"
+            style={{ fontFamily: "'Cormorant Garamond', serif" }}
+          >
+            AI-powered transcription and translation of medieval Latin manuscripts.
+            Unlock centuries of knowledge with cutting-edge OCR and language models.
+          </p>
+
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+            <Link
+              href="/scriptorium"
+              className="group px-8 py-4 rounded-xl bg-gradient-to-r from-[#c9a227] to-[#8b7355] text-[#1a1510] font-semibold text-lg hover:shadow-xl hover:shadow-[#c9a227]/30 transition-all flex items-center gap-2"
+              style={{ fontFamily: "'Cinzel', serif" }}
+            >
+              Start Transcribing
+              <svg className="w-5 h-5 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 8l4 4m0 0l-4 4m4-4H3" />
+              </svg>
+            </Link>
+            <a
+              href="#how-it-works"
+              className="px-8 py-4 rounded-xl text-[#c9a227] border border-[#c9a227]/40 hover:bg-[#c9a227]/10 transition-all"
+              style={{ fontFamily: "'Cinzel', serif" }}
+            >
+              Learn More
+            </a>
           </div>
         </div>
 
-        {/* Footer */}
-        <footer className="mt-10 text-center text-sm italic" style={{ color: '#8b7355', fontFamily: 'Cormorant Garamond, serif' }}>
-          Built with FastAPI + Next.js • Anno Domini MMXXVI
-        </footer>
-      </div>
+        {/* Scroll indicator */}
+        <div className="absolute bottom-8 left-1/2 -translate-x-1/2 animate-bounce">
+          <svg className="w-6 h-6 text-[#c9a227]/50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 14l-7 7m0 0l-7-7m7 7V3" />
+          </svg>
+        </div>
+      </section>
 
-      {/* API Key Settings Modal */}
-      {user && token && (
-        <ApiKeyModal
-          isOpen={showSettings}
-          onClose={() => setShowSettings(false)}
-          savedKeys={user.api_keys}
-          token={token}
-          onKeysUpdated={fetchUser}
+      {/* Features Section */}
+      <section id="features" className="py-24 px-6">
+        <div className="max-w-6xl mx-auto">
+          <div className="text-center mb-16">
+            <h2
+              className="text-4xl md:text-5xl text-[#c9a227] mb-4"
+              style={{ fontFamily: "'Cinzel', serif" }}
+            >
+              Powerful Features
+            </h2>
+            <p className="text-[#8b7355] text-lg" style={{ fontFamily: "'Cormorant Garamond', serif" }}>
+              Everything you need to decipher medieval manuscripts
+            </p>
+          </div>
+
+          <div className="grid md:grid-cols-3 gap-8">
+            {[
+              {
+                icon: (
+                  <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                  </svg>
+                ),
+                title: "Advanced OCR",
+                description: "State-of-the-art optical character recognition trained on historical scripts, including TrOCR and PaddleOCR models.",
+              },
+              {
+                icon: (
+                  <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10M12.751 5C11.783 10.77 8.07 15.61 3 18.129" />
+                  </svg>
+                ),
+                title: "Latin Translation",
+                description: "Powered by advanced language models including Gemini and local LLMs, with context-aware medieval Latin understanding.",
+              },
+              {
+                icon: (
+                  <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+                  </svg>
+                ),
+                title: "Batch Processing",
+                description: "Process multiple manuscript pages simultaneously with our async queue architecture powered by Celery and Redis.",
+              },
+              {
+                icon: (
+                  <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4" />
+                  </svg>
+                ),
+                title: "RAG Context",
+                description: "Retrieval-Augmented Generation using ChromaDB to provide historical context and improve translation accuracy.",
+              },
+              {
+                icon: (
+                  <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+                  </svg>
+                ),
+                title: "Customizable Pipeline",
+                description: "Choose your OCR model, correction model, and LLM. Mix and match to find the perfect combination.",
+              },
+              {
+                icon: (
+                  <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                  </svg>
+                ),
+                title: "Archive & History",
+                description: "Save all your transcriptions with full metadata. Search, filter, and export your research anytime.",
+              },
+            ].map((feature, idx) => (
+              <div
+                key={idx}
+                className="group p-6 rounded-xl transition-all duration-300 cursor-pointer hover:scale-105"
+                style={{
+                  background: 'linear-gradient(135deg, rgba(42, 32, 21, 0.8) 0%, rgba(26, 21, 16, 0.8) 100%)',
+                  border: '1px solid rgba(201, 162, 39, 0.2)',
+                }}
+              >
+                <div className="w-14 h-14 rounded-lg bg-gradient-to-br from-[#c9a227]/20 to-[#8b7355]/20 flex items-center justify-center mb-4 text-[#c9a227] group-hover:from-[#c9a227]/30 group-hover:to-[#8b7355]/30 transition-all">
+                  {feature.icon}
+                </div>
+                <h3 className="text-xl text-[#c9a227] mb-2" style={{ fontFamily: "'Cinzel', serif" }}>
+                  {feature.title}
+                </h3>
+                <p className="text-[#8b7355]" style={{ fontFamily: "'Cormorant Garamond', serif" }}>
+                  {feature.description}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* How It Works Section */}
+      <section id="how-it-works" className="py-24 px-6 relative">
+        <div
+          className="absolute inset-0"
+          style={{
+            background: 'linear-gradient(180deg, transparent 0%, rgba(201, 162, 39, 0.05) 50%, transparent 100%)',
+          }}
         />
-      )}
+
+        <div className="relative max-w-5xl mx-auto">
+          <div className="text-center mb-16">
+            <h2
+              className="text-4xl md:text-5xl text-[#c9a227] mb-4"
+              style={{ fontFamily: "'Cinzel', serif" }}
+            >
+              How It Works
+            </h2>
+            <p className="text-[#8b7355] text-lg" style={{ fontFamily: "'Cormorant Garamond', serif" }}>
+              From manuscript image to translated text in three simple steps
+            </p>
+          </div>
+
+          <div className="grid md:grid-cols-3 gap-8">
+            {[
+              {
+                step: "01",
+                title: "Upload",
+                description: "Drop your manuscript image or paste a URL. We support JPG, PNG, and more.",
+              },
+              {
+                step: "02",
+                title: "Process",
+                description: "Our AI pipeline extracts text using OCR, then translates with context-aware models.",
+              },
+              {
+                step: "03",
+                title: "Review",
+                description: "Get your transcription with the original text, translation, and historical context.",
+              },
+            ].map((item, idx) => (
+              <div key={idx} className="text-center">
+                <div
+                  className="w-20 h-20 mx-auto mb-6 rounded-full flex items-center justify-center text-3xl font-bold"
+                  style={{
+                    background: 'linear-gradient(135deg, #c9a227 0%, #8b7355 100%)',
+                    color: '#1a1510',
+                    fontFamily: "'Cinzel', serif",
+                  }}
+                >
+                  {item.step}
+                </div>
+                <h3 className="text-2xl text-[#c9a227] mb-3" style={{ fontFamily: "'Cinzel', serif" }}>
+                  {item.title}
+                </h3>
+                <p className="text-[#8b7355]" style={{ fontFamily: "'Cormorant Garamond', serif" }}>
+                  {item.description}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* CTA Section */}
+      <section className="py-24 px-6">
+        <div className="max-w-4xl mx-auto text-center">
+          <div
+            className="p-12 rounded-2xl"
+            style={{
+              background: 'linear-gradient(135deg, rgba(42, 32, 21, 0.9) 0%, rgba(26, 21, 16, 0.9) 100%)',
+              border: '1px solid rgba(201, 162, 39, 0.3)',
+            }}
+          >
+            <h2
+              className="text-4xl md:text-5xl text-[#c9a227] mb-4"
+              style={{ fontFamily: "'Cinzel', serif" }}
+            >
+              Ready to Decode History?
+            </h2>
+            <p
+              className="text-lg text-[#8b7355] mb-8 max-w-xl mx-auto"
+              style={{ fontFamily: "'Cormorant Garamond', serif" }}
+            >
+              Join researchers and historians using Interpres to unlock the secrets of medieval manuscripts.
+            </p>
+            <Link
+              href="/scriptorium"
+              className="inline-flex items-center gap-2 px-8 py-4 rounded-xl bg-gradient-to-r from-[#c9a227] to-[#8b7355] text-[#1a1510] font-semibold text-lg hover:shadow-xl hover:shadow-[#c9a227]/30 transition-all"
+              style={{ fontFamily: "'Cinzel', serif" }}
+            >
+              Get Started Free
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 8l4 4m0 0l-4 4m4-4H3" />
+              </svg>
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* Footer */}
+      <footer className="py-12 px-6 border-t border-[#c9a227]/20">
+        <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#c9a227] to-[#8b7355] flex items-center justify-center">
+              <svg className="w-5 h-5 text-[#1a1510]" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" />
+              </svg>
+            </div>
+            <span className="text-[#c9a227]" style={{ fontFamily: "'Cinzel', serif" }}>
+              Interpres
+            </span>
+          </div>
+
+          <p className="text-[#8b7355] text-sm" style={{ fontFamily: "'Cormorant Garamond', serif" }}>
+            © 2024 Interpres. BSc Thesis Project.
+          </p>
+
+          <div className="flex items-center gap-4">
+            <a
+              href="https://github.com/whynotkimhari/Interpres"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[#8b7355] hover:text-[#c9a227] transition-colors"
+            >
+              <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+                <path fillRule="evenodd" clipRule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z" />
+              </svg>
+            </a>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }

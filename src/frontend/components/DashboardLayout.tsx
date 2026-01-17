@@ -1,6 +1,7 @@
 "use client";
 
 import { ReactNode } from "react";
+import { usePathname } from "next/navigation";
 import Sidebar from "./Sidebar";
 
 interface DashboardLayoutProps {
@@ -8,15 +9,20 @@ interface DashboardLayoutProps {
 }
 
 export default function DashboardLayout({ children }: DashboardLayoutProps) {
+    const pathname = usePathname();
+    const isLandingPage = pathname === "/";
+
     return (
         <div className="h-screen flex bg-[var(--background)] overflow-hidden">
             {/* Sidebar - fixed position */}
-            <Sidebar />
+            {!isLandingPage && <Sidebar />}
 
             {/* Main content area - takes remaining space and scrolls */}
-            <main className="flex-1 ml-64 h-screen overflow-y-auto">
+            <main className={`flex-1 h-screen overflow-y-auto ${!isLandingPage ? 'ml-64' : ''}`}>
                 {/* Decorative top border */}
-                <div className="h-1 bg-gradient-to-r from-[var(--gold)]/0 via-[var(--gold)]/30 to-[var(--gold)]/0"></div>
+                {!isLandingPage && (
+                    <div className="h-1 bg-gradient-to-r from-[var(--gold)]/0 via-[var(--gold)]/30 to-[var(--gold)]/0"></div>
+                )}
 
                 {/* Content wrapper with parchment texture effect */}
                 <div className="relative min-h-full">
@@ -29,7 +35,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                     />
 
                     {/* Actual content */}
-                    <div className="relative z-10 p-8">
+                    <div className={`relative z-10 ${!isLandingPage ? 'p-8' : ''}`}>
                         {children}
                     </div>
                 </div>
