@@ -38,7 +38,8 @@ export default function PromptsPage() {
             if (!res.ok) throw new Error("Failed to fetch prompts");
 
             const data = await res.json();
-            setPrompts(data);
+            // Backend returns { prompts: [...] }
+            setPrompts(data.prompts || data);
         } catch (err) {
             setError(err instanceof Error ? err.message : "An error occurred");
         } finally {

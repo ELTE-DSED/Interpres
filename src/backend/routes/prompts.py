@@ -35,6 +35,33 @@ async def list_prompts(credentials = Depends(security)):
     )
 
 
+@router.get("/prompts/{prompt_id}", response_model=PromptResponse)
+async def get_single_prompt(
+    prompt_id: int,
+    credentials = Depends(security)
+):
+    """Get a single prompt by ID."""
+    user_id = None
+    if credentials:
+        user_data = verify_token(credentials.credentials)
+        if user_data:
+            user_id = user_data.get("sub")
+    
+    if not user_id:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    
+    prompt = get_prompt(user_id, prompt_id)
+    if not prompt:
+        raise HTTPException(status_code=404, detail="Prompt not found")
+    
+    return PromptResponse(
+        id=prompt["id"],
+        title=prompt["title"],
+        content=prompt["content"],
+        created_at=str(prompt["created_at"])
+    )
+
+
 @router.post("/prompts", response_model=PromptResponse)
 async def create_prompt(
     prompt: PromptCreate,
