@@ -139,13 +139,6 @@ export default function ManuscriptCard({
                     </span>
                 </div>
             </div>
-
-            {/* Decorative corner flourish */}
-            <div className="absolute bottom-0 right-0 w-8 h-8 opacity-20">
-                <svg viewBox="0 0 24 24" fill="var(--gold)">
-                    <path d="M0 24V0h24c-13.255 0-24 10.745-24 24z" />
-                </svg>
-            </div>
         </div>
     );
 }
