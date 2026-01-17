@@ -19,8 +19,8 @@
 > **USER ACTION**: Commit "chore: add docker-compose infrastructure for redis and postgres"
 
 ### Task 1.2: Python Dependencies
-- [ ] Add `celery`, `redis`, `psycopg2-binary` (or `asyncpg`), `sqlalchemy` using `uv`.
-- [ ] **Verification**: `uv add celery redis psycopg2-binary sqlalchemy` succeeds.
+- [x] Add `celery`, `redis`, `psycopg2-binary` (or `asyncpg`), `sqlalchemy` using `uv`.
+- [x] **Verification**: `uv add celery redis psycopg2-binary sqlalchemy` succeeds.
 > **USER ACTION**: Commit "build: add dependencies for celery and postgres via uv"
 
 ---
