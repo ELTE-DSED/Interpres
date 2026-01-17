@@ -80,8 +80,23 @@ export default function HistoryPage() {
     }, [page]);
 
     useEffect(() => {
-        fetchTranslations();
+        // Check for token in URL (from OAuth callback)
+        const urlParams = new URLSearchParams(window.location.search);
+        const urlToken = urlParams.get("token");
+
+        if (urlToken) {
+            localStorage.setItem("auth_token", urlToken);
+            // Clean URL
+            window.history.replaceState({}, "", "/history");
+            // Force fetch immediately with new token
+            fetchTranslations();
+        } else {
+            // Normal fetch from localStorage
+            fetchTranslations();
+        }
     }, [fetchTranslations]);
+
+    /* Removed duplicate fetchTranslations call */
 
     const handleDelete = async (id: number) => {
         try {
@@ -229,10 +244,10 @@ export default function HistoryPage() {
                         style={{ background: "rgba(61, 41, 20, 0.8)", border: "1px solid rgba(201, 162, 39, 0.3)" }}
                     >
                         <h2 className="text-xl mb-4" style={{ fontFamily: 'Cinzel, serif', color: '#c9a227' }}>
-                            🔒 Authentication Required
+                            {error.includes("log in") ? "🔒 Authentication Required" : "⚠️ Error"}
                         </h2>
                         <p className="mb-4 px-4" style={{ color: "#d4c5a9", fontFamily: 'Cormorant Garamond, serif' }}>
-                            Sign in to access thy translation history.
+                            {error}
                         </p>
                         <Link
                             href="/"
