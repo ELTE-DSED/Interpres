@@ -69,40 +69,6 @@ async def get_me(user: dict = Depends(get_current_user_required)):
     }
 
 
-# API Key management routes
-@router.post("/user/api-keys/{provider}")
-async def save_user_api_key(
-    provider: str,
-    request: Request,
-    user: dict = Depends(get_current_user_required)
-):
-    """Save an API key for a provider."""
-    body = await request.json()
-    api_key = body.get("api_key")
-    if not api_key:
-        raise HTTPException(status_code=400, detail="api_key is required")
-    
-    save_api_key(user["id"], provider, api_key)
-    return {"message": f"API key for {provider} saved successfully"}
 
+# Note: API key management routes moved to separate user router to avoid /auth prefix conflict
 
-@router.delete("/user/api-keys/{provider}")
-async def delete_user_api_key(
-    provider: str,
-    user: dict = Depends(get_current_user_required)
-):
-    """Delete an API key for a provider."""
-    delete_api_key(user["id"], provider)
-    return {"message": f"API key for {provider} deleted"}
-
-
-@router.get("/user/api-keys")
-async def list_user_api_keys(user: dict = Depends(get_current_user_required)):
-    """List which providers have API keys saved."""
-    return get_user_api_keys(user["id"])
-
-
-@router.get("/user/api-keys/masked")
-async def list_masked_api_keys(user: dict = Depends(get_current_user_required)):
-    """Get masked API keys for display (first 4 + last 4 chars visible)."""
-    return get_masked_api_keys(user["id"])
