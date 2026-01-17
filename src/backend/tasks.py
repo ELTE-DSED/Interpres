@@ -119,9 +119,9 @@ def process_batch_task(
                 image_data=image_bytes,
                 pipeline_result=pipeline_result,
                 prompt=prompt,
-                ocr_model=ocr_model,
+                ocr_model=ocr_variant or ocr_model,
                 correction_model=correction_model,
-                llm_model=llm_model
+                llm_model=llm_variant or llm_model
             )
             
             results.append({
