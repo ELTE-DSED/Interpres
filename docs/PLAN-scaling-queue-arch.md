@@ -1,0 +1,124 @@
+# Project Plan: Scaling Interpres (Queue Architecture)
+
+## 0. Context & Constraints
+- **Goal**: Scale app to support multiple concurrent users and batch image processing.
+- **Architecture**: Separated API and Worker services using **Redis** for queues and **PostgreSQL** for persistence.
+- **Key Requirement**: **Granular Commits** - Each logical step must be committed to demonstrate incremental progress for the thesis.
+- **Hardware Agnostic**: AI inference must auto-detect and use `cuda` (NVIDIA), `mps` (Mac Silicon), or fallback to `cpu`.
+
+---
+
+## 🏗 Phase 1: Infrastructure & Environment
+**Goal:** Establish the containerized environment with necessary backing services.
+
+### Task 1.1: Docker Compose Setup
+- [x] Create `docker-compose.yml`.
+- [x] Define services: `redis` (Queue Broker), `postgres` (Database), `adminer` (DB UI).
+- [x] Create `.env.example` with config for DB/Redis connections.
+- [x] **Verification**: Run `docker-compose up -d` and connect to Redis/Postgres.
+> **USER ACTION**: Commit "chore: add docker-compose infrastructure for redis and postgres"
+
+### Task 1.2: Python Dependencies
+- [ ] Add `celery`, `redis`, `psycopg2-binary` (or `asyncpg`), `sqlalchemy` using `uv`.
+- [ ] **Verification**: `uv add celery redis psycopg2-binary sqlalchemy` succeeds.
+> **USER ACTION**: Commit "build: add dependencies for celery and postgres via uv"
+
+---
+
+## ⚙️ Phase 2: Device Management (GPU/CPU)
+**Goal:** Ensure the app runs efficiently on the user's specific hardware before adding complexity.
+
+### Task 2.1: Device Strategy Module
+- [ ] Create `src/backend/device.py`.
+- [ ] Implement detection logic:
+  - Check `torch.cuda.is_available()`
+  - Check `torch.backends.mps.is_available()`
+  - Fallback to `cpu`.
+- [ ] Add logging to safely confirm which device is authorized.
+- [ ] **Verification**: Run a small script printing the active device.
+> **USER ACTION**: Commit "feat(core): implement robust device detection (cuda/mps/cpu)"
+
+### Task 2.2: Refactor Models to use Device Strategy
+- [ ] Update `services/ocr.py` (Paddle/TrOCR) to accept `device` param.
+- [ ] Update `services/llm.py` (LocalLLM) to accept `device` param.
+- [ ] **Verification**: Run current pipeline; confirm in logs that MPS/CUDA is utilized.
+> **USER ACTION**: Commit "refactor: update AI services to use dynamic device allocation"
+
+---
+
+## 💾 Phase 3: Database Migration (SQLite → PostgreSQL)
+**Goal:** Move to a robust database capable of handling concurrent writes.
+
+### Task 3.1: Database Configuration
+- [ ] Refactor `src/backend/db.py` to support PostgreSQL connection strings.
+- [ ] Ensure `models.py` or schema definitions are compatible.
+- [ ] **Verification**: App starts and connects to Postgres container instead of `interpres.db`.
+> **USER ACTION**: Commit "refactor: switch database backend to postgresql"
+
+### Task 3.2: Job Schema
+- [ ] Create new table `jobs` (or `tasks`) to track batch processing.
+- [ ] Columns: `id` (UUID), `status` (queued/processing/completed/failed), `created_at`, `result_json`.
+- [ ] **Verification**: Verify table creation in Adminer.
+> **USER ACTION**: Commit "feat: add jobs table schema for async tracking"
+
+---
+
+## 🔄 Phase 4: Async Worker Implementation
+**Goal:** Offload heavy processing from the API to background workers.
+
+### Task 4.1: Celery Configuration
+- [ ] Create `src/backend/worker.py` (Celery app instance).
+- [ ] Configure to use Redis as broker and backend.
+> **USER ACTION**: Commit "feat: setup basic celery worker configuration"
+
+### Task 4.2: Move Pipeline to Task
+- [ ] Define `process_batch_task` in `src/backend/tasks.py`.
+- [ ] Move the `pipeline.run` logic into this task.
+- [ ] Ensure it updates the `Job` status in Postgres.
+> **USER ACTION**: Commit "refactor: encapsulate pipeline logic into celery task"
+
+---
+
+## 🚀 Phase 5: API & Frontend Integration
+**Goal:** Expose the asynchronous capabilities to the user.
+
+### Task 5.1: Batch Upload Endpoint
+- [ ] Update `POST /api/process` (or create new `POST /api/batch`).
+- [ ] Accept `List[UploadFile]`.
+- [ ] Create `Job` record in DB.
+- [ ] Trigger Celery task.
+- [ ] Return `job_id` immediately.
+> **USER ACTION**: Commit "feat(api): implement batch upload and async job triggering"
+
+### Task 5.2: Job Status Endpoint
+- [ ] Create `GET /api/jobs/{id}`.
+- [ ] Return status (`queued`, `processing`, `completed`) and results if done.
+> **USER ACTION**: Commit "feat(api): add job status polling endpoint"
+
+### Task 5.3: Frontend Polling
+- [ ] Update Next.js API client to handle batch upload.
+- [ ] Create `useJobPolling` hook.
+- [ ] Update UI to show progress bar or status indicator.
+> **USER ACTION**: Commit "feat(ui): implement polling mechanism for batch jobs"
+
+---
+
+## 📚 Phase 6: Documentation & Cleanup
+**Goal:** Ensure documentation reflects the new architecture.
+
+### Task 6.1: Update Architecture Diagrams
+- [ ] Update PlantUML/Mermaid diagrams in `docs/` to show API, Worker, Redis, and Postgres interactions.
+- [ ] Generate new diagram images.
+> **USER ACTION**: Commit "docs: update system architecture diagrams for queue-based design"
+
+---
+
+## ✅ Verification Checklist
+1.  **Environment**: Docker containers up.
+2.  **Hardware**: Logs confirm `mps` (on Mac) or `cuda` is active for Worker.
+3.  **Flow**:
+    - Upload 3 images.
+    - Receive Job ID.
+    - UI shows "Processing".
+    - Celery logs show items being processed.
+    - UI updates to "Completed".
