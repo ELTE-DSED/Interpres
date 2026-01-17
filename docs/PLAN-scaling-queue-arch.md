@@ -29,13 +29,13 @@
 **Goal:** Ensure the app runs efficiently on the user's specific hardware before adding complexity.
 
 ### Task 2.1: Device Strategy Module
-- [ ] Create `src/backend/device.py`.
-- [ ] Implement detection logic:
+- [x] Create `src/backend/device.py`.
+- [x] Implement detection logic:
   - Check `torch.cuda.is_available()`
   - Check `torch.backends.mps.is_available()`
   - Fallback to `cpu`.
-- [ ] Add logging to safely confirm which device is authorized.
-- [ ] **Verification**: Run a small script printing the active device.
+- [x] Add logging to safely confirm which device is authorized.
+- [x] **Verification**: Run a small script printing the active device.
 > **USER ACTION**: Commit "feat(core): implement robust device detection (cuda/mps/cpu)"
 
 ### Task 2.2: Refactor Models to use Device Strategy
