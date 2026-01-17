@@ -99,13 +99,17 @@ export default function UserMenu({ user, onLogin, onLogout, onOpenSettings }: Us
                     </div>
 
                     {/* Settings */}
-                    <button
-                        onClick={() => { setIsOpen(false); onOpenSettings(); }}
+                    <a
+                        href="/settings/api-keys"
+                        onClick={() => setIsOpen(false)}
                         className="w-full px-4 py-3 text-left text-sm hover:bg-black/20 transition-colors flex items-center gap-2"
                         style={{ color: '#d4c5a9', fontFamily: 'Cinzel, serif', borderBottom: '1px solid rgba(201, 162, 39, 0.2)' }}
                     >
-                        <span>⚙</span> API Keys
-                    </button>
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
+                        </svg>
+                        API Keys
+                    </a>
 
                     {/* Switch Account */}
                     <button
