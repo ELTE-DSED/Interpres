@@ -25,7 +25,20 @@ def get_device() -> torch.device:
 
 def get_device_str() -> str:
     """Returns the device string (cuda, mps, or cpu)."""
-    return str(get_device())
+    device = get_device()
+    return device.type
+
+def get_device_for_paddle() -> str:
+    """
+    Get the best available device for PaddleOCR.
+    PaddleOCR (as of v2.7) supports 'gpu' (cuda) and 'cpu'.
+    MPS support is experimental/limited, so we default to cpu for MPS.
+    """
+    device_type = get_device_str()
+    if device_type == "cuda":
+        return "gpu"
+    return "cpu"
+
 
 if __name__ == "__main__":
     # Simple verification script
