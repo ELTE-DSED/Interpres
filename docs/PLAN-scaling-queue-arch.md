@@ -67,14 +67,14 @@
 **Goal:** Offload heavy processing from the API to background workers.
 
 ### Task 4.1: Celery Configuration
-- [ ] Create `src/backend/worker.py` (Celery app instance).
-- [ ] Configure to use Redis as broker and backend.
+- [x] Create `src/backend/worker.py` (Celery app instance).
+- [x] Configure to use Redis as broker and backend.
 > **USER ACTION**: Commit "feat: setup basic celery worker configuration"
 
 ### Task 4.2: Move Pipeline to Task
-- [ ] Define `process_batch_task` in `src/backend/tasks.py`.
-- [ ] Move the `pipeline.run` logic into this task.
-- [ ] Ensure it updates the `Job` status in Postgres.
+- [x] Define `process_batch_task` in `src/backend/tasks.py`.
+- [x] Move the `pipeline.run` logic into this task.
+- [x] Ensure it updates the `Job` status in Postgres.
 > **USER ACTION**: Commit "refactor: encapsulate pipeline logic into celery task"
 
 ---
