@@ -13,7 +13,7 @@ import logging
 from typing import Any, Optional, List, Dict, Tuple
 from PIL import Image
 from interfaces import OCRInterface
-from .utils import get_device, get_device_for_paddlev5
+from device import get_device, get_device_for_paddle
 
 logger = logging.getLogger(__name__)
 
@@ -132,7 +132,7 @@ class TrOCRTridisService(OCRInterface):
             
             self._model.load_state_dict(state_dict)
             
-            device = torch.device(get_device())
+            device = get_device()
             self._model.to(device)
             self._model.eval()
             logger.info(f"TrOCR Tridis model loaded successfully on {device}")
@@ -198,7 +198,7 @@ class TrOCRMedievalService(OCRInterface):
             self._processor = TrOCRProcessor.from_pretrained(self.model_id)
             self._model = VisionEncoderDecoderModel.from_pretrained(self.model_id)
             
-            device = torch.device(get_device())
+            device = get_device()
             self._model.to(device)
             self._model.eval()
             
@@ -258,7 +258,7 @@ class Qwen2VLCATMuSService(OCRInterface):
             
             self._model = Qwen2VLForConditionalGeneration.from_pretrained(
                 self.model_id,
-                torch_dtype=torch.float16 if torch.cuda.is_available() else torch.float32,
+                torch_dtype=torch.float16 if get_device().type == 'cuda' else torch.float32,
                 device_map="auto"
             )
             self._processor = AutoProcessor.from_pretrained(self.processor_id)
@@ -313,7 +313,7 @@ class PaddleOCRService(OCRInterface):
             self._ocr = PaddleOCR(
                 ocr_version="PP-OCRv5", 
                 lang='la',
-                device=get_device_for_paddlev5(),
+                use_gpu=(get_device_for_paddle() == 'gpu'),
                 # Disable extra preprocessing for single-line manuscript images
                 use_doc_orientation_classify=False,
                 use_doc_unwarping=False,

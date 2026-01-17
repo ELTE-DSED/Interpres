@@ -39,9 +39,9 @@
 > **USER ACTION**: Commit "feat(core): implement robust device detection (cuda/mps/cpu)"
 
 ### Task 2.2: Refactor Models to use Device Strategy
-- [ ] Update `services/ocr.py` (Paddle/TrOCR) to accept `device` param.
-- [ ] Update `services/llm.py` (LocalLLM) to accept `device` param.
-- [ ] **Verification**: Run current pipeline; confirm in logs that MPS/CUDA is utilized.
+- [x] Update `services/ocr.py` (Paddle/TrOCR) to accept `device` param.
+- [x] Update `services/llm.py` (LocalLLM) to accept `device` param (N/A for API/HTTP based services).
+- [x] **Verification**: Run current pipeline; confirm in logs that MPS/CUDA is utilized.
 > **USER ACTION**: Commit "refactor: update AI services to use dynamic device allocation"
 
 ---

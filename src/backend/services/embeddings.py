@@ -3,6 +3,8 @@ from typing import List, Union
 import numpy as np
 from FlagEmbedding import BGEM3FlagModel
 
+from device import get_device_str
+
 class EmbeddingService:
     _instance = None
     _model = None
@@ -17,7 +19,7 @@ class EmbeddingService:
             # Load BGE-M3 model
             # use_fp16=True for faster inference and lower memory usage if supported
             print("Loading BGE-M3 embedding model...")
-            self._model = BGEM3FlagModel('BAAI/bge-m3', use_fp16=True)
+            self._model = BGEM3FlagModel('BAAI/bge-m3', use_fp16=True, device=get_device_str())
             print("BGE-M3 model loaded.")
 
     def embed_documents(self, texts: List[str]) -> List[List[float]]:
