@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useCallback } from "react";
-import Image from "next/image";
 import ReactMarkdown from "react-markdown";
 
 interface Translation {
@@ -104,11 +103,10 @@ export default function TranslationModal({ translation, onClose }: TranslationMo
                     <div className="lg:w-1/2 p-6 border-b lg:border-b-0 lg:border-r border-[var(--border-ornate)]">
                         <div className="relative aspect-[3/4] rounded-xl overflow-hidden bg-[var(--deep-brown)]">
                             {translation.image_path ? (
-                                <Image
+                                <img
                                     src={`${API_URL}/uploads/${translation.image_path}`}
                                     alt={translation.image_name || "Manuscript"}
-                                    fill
-                                    className="object-contain"
+                                    className="w-full h-full object-contain"
                                     style={{ filter: "sepia(10%)" }}
                                 />
                             ) : (

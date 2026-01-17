@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
 
 interface ManuscriptCardProps {
     id: number;
@@ -71,11 +70,10 @@ export default function ManuscriptCard({
             <div className="relative h-40 overflow-hidden">
                 {imagePath ? (
                     <>
-                        <Image
+                        <img
                             src={`${API_URL}/uploads/${imagePath}`}
                             alt={imageName || "Manuscript"}
-                            fill
-                            className="object-cover transition-transform duration-500 group-hover:scale-110"
+                            className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
                             style={{ filter: "sepia(20%)" }}
                         />
                         {/* Gradient overlay */}
