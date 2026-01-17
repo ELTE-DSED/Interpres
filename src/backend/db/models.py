@@ -30,7 +30,9 @@ class ApiKey(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False)
     provider: Mapped[str] = mapped_column(String, nullable=False)
+    name: Mapped[str] = mapped_column(String, nullable=False, default="Default")  # Label for the key
     encrypted_key: Mapped[str] = mapped_column(String, nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)  # Only one active per provider
     created_at: Mapped[datetime] = mapped_column(TIMESTAMP, server_default=func.now())
 
     user: Mapped["User"] = relationship(back_populates="api_keys")

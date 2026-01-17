@@ -38,6 +38,7 @@ interface NavItem {
 const navItems: NavItem[] = [
     { href: "/", label: "Scriptorium", icon: <HomeIcon /> },
     { href: "/history", label: "Archives", icon: <HistoryIcon /> },
+    { href: "/settings/api-keys", label: "API Keys", icon: <KeyIcon /> },
 ];
 
 export default function Sidebar() {
