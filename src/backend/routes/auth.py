@@ -44,7 +44,7 @@ async def auth_callback(request: Request):
         access_token = create_access_token({"sub": user["id"], "email": user["email"]})
         
         # Redirect to frontend with token
-        return RedirectResponse(f"{FRONTEND_URL}?token={access_token}")
+        return RedirectResponse(f"{FRONTEND_URL}/scriptorium?token={access_token}")
     
     except Exception as e:
         return RedirectResponse(f"{FRONTEND_URL}?error={str(e)}")

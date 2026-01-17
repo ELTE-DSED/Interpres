@@ -83,7 +83,7 @@ export default function Home() {
       setToken(urlToken);
       localStorage.setItem("auth_token", urlToken);
       // Clean URL
-      window.history.replaceState({}, "", "/");
+      window.history.replaceState({}, "", "/scriptorium");
     } else {
       const savedToken = localStorage.getItem("auth_token");
       if (savedToken) {

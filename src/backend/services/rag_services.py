@@ -3,7 +3,7 @@ RAG Service implementations.
 """
 import os
 import chromadb
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Optional
 from interfaces import RAGInterface
 from services.embeddings import get_embedding_service
 
