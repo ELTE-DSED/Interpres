@@ -16,10 +16,12 @@ export default function LandingPage() {
             }}
           >
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-[#c9a227] to-[#8b7355] flex items-center justify-center">
-                <svg className="w-6 h-6 text-[#1a1510]" fill="currentColor" viewBox="0 0 24 24">
-                  <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" />
-                </svg>
+              <div className="w-10 h-10 rounded-lg overflow-hidden shadow-lg">
+                <img
+                  src="/images/logo.png"
+                  alt="Interpres Logo"
+                  className="w-full h-full object-cover"
+                />
               </div>
               <span className="text-xl text-[#c9a227]" style={{ fontFamily: "'Cinzel', serif" }}>
                 Interpres
@@ -336,10 +338,12 @@ export default function LandingPage() {
       <footer className="py-12 px-6 border-t border-[#c9a227]/20">
         <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#c9a227] to-[#8b7355] flex items-center justify-center">
-              <svg className="w-5 h-5 text-[#1a1510]" fill="currentColor" viewBox="0 0 24 24">
-                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" />
-              </svg>
+            <div className="w-8 h-8 rounded-lg overflow-hidden shadow-lg">
+              <img
+                src="/images/logo.png"
+                alt="Interpres Logo"
+                className="w-full h-full object-cover"
+              />
             </div>
             <span className="text-[#c9a227]" style={{ fontFamily: "'Cinzel', serif" }}>
               Interpres

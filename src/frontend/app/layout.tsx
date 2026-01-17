@@ -19,6 +19,9 @@ const cormorant = Cormorant_Garamond({
 export const metadata: Metadata = {
   title: "Interpres",
   description: "Medieval Latin OCR & Translation Pipeline",
+  icons: {
+    icon: "/favicon.png",
+  },
 };
 
 export default function RootLayout({

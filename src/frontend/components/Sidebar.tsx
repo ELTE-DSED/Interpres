@@ -56,11 +56,13 @@ export default function Sidebar() {
             {/* Logo / Brand */}
             <div className="p-6 border-b border-[var(--border-ornate)]">
                 <Link href="/scriptorium" className="flex items-center gap-3 group">
-                    {/* Decorative quill icon */}
-                    <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-[var(--gold)] to-[var(--parchment-dark)] flex items-center justify-center shadow-lg group-hover:shadow-[var(--gold)]/20 transition-shadow">
-                        <svg className="w-6 h-6 text-[var(--ink)]" fill="currentColor" viewBox="0 0 24 24">
-                            <path d="M20.71 7.04c.39-.39.39-1.04 0-1.41l-2.34-2.34c-.37-.39-1.02-.39-1.41 0l-1.84 1.83 3.75 3.75M3 17.25V21h3.75L17.81 9.93l-3.75-3.75L3 17.25z" />
-                        </svg>
+                    {/* Brand Logo */}
+                    <div className="w-10 h-10 rounded-lg overflow-hidden shadow-lg group-hover:shadow-[var(--gold)]/20 transition-all">
+                        <img
+                            src="/images/logo.png"
+                            alt="Interpres Logo"
+                            className="w-full h-full object-cover"
+                        />
                     </div>
                     <div>
                         <h1 className="text-xl font-bold text-[var(--gold)] tracking-wide" style={{ fontFamily: 'Cinzel, serif' }}>
