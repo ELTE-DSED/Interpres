@@ -39,6 +39,10 @@ async def create_batch_job(
     # Get user's API keys
     api_keys = get_user_api_keys_from_db(user_id)
     
+    # Enforce batch limit
+    if len(files) > 5:
+        raise HTTPException(status_code=400, detail="Maximum 5 files allowed per batch.")
+    
     # Read all files to memory (limit file size/count in production!)
     # For now, we assume reasonable load
     file_data = []
