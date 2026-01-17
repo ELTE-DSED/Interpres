@@ -46,6 +46,7 @@ class Translation(Base):
     image_path: Mapped[Optional[str]] = mapped_column(String)
     ocr_model: Mapped[Optional[str]] = mapped_column(String)
     correction_model: Mapped[Optional[str]] = mapped_column(String)
+    rag_model: Mapped[Optional[str]] = mapped_column(String)
     llm_model: Mapped[Optional[str]] = mapped_column(String)
     ocr_text: Mapped[Optional[str]] = mapped_column(Text)
     corrected_text: Mapped[Optional[str]] = mapped_column(Text)

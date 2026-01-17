@@ -69,7 +69,7 @@ export default function TranslationModal({ translation, onClose }: TranslationMo
                 onClick={(e) => e.stopPropagation()}
             >
                 {/* Header */}
-                <div className="flex items-center justify-between p-6 border-b border-[var(--border-ornate)]">
+                <div className="flex flex-col md:flex-row md:items-center justify-between p-6 border-b border-[var(--border-ornate)] gap-4">
                     <div>
                         <h2 className="text-2xl text-[var(--gold)]" style={{ fontFamily: "var(--font-cinzel), 'Cinzel', serif" }}>
                             {translation.image_name || "Manuscript Translation"}
@@ -80,15 +80,25 @@ export default function TranslationModal({ translation, onClose }: TranslationMo
                     </div>
 
                     {/* Model badges */}
-                    <div className="flex items-center gap-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                        {translation.ocr_model && (
+                            <span className="px-3 py-1 text-[10px] uppercase font-bold tracking-wider rounded-full bg-orange-950/50 text-orange-200 border border-orange-500/30" title="OCR Model">
+                                OCR: {translation.ocr_model}
+                            </span>
+                        )}
+                        {translation.correction_model && translation.correction_model !== "skip" && (
+                            <span className="px-3 py-1 text-[10px] uppercase font-bold tracking-wider rounded-full bg-emerald-950/50 text-emerald-200 border border-emerald-500/30" title="Correction Model">
+                                Fix: {translation.correction_model}
+                            </span>
+                        )}
                         {translation.llm_model && (
-                            <span className="px-3 py-1 text-sm rounded-full bg-gradient-to-r from-blue-600/80 to-purple-600/80 text-white">
+                            <span className="px-3 py-1 text-sm rounded-full bg-gradient-to-r from-blue-600/80 to-purple-600/80 text-white shadow-lg shadow-purple-500/20" title="LLM Model">
                                 {translation.llm_model}
                             </span>
                         )}
                         <button
                             onClick={onClose}
-                            className="p-2 rounded-lg text-[var(--parchment-dark)] hover:text-[var(--gold)] hover:bg-[var(--deep-brown)] transition-colors"
+                            className="p-2 ml-2 rounded-lg text-[var(--parchment-dark)] hover:text-[var(--gold)] hover:bg-[var(--deep-brown)] transition-colors"
                         >
                             <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />

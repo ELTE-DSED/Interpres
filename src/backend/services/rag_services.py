@@ -26,6 +26,7 @@ class ChromaDBRAGService(RAGInterface):
         self.embedding_service = get_embedding_service(api_key=gemini_key)
         
         # Collections we expect to query
+        # TODO: Query collections from user's POV (e.g. global collections from us, user-specific collections from their own)
         self.collection_names = ["latin_texts", "latin_dictionary"]
 
     async def retrieve_context(self, query: str) -> List[str]:

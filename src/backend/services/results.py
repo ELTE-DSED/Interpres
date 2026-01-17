@@ -41,6 +41,7 @@ def save_pipeline_result(
             image_data=image_data,
             ocr_model=ocr_model,
             correction_model=correction_model,
+            rag_model=rag_model,
             llm_model=llm_model,
             ocr_text=pipeline_result.get("ocr_text", ""),
             corrected_text=pipeline_result.get("corrected_text", ""),

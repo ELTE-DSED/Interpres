@@ -313,7 +313,7 @@ class PaddleOCRService(OCRInterface):
             self._ocr = PaddleOCR(
                 ocr_version="PP-OCRv5", 
                 lang='la',
-                use_gpu=(get_device_for_paddle() == 'gpu'),
+                device='cpu',
                 # Disable extra preprocessing for single-line manuscript images
                 use_doc_orientation_classify=False,
                 use_doc_unwarping=False,

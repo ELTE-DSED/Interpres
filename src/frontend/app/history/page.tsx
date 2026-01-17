@@ -10,6 +10,7 @@ interface Translation {
     image_path: string | null;
     ocr_model: string | null;
     correction_model: string | null;
+    rag_model: string | null;
     llm_model: string | null;
     ocr_text: string | null;
     corrected_text: string | null;

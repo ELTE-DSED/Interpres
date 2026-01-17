@@ -72,6 +72,7 @@ async def run_pipeline_endpoint(
             image_data=image_bytes,
             ocr_model=ocr_model_variant or ocr_model,
             correction_model=correction_model,
+            rag_model=rag_model,
             llm_model=llm_model_variant or llm_model,
             ocr_text=result["ocr_text"],
             corrected_text=result["corrected_text"],
@@ -151,6 +152,7 @@ async def run_pipeline_stream(
                 prompt=prompt,
                 ocr_model=ocr_model_variant or ocr_model,
                 correction_model=correction_model,
+                rag_model=rag_model,
                 llm_model=llm_model_variant or llm_model
             )
             # Send translation_id event
