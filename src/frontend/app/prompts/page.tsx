@@ -174,14 +174,24 @@ export default function PromptsPage() {
             {/* Create/Edit Modal */}
             {showForm && (
                 <div
-                    className="fixed inset-0 z-[100] flex items-center justify-center p-4"
-                    style={{ backgroundColor: 'rgba(0, 0, 0, 0.8)' }}
+                    className="fixed flex items-center justify-center p-4"
+                    style={{
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        backgroundColor: 'rgba(0, 0, 0, 0.85)',
+                        zIndex: 9999,
+                    }}
+                    onClick={() => setShowForm(false)}
                 >
                     <div
-                        className="relative w-full max-w-2xl rounded-xl shadow-2xl"
+                        className="w-full max-w-2xl rounded-xl shadow-2xl"
                         style={{
                             background: 'linear-gradient(135deg, #2a2015 0%, #1a1510 100%)',
-                            border: '1px solid rgba(201, 162, 39, 0.4)',
+                            border: '2px solid rgba(201, 162, 39, 0.5)',
+                            maxHeight: '90vh',
+                            overflow: 'hidden',
                         }}
                         onClick={(e) => e.stopPropagation()}
                     >
