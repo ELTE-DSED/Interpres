@@ -100,7 +100,7 @@ export default function TranslationModal({ translation, onClose }: TranslationMo
                 {/* Content - Two column layout */}
                 <div className="flex flex-col lg:flex-row max-h-[calc(90vh-100px)] overflow-hidden">
                     {/* Left: Image */}
-                    <div className="lg:w-1/2 p-6 border-b lg:border-b-0 lg:border-r border-[var(--border-ornate)]">
+                    <div className="lg:w-1/2 p-6 border-b lg:border-b-0 lg:border-r border-[var(--border-ornate)] overflow-y-auto">
                         <div className="relative aspect-[3/4] rounded-xl overflow-hidden bg-[var(--deep-brown)]">
                             {translation.image_path ? (
                                 <img

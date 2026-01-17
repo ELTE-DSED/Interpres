@@ -14,7 +14,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
             <Sidebar />
 
             {/* Main content area - offset for sidebar */}
-            <main className="ml-64 min-h-screen">
+            <main className="ml-64 min-h-screen overflow-y-auto">
                 {/* Decorative top border */}
                 <div className="h-1 bg-gradient-to-r from-[var(--gold)]/0 via-[var(--gold)]/30 to-[var(--gold)]/0"></div>
 
