@@ -9,17 +9,17 @@ interface DashboardLayoutProps {
 
 export default function DashboardLayout({ children }: DashboardLayoutProps) {
     return (
-        <div className="min-h-screen bg-[var(--background)]">
-            {/* Sidebar */}
+        <div className="h-screen flex bg-[var(--background)] overflow-hidden">
+            {/* Sidebar - fixed position */}
             <Sidebar />
 
-            {/* Main content area - offset for sidebar */}
-            <main className="ml-64 min-h-screen overflow-y-auto">
+            {/* Main content area - takes remaining space and scrolls */}
+            <main className="flex-1 ml-64 h-screen overflow-y-auto">
                 {/* Decorative top border */}
                 <div className="h-1 bg-gradient-to-r from-[var(--gold)]/0 via-[var(--gold)]/30 to-[var(--gold)]/0"></div>
 
                 {/* Content wrapper with parchment texture effect */}
-                <div className="relative">
+                <div className="relative min-h-full">
                     {/* Subtle parchment grain overlay */}
                     <div
                         className="absolute inset-0 opacity-[0.02] pointer-events-none"

@@ -124,8 +124,14 @@ export default function TranslationModal({ translation, onClose }: TranslationMo
                                 <summary className="cursor-pointer text-[var(--gold)] text-sm hover:text-[var(--gold-light)]" style={{ fontFamily: "var(--font-cinzel), serif" }}>
                                     Original OCR Text
                                 </summary>
-                                <div className="mt-2 p-3 rounded-lg bg-[var(--ink)]/50 text-[var(--parchment)] text-sm max-h-40 overflow-y-auto" style={{ fontFamily: "var(--font-cormorant), serif" }}>
-                                    {translation.ocr_text}
+                                <div
+                                    className="mt-2 p-3 rounded-lg bg-[var(--ink)]/50 text-[var(--parchment)] text-sm overflow-y-auto"
+                                    style={{
+                                        fontFamily: "var(--font-cormorant), serif",
+                                        maxHeight: "300px"
+                                    }}
+                                >
+                                    <pre className="whitespace-pre-wrap">{translation.ocr_text}</pre>
                                 </div>
                             </details>
                         )}
