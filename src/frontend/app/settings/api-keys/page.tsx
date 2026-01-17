@@ -140,7 +140,7 @@ export default function ApiKeysPage() {
     }, {} as Record<string, ApiKeyItem[]>);
 
     return (
-        <div className="max-w-4xl mx-auto">
+        <div className="max-w-4xl mx-auto p-6 md:p-8">
             {/* Header */}
             <div className="flex items-center justify-between mb-8">
                 <div>

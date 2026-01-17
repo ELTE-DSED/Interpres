@@ -107,7 +107,7 @@ export default function NotFound() {
 
                 {/* Return button */}
                 <Link
-                    href="/"
+                    href="/scriptorium"
                     className="inline-block px-8 py-3 rounded-lg font-semibold transition-all duration-300 hover:scale-105"
                     style={{
                         fontFamily: 'Cinzel, serif',

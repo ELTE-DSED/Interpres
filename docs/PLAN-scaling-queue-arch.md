@@ -127,7 +127,38 @@
 
 ---
 
-## Phase 8: PDF Support (Server-Side)
+## Phase 10: Scholarly Knowledge Base (RAG Management)
+**Goal:** Allow users to manage their own context libraries (Vector DB).
+
+### Task 10.1: Vector DB Architecture Redesign
+- [ ] @[/brainstorm] Multi-tenant Vector DB strategy (User-specific vs. Global).
+- [ ] Implement schema updates to link `VectorCollection` to `User`.
+- [ ] Update `services/rag.py` to support dynamic collection selection.
+> **USER ACTION**: Commit "arch: redesign vector database for multi-tenancy"
+
+### Task 10.2: Document Management UI
+- [ ] Create `src/frontend/app/library/page.tsx`.
+- [ ] Add "Library" link to `Sidebar.tsx`.
+- [ ] Implement document upload (PDF/Text) with target collection selection (Global/Private).
+- [ ] Build background task to chunk and embed uploaded documents.
+> **USER ACTION**: Commit "feat(ui): add side-bar library page for document ingestion"
+
+---
+
+## Phase 11: Prompt Library Initialization
+**Goal:** Provide high-quality starter prompts for scholars.
+
+### Task 11.1: Default Prompt Seeding
+- [ ] Create a migration or script to populate `prompts` table with standard scholarly templates:
+    - Classical Latin Transcription
+    - Medieval Legal Document Analysis
+    - Paleographic Feature Extraction
+- [ ] **Verification**: New users see "Sample Prompts" in their library upon first login.
+> **USER ACTION**: Commit "feat(data): seed database with scholarly sample prompts"
+
+---
+
+## Phase 12: PDF Support (Server-Side)
 - [ ] **Dependencies**: Install `pdf2image` and ensuring `poppler-utils` is installed on system.
 - [ ] **Validation**: Update `POST /jobs/batch` to detect PDF MIME type.
 - [ ] **Processing**:
@@ -138,7 +169,9 @@
 - [ ] **Frontend**: Update `ImageUpload` validation to accept `.pdf`.
 > **USER ACTION**: Commit "feat(backend): add server-side PDF support with page limits"
 
-## Phase 9: Advanced Batch Context (Merge-then-Process)
+---
+
+## Phase 13: Advanced Batch Context (Merge-then-Process)
 - [ ] **Refactor Tasks**: Break down `process_batch_task` into granular Celery tasks (`ocr_page`, `generate_context`, `translate_page`).
 - [ ] **Workflow Orchestration**:
     - [ ] Implement Celery `chord`: Run all OCR tasks in parallel.
@@ -156,8 +189,6 @@
 1.  **Environment**: Docker containers up.
 2.  **Hardware**: Logs confirm `mps` (on Mac) or `cuda` is active for Worker.
 3.  **Flow**:
-    - Upload 3 images.
-    - Receive Job ID.
-    - UI shows "Processing".
-    - Celery logs show items being processed.
-    - UI updates to "Completed".
+    - Upload documents to Library; confirm they appear in RAG retrieval.
+    - Use a sample prompt to transcribe a manuscript.
+    - Confirm batch processing works with PDFs.

@@ -47,7 +47,7 @@ export default function NewPromptPage() {
     };
 
     return (
-        <div className="max-w-3xl mx-auto">
+        <div className="max-w-3xl mx-auto p-6 md:p-8">
             {/* Back link */}
             <Link
                 href="/prompts"

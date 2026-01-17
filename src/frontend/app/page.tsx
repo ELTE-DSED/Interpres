@@ -351,7 +351,7 @@ export default function LandingPage() {
           </div>
 
           <p className="text-[#8b7355] text-sm" style={{ fontFamily: "'Cormorant Garamond', serif" }}>
-            © 2024 Interpres. BSc Thesis Project.
+            © Anno Domini MMXXVI Interpres. BSc Thesis Project.
           </p>
 
           <div className="flex items-center gap-4">

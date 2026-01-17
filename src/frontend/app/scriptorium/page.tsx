@@ -723,7 +723,7 @@ export default function Home() {
 
         {/* Footer */}
         <footer className="mt-10 text-center text-sm italic" style={{ color: '#8b7355', fontFamily: 'Cormorant Garamond, serif' }}>
-          Built with FastAPI + Next.js • Anno Domini MMXXVI
+          © Anno Domini MMXXVI Interpres. BSc Thesis Project.
         </footer>
       </div>
 

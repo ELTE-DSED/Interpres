@@ -35,7 +35,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                     />
 
                     {/* Actual content */}
-                    <div className={`relative z-10 ${!isLandingPage ? 'p-8' : ''}`}>
+                    <div className="relative z-10">
                         {children}
                     </div>
                 </div>
