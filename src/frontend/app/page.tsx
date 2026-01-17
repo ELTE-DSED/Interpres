@@ -23,11 +23,8 @@ import {
 
 export default function Home() {
   const [prompt, setPrompt] = useState("");
-  // Single file mode state
-  const [file, setFile] = useState<File | null>(null);
-  // Batch mode state
-  const [isBatchMode, setIsBatchMode] = useState(false);
-  const [files, setFiles] = useState<File[] | null>(null);
+  // Unified state: always use files array
+  const [files, setFiles] = useState<File[]>([]);
   const [currentJobId, setCurrentJobId] = useState<string | null>(null);
 
   const [loading, setLoading] = useState(false);
@@ -73,6 +70,9 @@ export default function Home() {
 
   // Poll for job status if we have a job ID
   const { job: batchJob, setJobId: setPollingJobId } = useJobPolling(currentJobId);
+
+  // Derived mode state
+  const isBatchMode = currentJobId !== null || (files.length > 1);
 
   // Check for token in URL (from OAuth callback) or localStorage
   useEffect(() => {
@@ -177,7 +177,7 @@ export default function Home() {
   }, [llmModel, availableModels]);
 
 
-  const handleBatchUpload = async () => {
+  const startBatchJob = async () => {
     if (!files || files.length === 0) {
       alert("Please select files to upload.");
       return;
@@ -221,14 +221,22 @@ export default function Home() {
   };
 
   const handleRunPipeline = async () => {
-    if (isBatchMode) {
-      return handleBatchUpload();
-    }
-
-    if (!file) {
+    if (files.length === 0) {
       alert("Please provide an image.");
       return;
     }
+
+    // Determine Mode Automatically
+    if (files.length > 5) {
+      alert("Batch limit is 5 files. Please select fewer files.");
+      return;
+    }
+
+    if (files.length > 1) {
+      return startBatchJob();
+    }
+
+    // Single File Mode
     if (llmModel !== "skip" && !prompt) {
       alert("Please provide a prompt for translation.");
       return;
@@ -245,7 +253,7 @@ export default function Home() {
     setPipelineStatus({ ocr: 'running', correction: 'idle', rag: 'idle', llm: 'idle' });
 
     const formData = new FormData();
-    formData.append("image", file);
+    formData.append("image", files[0]); // Use first file
     formData.append("prompt", llmModel === "skip" ? "" : prompt);
     formData.append("ocr_model", ocrModel);
     formData.append("correction_model", correctionModel);
@@ -497,26 +505,7 @@ export default function Home() {
           {/* Input Panel */}
           <div className="lg:col-span-1 space-y-4">
 
-            {/* Mode Toggle */}
-            {user && (
-              <div
-                className="flex p-1 rounded-lg mb-4"
-                style={{ background: 'rgba(26, 21, 16, 0.6)', border: '1px solid rgba(201, 162, 39, 0.3)' }}
-              >
-                <button
-                  onClick={() => setIsBatchMode(false)}
-                  className={`flex-1 py-1 text-sm rounded transition-all ${!isBatchMode ? 'bg-[#c9a227] text-black font-bold' : 'text-[#8b7355]'}`}
-                >
-                  Single Image
-                </button>
-                <button
-                  onClick={() => setIsBatchMode(true)}
-                  className={`flex-1 py-1 text-sm rounded transition-all ${isBatchMode ? 'bg-[#c9a227] text-black font-bold' : 'text-[#8b7355]'}`}
-                >
-                  Batch Upload (Beta)
-                </button>
-              </div>
-            )}
+            {/* Removed Mode Toggle - Unified UI */}
 
             {/* Model Selection Card */}
             <div
@@ -533,7 +522,7 @@ export default function Home() {
 
               {availableModels ? (
                 <>
-                  <SelectDropdown label="OCR Model" value={ocrModel} onChange={setOcrModel} options={availableModels.ocr} icon="📜" disabled={loading || (isBatchMode && !!currentJobId)} />
+                  <SelectDropdown label="OCR Model" value={ocrModel} onChange={setOcrModel} options={availableModels.ocr} icon="📜" disabled={loading} />
 
                   {/* Show model input for API models (Gemini/GPT) */}
                   {getSelectedOcrModel()?.accepts_model_input && (
@@ -543,7 +532,7 @@ export default function Home() {
                       onChange={setOcrModelVariant}
                       placeholder="Enter model name"
                       defaultValue={getSelectedOcrModel()?.default_model}
-                      disabled={loading || (isBatchMode && !!currentJobId)}
+                      disabled={loading}
                     />
                   )}
 
@@ -554,15 +543,15 @@ export default function Home() {
                       value={ocrModelVariant}
                       onChange={setOcrModelVariant}
                       options={getSelectedOcrModel()!.sub_models!}
-                      disabled={loading || (isBatchMode && !!currentJobId)}
+                      disabled={loading}
                     />
                   )}
 
-                  <SelectDropdown label="Correction Model" value={correctionModel} onChange={setCorrectionModel} options={availableModels.correction} icon="✒" disabled={loading || (isBatchMode && !!currentJobId)} />
+                  <SelectDropdown label="Correction Model" value={correctionModel} onChange={setCorrectionModel} options={availableModels.correction} icon="✒" disabled={loading} />
 
-                  <SelectDropdown label="RAG Retrieval" value={ragModel} onChange={setRagModel} options={availableModels.rag} icon="📚" disabled={loading || (isBatchMode && !!currentJobId)} />
+                  <SelectDropdown label="RAG Retrieval" value={ragModel} onChange={setRagModel} options={availableModels.rag} icon="📚" disabled={loading} />
 
-                  <SelectDropdown label="LLM Model" value={llmModel} onChange={setLlmModel} options={availableModels.llm} icon="🔮" disabled={loading || (isBatchMode && !!currentJobId)} />
+                  <SelectDropdown label="LLM Model" value={llmModel} onChange={setLlmModel} options={availableModels.llm} icon="🔮" disabled={loading} />
 
                   {/* Show model input for API LLM models */}
                   {getSelectedLlmModel()?.accepts_model_input && (
@@ -572,7 +561,7 @@ export default function Home() {
                       onChange={setLlmModelVariant}
                       placeholder="Enter model name"
                       defaultValue={getSelectedLlmModel()?.default_model}
-                      disabled={loading || (isBatchMode && !!currentJobId)}
+                      disabled={loading}
                     />
                   )}
                 </>
@@ -592,11 +581,11 @@ export default function Home() {
             >
               {/* Upload Section */}
               <ImageUpload
-                file={file}
-                setFile={setFile}
+                file={null} // Deprecated
+                setFile={() => { }} // Deprecated
                 files={files}
-                setFiles={setFiles}
-                multiple={isBatchMode}
+                setFiles={setFiles as any}
+                multiple={true} // ALWAYS TRUE
                 imageUrl={imageUrl}
                 setImageUrl={setImageUrl}
                 urlLoading={urlLoading}
@@ -609,7 +598,7 @@ export default function Home() {
               {/* Run Button */}
               <button
                 onClick={handleRunPipeline}
-                disabled={loading || (isBatchMode ? (!files || files.length === 0) : !file) || (llmModel !== "skip" && !prompt)}
+                disabled={loading || files.length === 0 || (llmModel !== "skip" && !prompt)}
                 className="w-full py-4 rounded-lg font-semibold transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                 style={{
                   fontFamily: 'Cinzel, serif',
@@ -622,23 +611,23 @@ export default function Home() {
                   boxShadow: loading ? 'none' : '0 4px 15px rgba(114, 47, 55, 0.4)',
                 }}
               >
-                {loading || (isBatchMode && batchJob && batchJob.status === "queued" || batchJob?.status === "processing") ? (
+                {loading ? (
                   <span className="flex items-center justify-center gap-2">
                     <svg className="animate-spin h-5 w-5" viewBox="0 0 24 24">
                       <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
                       <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
                     </svg>
-                    {isBatchMode ? "QUEUED / PROCESSING..." : "PROCESSING..."}
+                    {files.length > 1 ? "Start Batch Job..." : "Processing..."}
                   </span>
                 ) : (
                   <span className="flex items-center justify-center gap-2">
-                    {isBatchMode ? "START BATCH JOB" : "TRANSCRIBE"} <span>→</span>
+                    {files.length > 1 ? "Start Batch Job" : "Transcribe"} <span>→</span>
                   </span>
                 )}
               </button>
 
               {/* Stop Button (Only for single mode stream) */}
-              {!isBatchMode && (
+              {loading && files.length === 1 && (
                 <button
                   onClick={handleStopPipeline}
                   disabled={!loading}
@@ -762,7 +751,7 @@ export default function Home() {
 
         {/* Footer */}
         <footer className="mt-10 text-center text-sm italic" style={{ color: '#8b7355', fontFamily: 'Cormorant Garamond, serif' }}>
-          ✦ Built with FastAPI + Next.js • Anno Domini MMXXIV ✦
+          Built with FastAPI + Next.js • Anno Domini MMXXVI
         </footer>
       </div>
 
