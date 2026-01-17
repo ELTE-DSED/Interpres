@@ -441,34 +441,6 @@ export default function Home() {
             </div>
 
             <div className="flex items-center gap-3">
-              {user && (
-                <>
-                  <Link
-                    href="/history"
-                    className="px-3 py-1.5 rounded-lg text-sm transition-all duration-300 hover:scale-105"
-                    style={{
-                      background: 'rgba(201, 162, 39, 0.15)',
-                      border: '1px solid rgba(201, 162, 39, 0.3)',
-                      color: '#c9a227',
-                      fontFamily: 'Cinzel, serif',
-                    }}
-                  >
-                    History
-                  </Link>
-                  <Link
-                    href="/prompts"
-                    className="px-3 py-1.5 rounded-lg text-sm transition-all duration-300 hover:scale-105"
-                    style={{
-                      background: 'rgba(201, 162, 39, 0.15)',
-                      border: '1px solid rgba(201, 162, 39, 0.3)',
-                      color: '#c9a227',
-                      fontFamily: 'Cinzel, serif',
-                    }}
-                  >
-                    Prompts
-                  </Link>
-                </>
-              )}
               <UserMenu
                 user={user}
                 onLogin={handleLogin}
