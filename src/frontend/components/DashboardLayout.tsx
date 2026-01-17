@@ -1,0 +1,39 @@
+"use client";
+
+import { ReactNode } from "react";
+import Sidebar from "./Sidebar";
+
+interface DashboardLayoutProps {
+    children: ReactNode;
+}
+
+export default function DashboardLayout({ children }: DashboardLayoutProps) {
+    return (
+        <div className="min-h-screen bg-[var(--background)]">
+            {/* Sidebar */}
+            <Sidebar />
+
+            {/* Main content area - offset for sidebar */}
+            <main className="ml-64 min-h-screen">
+                {/* Decorative top border */}
+                <div className="h-1 bg-gradient-to-r from-[var(--gold)]/0 via-[var(--gold)]/30 to-[var(--gold)]/0"></div>
+
+                {/* Content wrapper with parchment texture effect */}
+                <div className="relative">
+                    {/* Subtle parchment grain overlay */}
+                    <div
+                        className="absolute inset-0 opacity-[0.02] pointer-events-none"
+                        style={{
+                            backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 400 400' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E")`,
+                        }}
+                    />
+
+                    {/* Actual content */}
+                    <div className="relative z-10 p-8">
+                        {children}
+                    </div>
+                </div>
+            </main>
+        </div>
+    );
+}
