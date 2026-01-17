@@ -110,19 +110,18 @@ def process_batch_task(
             )
             
             # Save Translation to DB
-            translation_id = save_translation(
+            # Save Translation to DB
+            from services.results import save_pipeline_result
+            
+            translation_id = save_pipeline_result(
                 user_id=user_id,
                 image_name=filename,
                 image_data=image_bytes,
+                pipeline_result=pipeline_result,
+                prompt=prompt,
                 ocr_model=ocr_model,
                 correction_model=correction_model,
-                llm_model=llm_model,
-                ocr_text=pipeline_result["ocr_text"],
-                corrected_text=pipeline_result["corrected_text"],
-                rag_context=pipeline_result["rag_context"],
-                llm_response=pipeline_result["llm_response"],
-                prompt=prompt,
-                final_prompt=pipeline_result["final_prompt"]
+                llm_model=llm_model
             )
             
             results.append({

@@ -12,8 +12,8 @@ BACKEND_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 DATA_DIR = os.path.join(BACKEND_DIR, "..", "data") # src/data
 # HF_CACHE_DIR = os.path.join(DATA_DIR, "hf_cache")
 # os.makedirs(HF_CACHE_DIR, exist_ok=True)
-os.environ["HF_HOME"] = "~/.cache/huggingface"
-# print(f"Set HF_HOME to {HF_CACHE_DIR}")
+# HF_HOME handled by environment variable or default
+# os.environ["HF_HOME"] = "~/.cache/huggingface"
 
 # Add parent directory to path to import backend modules
 sys.path.append(BACKEND_DIR)
@@ -217,6 +217,11 @@ async def ingest_lewis_short():
     print("Finished ingesting Dictionary")
 
 async def main():
+    if not os.getenv("GOOGLE_API_KEY"):
+        print("ERROR: GOOGLE_API_KEY environment variable not set.")
+        print("Please run with: GOOGLE_API_KEY=your_key uv run python src/backend/scripts/ingest_data.py")
+        return
+
     print("Starting data ingestion...")
     
     # 1. Grosenthal Dataset

@@ -34,7 +34,7 @@ class Pipeline:
         return cls(
             ocr=get_ocr_service(ocr_model, api_keys=api_keys, model_variant=ocr_model_variant),
             correction=get_correction_service(correction_model),
-            rag=get_rag_service(rag_model),
+            rag=get_rag_service(rag_model, api_keys=api_keys),
             llm=get_llm_service(llm_model, api_keys=api_keys, model_variant=llm_model_variant),
         )
 
