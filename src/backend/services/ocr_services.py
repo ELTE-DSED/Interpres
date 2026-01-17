@@ -371,23 +371,27 @@ class PaddleOCRService(OCRInterface):
             return ""
 
 
-class GeminiService(OCRInterface):
+from .gemini_base import BaseGeminiService
+
+class GeminiService(BaseGeminiService, OCRInterface):
     """Google Gemini API for OCR (handles full pages)."""
     
     DEFAULT_MODEL = "gemini-2.0-flash"
     
     def __init__(self, api_key: Optional[str] = None, model: Optional[str] = None):
-        self.api_key = api_key or os.getenv("GEMINI_API_KEY", "")
+        super().__init__(api_key)
         self.model = model if model else self.DEFAULT_MODEL
     
     async def process_image(self, image_input: Any) -> str:
         if not self.api_key:
-            return "[Gemini] GEMINI_API_KEY not set. Please add your API key in settings."
+            return "[Gemini] GEMINI_API_KEY/GOOGLE_API_KEY not set. Please add your API key in settings."
         
         try:
+            # Base class configures genai
             import google.generativeai as genai
             from PIL import Image
-            genai.configure(api_key=self.api_key)
+            
+            # Using GenerativeModel directly as configured in base
             model = genai.GenerativeModel(self.model)
             
             # Convert bytes to PIL Image
@@ -399,7 +403,7 @@ class GeminiService(OCRInterface):
                 return "[Gemini] Invalid image input"
             
             prompt = "Please transcribe all the text visible in this image. Output only the transcription, nothing else."
-            response = model.generate_content([prompt, image])
+            response = await model.generate_content_async([prompt, image])
             return response.text
         except Exception as e:
             return f"[Gemini Error] {str(e)}"

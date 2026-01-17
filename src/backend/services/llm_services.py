@@ -4,60 +4,56 @@ LLM Service implementations.
 import os
 import httpx
 import json
+import google.generativeai as genai
 from typing import List, Optional, AsyncGenerator
 from interfaces import LLMInterface
 
 
-class GeminiLLMService(LLMInterface):
+from .gemini_base import BaseGeminiService
+
+class GeminiLLMService(BaseGeminiService, LLMInterface):
     """Google Gemini API - supports user-specified model."""
     
     DEFAULT_MODEL = "gemini-2.5-flash"
     
     def __init__(self, api_key: Optional[str] = None, model: Optional[str] = None):
-        self.api_key = api_key or os.getenv("GEMINI_API_KEY", "")
+        super().__init__(api_key)
         self.model = model if model else self.DEFAULT_MODEL
     
     async def generate_response(self, prompt: str, context: Optional[List[str]] = None) -> str:
         if not self.api_key:
-            return "[Gemini Error] GEMINI_API_KEY not set"
+            return "[Gemini Error] GEMINI_API_KEY/GOOGLE_API_KEY not set"
         
         try:
-            from google import genai
-            
-            client = genai.Client(api_key=self.api_key)
+            # client configuration is handled in base, but genai library uses global config
+            # or we can use the client object pattern if we want.
+            # Using the generative model directly:
+            model = genai.GenerativeModel(self.model)
             
             full_prompt = prompt
             if context:
                 full_prompt = f"Context:\n{chr(10).join(context)}\n\n{prompt}"
             
-            response = client.models.generate_content(
-                model=self.model,
-                contents=full_prompt
-            )
+            response = await model.generate_content_async(full_prompt)
             return response.text
         except Exception as e:
             return f"[Gemini Error] {str(e)}"
     
     async def generate_response_streaming(self, prompt: str, context: Optional[List[str]] = None) -> AsyncGenerator[str, None]:
-        """Gemini streaming - uses generate_content_stream."""
+        """Gemini streaming."""
         if not self.api_key:
-            yield "[Gemini Error] GEMINI_API_KEY not set"
+            yield "[Gemini Error] GEMINI_API_KEY/GOOGLE_API_KEY not set"
             return
         
         try:
-            from google import genai
-            
-            client = genai.Client(api_key=self.api_key)
+            model = genai.GenerativeModel(self.model)
             
             full_prompt = prompt
             if context:
                 full_prompt = f"Context:\n{chr(10).join(context)}\n\n{prompt}"
             
             # Use streaming version
-            for chunk in client.models.generate_content_stream(
-                model=self.model,
-                contents=full_prompt
-            ):
+            async for chunk in await model.generate_content_async(full_prompt, stream=True):
                 if chunk.text:
                     yield chunk.text
         except Exception as e:
