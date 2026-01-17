@@ -201,13 +201,6 @@ export default function PromptsPage() {
                                     </svg>
                                 </Link>
                             </div>
-
-                            {/* Decorative corner */}
-                            <div className="absolute bottom-0 right-0 w-6 h-6 opacity-10">
-                                <svg viewBox="0 0 24 24" fill="var(--gold)">
-                                    <path d="M0 24V0h24c-13.255 0-24 10.745-24 24z" />
-                                </svg>
-                            </div>
                         </div>
                     ))}
                 </div>
