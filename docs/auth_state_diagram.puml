@@ -1,0 +1,51 @@
+@startuml auth_state_diagram
+
+[*] --> GuestMode
+
+state "Guest Mode" as GuestMode {
+  state "Limited Features" as Limited
+  Limited : Can process images
+  Limited : Cannot save results
+  Limited : No API keys
+  Limited : No history
+}
+
+state "Authenticating" as Authenticating
+state "OAuth Redirect" as OAuthRedirect
+state "OAuth Callback" as OAuthCallback
+state "Token Generation" as TokenGeneration
+
+state "Authenticated" as Authenticated {
+  state "Full Access" as FullAccess
+  FullAccess : Can save API keys
+  FullAccess : Can save translations
+  FullAccess : Can view history
+  FullAccess : Can manage prompts
+}
+
+GuestMode --> Authenticating : Click Login
+Authenticating --> OAuthRedirect : Redirect to Google
+OAuthRedirect --> OAuthCallback : User authorizes
+OAuthCallback --> TokenGeneration : User data received
+TokenGeneration --> Authenticated : JWT created
+
+OAuthCallback --> GuestMode : Auth failed
+
+Authenticated --> GuestMode : Logout
+Authenticated --> GuestMode : Token expired
+Authenticated --> Authenticated : Using features
+
+note right of TokenGeneration
+  JWT token created with:
+  - user_id
+  - email
+  - 7-day expiry
+end note
+
+note right of Authenticated
+  Protected routes require
+  valid JWT in Authorization
+  header
+end note
+
+@enduml

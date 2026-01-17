@@ -117,13 +117,12 @@
 **Goal:** Automate testing and deployment workflows for GitHub.
 
 ### Task 7.1: GitHub Actions CI/CD
-- [ ] Create `.github/workflows/backend.yml`:
-  - Lint with `ruff`/`flake8`
+- [x] Create `.github/workflows/backend.yml`:
+  - Lint with `ruff`
   - Run tests with `pytest`
-- [ ] Create `.github/workflows/frontend.yml`:
+- [x] Create `.github/workflows/frontend.yml`:
   - Lint with `eslint`
   - Build with `next build`
-- [ ] (Optional) Create docker build workflow.
 > **USER ACTION**: Commit "ci: add github actions pipelines for frontend and backend"
 
 ---

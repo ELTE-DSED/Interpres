@@ -1,0 +1,238 @@
+@startuml class_diagram
+!pragma layout smetana
+
+' Core Pipeline and Interfaces
+class Pipeline {
+  - ocr: OCRInterface
+  - correction: CorrectionInterface
+  - rag: RAGInterface
+  - llm: LLMInterface
+  + __init__(ocr, correction, rag, llm)
+  + from_model_ids(ocr_model, correction_model, rag_model, llm_model, api_keys, variants): Pipeline
+  + run(image_input, prompt): Dict
+  + run_streaming(image_input, prompt): AsyncGenerator
+}
+
+interface OCRInterface {
+  + {abstract} process_image(image_input): str
+}
+
+interface CorrectionInterface {
+  + {abstract} correct_text(text_input): str
+}
+
+interface RAGInterface {
+  + {abstract} retrieve_context(query): List[str]
+}
+
+interface LLMInterface {
+  + {abstract} generate_response(prompt, context): str
+  + generate_response_streaming(prompt, context): AsyncGenerator
+}
+
+' OCR Service Implementations
+class TrOCRTridisService {
+  - model_id: str
+  - base_model: str
+  - _model: VisionEncoderDecoderModel
+  - _processor: TrOCRProcessor
+  - _load_model()
+  - _process_single_line(line_image): str
+  + process_image(image_input): str
+}
+
+class TrOCRMedievalService {
+  - variant: str
+  - model_id: str
+  - _model: VisionEncoderDecoderModel
+  - _processor: TrOCRProcessor
+  - _load_model()
+  - _process_single_line(line_image): str
+  + process_image(image_input): str
+}
+
+class Qwen2VLCATMuSService {
+  - model_id: str
+  - processor_id: str
+  - _model: Qwen2VLForConditionalGeneration
+  - _processor: AutoProcessor
+  - _load_model()
+  + process_image(image_input): str
+}
+
+class PaddleOCRService {
+  - _ocr: PaddleOCR
+  - _load_model()
+  + process_image(image_input): str
+}
+
+class GeminiService {
+  - api_key: str
+  - model: str
+  + process_image(image_input): str
+}
+
+class GPTService {
+  - api_key: str
+  - model: str
+  + process_image(image_input): str
+}
+
+' LLM Service Implementations
+class GeminiLLMService {
+  - api_key: str
+  - model: str
+  + generate_response(prompt, context): str
+  + generate_response_streaming(prompt, context): AsyncGenerator
+}
+
+class OpenAILLMService {
+  - api_key: str
+  - model: str
+  + generate_response(prompt, context): str
+  + generate_response_streaming(prompt, context): AsyncGenerator
+}
+
+class LocalLLMService {
+  - base_url: str
+  - model: str
+  + generate_response(prompt, context): str
+  + generate_response_streaming(prompt, context): AsyncGenerator
+}
+
+class SkipLLMService {
+  + generate_response(prompt, context): str
+}
+
+' RAG and Correction Services
+class ChromaDBRAGService {
+  - collection_name: str
+  - _client: ChromaClient
+  - _collection: Collection
+  - _embedding_model: SentenceTransformer
+  - _initialize_collection()
+  + retrieve_context(query): List[str]
+  + add_documents(documents, metadatas)
+}
+
+class PlaceholderRAGService {
+  + retrieve_context(query): List[str]
+}
+
+class ByT5CorrectionService {
+  - model_id: str
+  - _model: T5ForConditionalGeneration
+  - _tokenizer: AutoTokenizer
+  - _load_model()
+  + correct_text(text_input): str
+}
+
+class SkipCorrectionService {
+  + correct_text(text_input): str
+}
+
+' Database Models
+class User {
+  + id: str <<PK>>
+  + email: str <<UK>>
+  + name: str
+  + picture: str
+  + created_at: datetime
+}
+
+class APIKey {
+  + id: int <<PK>>
+  + user_id: str <<FK>>
+  + provider: str
+  + encrypted_key: str
+  + created_at: datetime
+}
+
+class Translation {
+  + id: int <<PK>>
+  + user_id: str <<FK>>
+  + image_name: str
+  + image_path: str
+  + ocr_model: str
+  + correction_model: str
+  + llm_model: str
+  + ocr_text: str
+  + corrected_text: str
+  + rag_context: str
+  + llm_response: str
+  + prompt: str
+  + final_prompt: str
+  + created_at: datetime
+}
+
+class Prompt {
+  + id: int <<PK>>
+  + user_id: str <<FK>>
+  + title: str
+  + content: str
+  + created_at: datetime
+}
+
+class ModelConfig {
+  + id: str
+  + name: str
+  + provider: ProviderType
+  + description: str
+  + requires_api_key: bool
+  + api_key_provider: str
+  + accepts_model_input: bool
+  + default_model: str
+  + sub_models: List[str]
+}
+
+' Relationships - Pipeline
+Pipeline --> OCRInterface
+Pipeline --> CorrectionInterface
+Pipeline --> RAGInterface
+Pipeline --> LLMInterface
+
+' Relationships - OCR Implementations
+TrOCRTridisService ..|> OCRInterface
+TrOCRMedievalService ..|> OCRInterface
+Qwen2VLCATMuSService ..|> OCRInterface
+PaddleOCRService ..|> OCRInterface
+GeminiService ..|> OCRInterface
+GPTService ..|> OCRInterface
+
+' Relationships - LLM Implementations
+GeminiLLMService ..|> LLMInterface
+OpenAILLMService ..|> LLMInterface
+LocalLLMService ..|> LLMInterface
+SkipLLMService ..|> LLMInterface
+
+' Relationships - RAG Implementations
+ChromaDBRAGService ..|> RAGInterface
+PlaceholderRAGService ..|> RAGInterface
+
+' Relationships - Correction Implementations
+ByT5CorrectionService ..|> CorrectionInterface
+SkipCorrectionService ..|> CorrectionInterface
+
+' Relationships - Database
+User "1" -- "*" APIKey: has
+User "1" -- "*" Translation: creates
+User "1" -- "*" Prompt: saves
+
+note top of Pipeline
+  Strategy Pattern: Allows swapping
+  implementations at runtime
+end note
+
+note right of OCRInterface
+  6 implementations:
+  - 3 TrOCR variants
+  - PaddleOCR
+  - 2 API services
+end note
+
+note right of LLMInterface
+  4 implementations with
+  streaming support
+end note
+
+@enduml

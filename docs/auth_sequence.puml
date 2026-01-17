@@ -1,0 +1,57 @@
+@startuml auth_sequence
+
+actor User
+participant "Frontend" as Frontend
+participant "Auth API" as Backend
+participant "Google OAuth" as Google
+participant "Database" as DB
+
+User -> Frontend: Click "Login with Google"
+Frontend -> Backend: GET /auth/login
+
+Backend -> Google: Redirect to OAuth consent
+Google --> User: Show consent screen
+User -> Google: Approve access
+
+Google -> Backend: GET /auth/callback?code=...
+Backend -> Google: Exchange code for token
+
+Google --> Backend: User info (email, name, picture)
+
+Backend -> DB: create_or_update_user(user_info)
+activate DB
+DB --> Backend: user_record
+deactivate DB
+
+Backend -> Backend: create_access_token(user_id)
+
+Backend -> Frontend: Redirect with JWT token
+Frontend --> User: Login successful, show profile
+
+note over Frontend
+  JWT stored in localStorage
+  for subsequent requests
+end note
+
+loop For each API request
+  Frontend -> Backend: Request with Authorization header
+  Backend -> Backend: verify_token(jwt)
+  
+  alt Token valid
+    Backend --> Frontend: Protected resource
+  else Token invalid/expired
+    Backend --> Frontend: 401 Unauthorized
+    Frontend -> User: Redirect to login
+  end
+end
+
+note right of Backend
+  JWT contains:
+  - user_id (sub)
+  - email
+  - exp (7 days)
+  
+  Signed with HS256
+end note
+
+@enduml

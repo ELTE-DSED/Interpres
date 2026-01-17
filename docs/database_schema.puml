@@ -1,0 +1,77 @@
+@startuml database_schema
+
+' Entities
+entity "users" as users {
+  * id : TEXT <<PK>>
+  --
+  * email : TEXT <<UK>>
+  name : TEXT
+  picture : TEXT
+  * created_at : TIMESTAMP
+}
+
+entity "api_keys" as api_keys {
+  * id : INTEGER <<PK>>
+  --
+  * user_id : TEXT <<FK>>
+  * provider : TEXT
+  * encrypted_key : TEXT
+  * created_at : TIMESTAMP
+  --
+  UNIQUE(user_id, provider)
+}
+
+entity "translations" as translations {
+  * id : INTEGER <<PK>>
+  --
+  * user_id : TEXT <<FK>>
+  image_name : TEXT
+  image_path : TEXT
+  ocr_model : TEXT
+  correction_model : TEXT
+  llm_model : TEXT
+  ocr_text : TEXT
+  corrected_text : TEXT
+  rag_context : TEXT
+  llm_response : TEXT
+  prompt : TEXT
+  final_prompt : TEXT
+  * created_at : TIMESTAMP
+}
+
+entity "prompts" as prompts {
+  * id : INTEGER <<PK>>
+  --
+  * user_id : TEXT <<FK>>
+  * title : TEXT
+  * content : TEXT
+  * created_at : TIMESTAMP
+}
+
+' Relationships
+users ||--o{ api_keys : "has many"
+users ||--o{ translations : "creates many"
+users ||--o{ prompts : "saves many"
+
+note top of users
+  OAuth user accounts
+  id = Google user ID
+end note
+
+note right of api_keys
+  Encrypted using Fernet
+  Supports: gemini, openai
+end note
+
+note right of translations
+  Complete pipeline results
+  Includes image reference
+  and full prompt sent to LLM
+end note
+
+note right of prompts
+  User's saved prompt
+  templates for reuse
+end note
+
+@enduml
