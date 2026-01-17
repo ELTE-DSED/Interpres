@@ -5,6 +5,9 @@ import React from 'react';
 interface ImageUploadProps {
     file: File | null;
     setFile: (file: File | null) => void;
+    files?: File[] | null;
+    setFiles?: React.Dispatch<React.SetStateAction<File[] | null>>;
+    multiple?: boolean;
     imageUrl: string;
     setImageUrl: (url: string) => void;
     urlLoading: boolean;
@@ -16,6 +19,9 @@ interface ImageUploadProps {
 export const ImageUpload: React.FC<ImageUploadProps> = ({
     file,
     setFile,
+    files,
+    setFiles,
+    multiple = false,
     imageUrl,
     setImageUrl,
     urlLoading,
@@ -31,7 +37,11 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
             const blob = await res.blob();
             const fileName = imageUrl.split('/').pop() || 'image.jpg';
             const fetchedFile = new File([blob], fileName, { type: blob.type });
-            setFile(fetchedFile);
+            if (multiple && setFiles) {
+                setFiles([fetchedFile]);
+            } else {
+                setFile(fetchedFile);
+            }
             setImageUrl('');
         } catch {
             alert('Failed to fetch image from URL');
@@ -40,10 +50,25 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
         }
     };
 
+    const handleFiles = (fileList: FileList | null) => {
+        if (!fileList || fileList.length === 0) return;
+
+        if (multiple && setFiles) {
+            const newFiles = Array.from(fileList).filter(f => f.type.startsWith('image/'));
+            setFiles((prev: File[] | null) => [...(prev || []), ...newFiles]);
+        } else {
+            const picked = fileList[0];
+            if (picked && picked.type.startsWith('image/')) {
+                setFile(picked);
+            }
+        }
+        setImageUrl('');
+    };
+
     return (
         <div className="mb-5">
             <label className="flex items-center gap-2 mb-3 text-sm font-medium" style={{ fontFamily: 'Cinzel, serif', color: '#c9a227' }}>
-                <span>📜</span> Upload Manuscript
+                <span>📜</span> {multiple ? "Batch Upload Manuscripts" : "Upload Manuscript"}
             </label>
 
             {/* Drag & Drop / Click Upload Area */}
@@ -58,26 +83,26 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
                 onDrop={(e) => {
                     e.preventDefault();
                     setIsDragging(false);
-                    const droppedFile = e.dataTransfer.files?.[0];
-                    if (droppedFile && droppedFile.type.startsWith('image/')) {
-                        setFile(droppedFile);
-                        setImageUrl('');
-                    }
+                    handleFiles(e.dataTransfer.files);
                 }}
             >
                 <div className="flex flex-col items-center justify-center py-4">
                     <span className="text-3xl mb-2" style={{ color: isDragging ? '#6b8e23' : '#8b7355' }}>
                         {isDragging ? '📥' : '📄'}
                     </span>
-                    <p className="text-sm text-center px-4" style={{ color: file ? '#c9a227' : '#8b7355', fontFamily: 'Cormorant Garamond, serif' }}>
-                        {file ? file.name : (isDragging ? "Drop thy manuscript here..." : "Click or drag image here")}
+                    <p className="text-sm text-center px-4" style={{ color: (multiple ? files?.length : file) ? '#c9a227' : '#8b7355', fontFamily: 'Cormorant Garamond, serif' }}>
+                        {multiple
+                            ? (files && files.length > 0 ? `${files.length} manuscripts selected` : (isDragging ? "Drop manuscripts here..." : "Click or drag images here"))
+                            : (file ? file.name : (isDragging ? "Drop thy manuscript here..." : "Click or drag image here"))
+                        }
                     </p>
                 </div>
                 <input
                     type="file"
                     className="hidden"
                     accept="image/*"
-                    onChange={(e) => { setFile(e.target.files?.[0] || null); setImageUrl(''); }}
+                    multiple={multiple}
+                    onChange={(e) => handleFiles(e.target.files)}
                 />
             </label>
 
@@ -112,6 +137,21 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
                     </button>
                 </div>
             </div>
+
+            {/* File List for Batch Mode */}
+            {multiple && files && files.length > 0 && (
+                <div className="mt-3 flex flex-wrap gap-2">
+                    {files.map((f, i) => (
+                        <div key={i} className="px-2 py-1 rounded text-xs bg-amber-900/40 text-amber-200 border border-amber-700/50 flex items-center gap-2">
+                            {f.name}
+                            <button onClick={(e) => {
+                                e.preventDefault();
+                                if (setFiles) setFiles(files.filter((_, idx) => idx !== i));
+                            }} className="hover:text-amber-100">×</button>
+                        </div>
+                    ))}
+                </div>
+            )}
         </div>
     );
 };

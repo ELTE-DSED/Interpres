@@ -57,4 +57,22 @@ export interface PartialResults {
     llm_response?: string;
 }
 
+export interface JobResult {
+    filename: string;
+    translation_id: number;
+    status: string;
+    error?: string;
+}
+
+export interface Job {
+    job_id: string;
+    status: 'queued' | 'processing' | 'completed' | 'failed';
+    created_at: string;
+    updated_at: string;
+    result?: {
+        items?: JobResult[];
+        error?: string;
+    };
+}
+
 export const API_URL = "http://localhost:8001";

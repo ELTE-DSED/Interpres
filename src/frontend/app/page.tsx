@@ -9,6 +9,7 @@ import { SelectDropdown, ModelVariantInput, SubModelSelect } from "@/components/
 import { ImageUpload } from "@/components/ImageUpload";
 import { PromptInput } from "@/components/PromptInput";
 import ReactMarkdown from "react-markdown";
+import { useJobPolling } from "@/lib/hooks"; // Import custom hook
 import {
   PipelineResult,
   AvailableModels,
@@ -22,7 +23,13 @@ import {
 
 export default function Home() {
   const [prompt, setPrompt] = useState("");
+  // Single file mode state
   const [file, setFile] = useState<File | null>(null);
+  // Batch mode state
+  const [isBatchMode, setIsBatchMode] = useState(false);
+  const [files, setFiles] = useState<File[] | null>(null);
+  const [currentJobId, setCurrentJobId] = useState<string | null>(null);
+
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<PipelineResult | null>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -63,6 +70,9 @@ export default function Home() {
 
   // Abort controller for stopping requests
   const abortControllerRef = useRef<AbortController | null>(null);
+
+  // Poll for job status if we have a job ID
+  const { job: batchJob, setJobId: setPollingJobId } = useJobPolling(currentJobId);
 
   // Check for token in URL (from OAuth callback) or localStorage
   useEffect(() => {
@@ -166,7 +176,55 @@ export default function Home() {
     }
   }, [llmModel, availableModels]);
 
+
+  const handleBatchUpload = async () => {
+    if (!files || files.length === 0) {
+      alert("Please select files to upload.");
+      return;
+    }
+    if (!token) {
+      alert("You must be logged in to use batch mode.");
+      return;
+    }
+
+    setLoading(true);
+
+    const formData = new FormData();
+    files.forEach(f => formData.append("files", f));
+    formData.append("prompt", llmModel === "skip" ? "" : prompt);
+    formData.append("ocr_model", ocrModel);
+    formData.append("correction_model", correctionModel);
+    formData.append("rag_model", ragModel);
+    formData.append("llm_model", llmModel);
+
+    if (ocrModelVariant.trim()) formData.append("ocr_model_variant", ocrModelVariant.trim());
+    if (llmModelVariant.trim()) formData.append("llm_model_variant", llmModelVariant.trim());
+
+    try {
+      const res = await fetch(`${API_URL}/jobs/batch`, {
+        method: "POST",
+        headers: { "Authorization": `Bearer ${token}` },
+        body: formData
+      });
+
+      if (!res.ok) throw new Error("Failed to start batch job");
+
+      const data = await res.json();
+      setCurrentJobId(data.job_id);
+      setPollingJobId(data.job_id); // Start polling
+
+    } catch (e) {
+      console.error(e);
+      alert("Failed to start batch job: " + (e instanceof Error ? e.message : String(e)));
+      setLoading(false);
+    }
+  };
+
   const handleRunPipeline = async () => {
+    if (isBatchMode) {
+      return handleBatchUpload();
+    }
+
     if (!file) {
       alert("Please provide an image.");
       return;
@@ -438,6 +496,28 @@ export default function Home() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Input Panel */}
           <div className="lg:col-span-1 space-y-4">
+
+            {/* Mode Toggle */}
+            {user && (
+              <div
+                className="flex p-1 rounded-lg mb-4"
+                style={{ background: 'rgba(26, 21, 16, 0.6)', border: '1px solid rgba(201, 162, 39, 0.3)' }}
+              >
+                <button
+                  onClick={() => setIsBatchMode(false)}
+                  className={`flex-1 py-1 text-sm rounded transition-all ${!isBatchMode ? 'bg-[#c9a227] text-black font-bold' : 'text-[#8b7355]'}`}
+                >
+                  Single Image
+                </button>
+                <button
+                  onClick={() => setIsBatchMode(true)}
+                  className={`flex-1 py-1 text-sm rounded transition-all ${isBatchMode ? 'bg-[#c9a227] text-black font-bold' : 'text-[#8b7355]'}`}
+                >
+                  Batch Upload (Beta)
+                </button>
+              </div>
+            )}
+
             {/* Model Selection Card */}
             <div
               className="rounded-lg p-5"
@@ -453,7 +533,7 @@ export default function Home() {
 
               {availableModels ? (
                 <>
-                  <SelectDropdown label="OCR Model" value={ocrModel} onChange={setOcrModel} options={availableModels.ocr} icon="📜" disabled={loading} />
+                  <SelectDropdown label="OCR Model" value={ocrModel} onChange={setOcrModel} options={availableModels.ocr} icon="📜" disabled={loading || (isBatchMode && !!currentJobId)} />
 
                   {/* Show model input for API models (Gemini/GPT) */}
                   {getSelectedOcrModel()?.accepts_model_input && (
@@ -463,7 +543,7 @@ export default function Home() {
                       onChange={setOcrModelVariant}
                       placeholder="Enter model name"
                       defaultValue={getSelectedOcrModel()?.default_model}
-                      disabled={loading}
+                      disabled={loading || (isBatchMode && !!currentJobId)}
                     />
                   )}
 
@@ -474,15 +554,15 @@ export default function Home() {
                       value={ocrModelVariant}
                       onChange={setOcrModelVariant}
                       options={getSelectedOcrModel()!.sub_models!}
-                      disabled={loading}
+                      disabled={loading || (isBatchMode && !!currentJobId)}
                     />
                   )}
 
-                  <SelectDropdown label="Correction Model" value={correctionModel} onChange={setCorrectionModel} options={availableModels.correction} icon="✒" disabled={loading} />
+                  <SelectDropdown label="Correction Model" value={correctionModel} onChange={setCorrectionModel} options={availableModels.correction} icon="✒" disabled={loading || (isBatchMode && !!currentJobId)} />
 
-                  <SelectDropdown label="RAG Retrieval" value={ragModel} onChange={setRagModel} options={availableModels.rag} icon="📚" disabled={loading} />
+                  <SelectDropdown label="RAG Retrieval" value={ragModel} onChange={setRagModel} options={availableModels.rag} icon="📚" disabled={loading || (isBatchMode && !!currentJobId)} />
 
-                  <SelectDropdown label="LLM Model" value={llmModel} onChange={setLlmModel} options={availableModels.llm} icon="🔮" disabled={loading} />
+                  <SelectDropdown label="LLM Model" value={llmModel} onChange={setLlmModel} options={availableModels.llm} icon="🔮" disabled={loading || (isBatchMode && !!currentJobId)} />
 
                   {/* Show model input for API LLM models */}
                   {getSelectedLlmModel()?.accepts_model_input && (
@@ -492,7 +572,7 @@ export default function Home() {
                       onChange={setLlmModelVariant}
                       placeholder="Enter model name"
                       defaultValue={getSelectedLlmModel()?.default_model}
-                      disabled={loading}
+                      disabled={loading || (isBatchMode && !!currentJobId)}
                     />
                   )}
                 </>
@@ -514,6 +594,9 @@ export default function Home() {
               <ImageUpload
                 file={file}
                 setFile={setFile}
+                files={files}
+                setFiles={setFiles}
+                multiple={isBatchMode}
                 imageUrl={imageUrl}
                 setImageUrl={setImageUrl}
                 urlLoading={urlLoading}
@@ -526,7 +609,7 @@ export default function Home() {
               {/* Run Button */}
               <button
                 onClick={handleRunPipeline}
-                disabled={loading || !file || (llmModel !== "skip" && !prompt)}
+                disabled={loading || (isBatchMode ? (!files || files.length === 0) : !file) || (llmModel !== "skip" && !prompt)}
                 className="w-full py-4 rounded-lg font-semibold transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                 style={{
                   fontFamily: 'Cinzel, serif',
@@ -539,84 +622,133 @@ export default function Home() {
                   boxShadow: loading ? 'none' : '0 4px 15px rgba(114, 47, 55, 0.4)',
                 }}
               >
-                {loading ? (
+                {loading || (isBatchMode && batchJob && batchJob.status === "queued" || batchJob?.status === "processing") ? (
                   <span className="flex items-center justify-center gap-2">
                     <svg className="animate-spin h-5 w-5" viewBox="0 0 24 24">
                       <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
                       <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
                     </svg>
-                    PROCESSING...
+                    {isBatchMode ? "QUEUED / PROCESSING..." : "PROCESSING..."}
                   </span>
                 ) : (
                   <span className="flex items-center justify-center gap-2">
-                    TRANSCRIBE <span>→</span>
+                    {isBatchMode ? "START BATCH JOB" : "TRANSCRIBE"} <span>→</span>
                   </span>
                 )}
               </button>
 
-              {/* Stop Button */}
-              <button
-                onClick={handleStopPipeline}
-                disabled={!loading}
-                className="w-full py-3 mt-2 rounded-lg font-semibold transition-all disabled:opacity-30 disabled:cursor-not-allowed"
-                style={{
-                  fontFamily: 'Cinzel, serif',
-                  letterSpacing: '0.1em',
-                  background: loading
-                    ? 'rgba(114, 47, 55, 0.6)'
-                    : 'rgba(61, 41, 20, 0.4)',
-                  color: '#f5f0e6',
-                  border: '1px solid rgba(114, 47, 55, 0.4)',
-                }}
-              >
-                <span className="flex items-center justify-center gap-2">
-                  ■ STOP
-                </span>
-              </button>
+              {/* Stop Button (Only for single mode stream) */}
+              {!isBatchMode && (
+                <button
+                  onClick={handleStopPipeline}
+                  disabled={!loading}
+                  className="w-full py-3 mt-2 rounded-lg font-semibold transition-all disabled:opacity-30 disabled:cursor-not-allowed"
+                  style={{
+                    fontFamily: 'Cinzel, serif',
+                    letterSpacing: '0.1em',
+                    background: loading
+                      ? 'rgba(114, 47, 55, 0.6)'
+                      : 'rgba(61, 41, 20, 0.4)',
+                    color: '#f5f0e6',
+                    border: '1px solid rgba(114, 47, 55, 0.4)',
+                  }}
+                >
+                  <span className="flex items-center justify-center gap-2">
+                    ■ STOP
+                  </span>
+                </button>
+              )}
             </div>
           </div>
 
           {/* Results Panel */}
           <div className="lg:col-span-2 space-y-4">
-            <PipelineStage
-              title="OCR Extraction"
-              stepNumber={1}
-              status={pipelineStatus.ocr}
-              output={partialResults.ocr_text || (pipelineStatus.ocr === 'running' ? '...' : result?.ocr_text)}
-            />
-            <PipelineStage
-              title="Text Correction"
-              stepNumber={2}
-              status={pipelineStatus.correction}
-              output={correctionModel === "skip" && (partialResults.corrected_text || result) ? "(Skipped)" : (partialResults.corrected_text || (pipelineStatus.correction === 'running' ? '...' : result?.corrected_text))}
-            />
-            <PipelineStage
-              title="RAG Retrieval"
-              stepNumber={3}
-              status={pipelineStatus.rag}
-              output={ragModel === "skip" && (partialResults.rag_context || result) ? "(Skipped)" : (Array.isArray(partialResults.rag_context) ? partialResults.rag_context.join('\n\n') : (partialResults.rag_context || (pipelineStatus.rag === 'running' ? '...' : (Array.isArray(result?.rag_context) ? result?.rag_context.join('\n\n') : result?.rag_context))))}
-            />
-            <PipelineStage
-              title="LLM Translation"
-              stepNumber={4}
-              status={pipelineStatus.llm}
-              output={partialResults.llm_response || (pipelineStatus.llm === 'running' ? '...' : result?.llm_response)}
-            />
 
-            {/* Final Prompt Display - Show complete prompt with RAG context */}
-            {finalPrompt && (
-              <div className="mt-6 p-6 bg-white dark:bg-gray-800 rounded-lg border-2 border-amber-600/30">
-                <h3 className="text-xl font-semibold mb-3 text-amber-800 dark:text-amber-200">
-                  Final Prompt (with RAG Context)
+            {/* Batch Job Progress */}
+            {isBatchMode && currentJobId && batchJob && (
+              <div className="p-6 rounded-lg border border-amber-500/30 bg-black/40 text-amber-50">
+                <h3 className="text-xl font-cinzel mb-4 flex justify-between items-center">
+                  <span>Batch Job Status: {batchJob.status.toUpperCase()}</span>
+                  {batchJob.status === "completed" && <span className="text-green-400">✓ Done</span>}
                 </h3>
-                <div className="prose prose-sm dark:prose-invert max-w-none">
-                  <ReactMarkdown>{finalPrompt}</ReactMarkdown>
-                </div>
+
+                {batchJob.result?.items && (
+                  <div className="space-y-2 mt-4 max-h-96 overflow-y-auto pr-2">
+                    {batchJob.result.items.map((item, idx) => (
+                      <div key={idx} className="flex justify-between p-3 rounded bg-white/5 border border-white/10">
+                        <span>{item.filename}</span>
+                        {item.status === "completed" ? (
+                          <Link href={`/history?id=${item.translation_id}`} className="text-amber-400 hover:underline">
+                            View Result →
+                          </Link>
+                        ) : (
+                          <span className="text-gray-400">{item.status}</span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {batchJob.status === "completed" && (
+                  <div className="mt-4 text-center">
+                    <button
+                      onClick={() => {
+                        setCurrentJobId(null);
+                        setPollingJobId(null);
+                        setFiles([]);
+                        setLoading(false);
+                      }}
+                      className="px-4 py-2 bg-amber-700/50 hover:bg-amber-600/50 rounded border border-amber-500/50 transition-colors"
+                    >
+                      Start New Batch
+                    </button>
+                  </div>
+                )}
               </div>
             )}
 
-            {/* Prompt Section - Only show if LLM is not skip */}
-            {llmModel !== "skip" && (
+            {!isBatchMode && (
+              <>
+                <PipelineStage
+                  title="OCR Extraction"
+                  stepNumber={1}
+                  status={pipelineStatus.ocr}
+                  output={partialResults.ocr_text || (pipelineStatus.ocr === 'running' ? '...' : result?.ocr_text)}
+                />
+                <PipelineStage
+                  title="Text Correction"
+                  stepNumber={2}
+                  status={pipelineStatus.correction}
+                  output={correctionModel === "skip" && (partialResults.corrected_text || result) ? "(Skipped)" : (partialResults.corrected_text || (pipelineStatus.correction === 'running' ? '...' : result?.corrected_text))}
+                />
+                <PipelineStage
+                  title="RAG Retrieval"
+                  stepNumber={3}
+                  status={pipelineStatus.rag}
+                  output={ragModel === "skip" && (partialResults.rag_context || result) ? "(Skipped)" : (Array.isArray(partialResults.rag_context) ? partialResults.rag_context.join('\n\n') : (partialResults.rag_context || (pipelineStatus.rag === 'running' ? '...' : (Array.isArray(result?.rag_context) ? result?.rag_context.join('\n\n') : result?.rag_context))))}
+                />
+                <PipelineStage
+                  title="LLM Translation"
+                  stepNumber={4}
+                  status={pipelineStatus.llm}
+                  output={partialResults.llm_response || (pipelineStatus.llm === 'running' ? '...' : result?.llm_response)}
+                />
+
+                {/* Final Prompt Display - Show complete prompt with RAG context */}
+                {finalPrompt && (
+                  <div className="mt-6 p-6 bg-white dark:bg-gray-800 rounded-lg border-2 border-amber-600/30">
+                    <h3 className="text-xl font-semibold mb-3 text-amber-800 dark:text-amber-200">
+                      Final Prompt (with RAG Context)
+                    </h3>
+                    <div className="prose prose-sm dark:prose-invert max-w-none">
+                      <ReactMarkdown>{finalPrompt}</ReactMarkdown>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+
+            {/* Prompt Section - Only show if LLM is not skip and we are in single mode or batch mode config */}
+            {((!isBatchMode && llmModel !== "skip") || (isBatchMode && llmModel !== "skip")) && (
               <PromptInput
                 prompt={prompt}
                 setPrompt={setPrompt}
