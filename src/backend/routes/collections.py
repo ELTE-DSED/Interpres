@@ -39,6 +39,7 @@ router = APIRouter(prefix="/api/collections", tags=["collections"])
 class CollectionCreate(BaseModel):
     name: str
     description: Optional[str] = None
+    embedding_model: Optional[str] = "models/gemini-embedding-001"
 
 class CollectionUpdate(BaseModel):
     name: Optional[str] = None
@@ -50,6 +51,7 @@ class CollectionResponse(BaseModel):
     name: str
     description: Optional[str]
     scope: str
+    embedding_model: str
     is_enabled: bool
     document_count: int
     created_at: Optional[str]
@@ -102,7 +104,8 @@ def create_new_collection(
         description=payload.description,
         chroma_collection_name=chroma_name,
         user_id=user["id"],
-        scope="private"
+        scope="private",
+        embedding_model=payload.embedding_model
     )
     
     col = get_collection(collection_id)
@@ -325,7 +328,7 @@ async def search_collections(
     else:
         # Search all enabled
         cols = get_enabled_collections_for_user(user["id"])
-        target_names = [c.chroma_collection_name for c in cols]
+        target_names = [c["chroma_collection_name"] for c in cols]
         
     if not target_names:
         return []

@@ -18,7 +18,8 @@ def create_collection(
     chroma_collection_name: str, 
     user_id: Optional[str] = None, 
     description: Optional[str] = None, 
-    scope: str = "private"
+    scope: str = "private",
+    embedding_model: str = "models/gemini-embedding-001"
 ) -> uuid.UUID:
     """Create a new vector collection (global or user-private)."""
     with get_session() as session:
@@ -28,6 +29,7 @@ def create_collection(
             description=description,
             chroma_collection_name=chroma_collection_name,
             scope=scope,
+            embedding_model=embedding_model,
             is_enabled=True
         )
         session.add(collection)
@@ -62,6 +64,7 @@ def get_user_collections(user_id: str, include_global: bool = True) -> List[Dict
                 "name": c.name,
                 "description": c.description,
                 "scope": c.scope,
+                "embedding_model": c.embedding_model,
                 "chroma_collection_name": c.chroma_collection_name,
                 "is_enabled": c.is_enabled,
                 "document_count": c.document_count,
@@ -70,16 +73,27 @@ def get_user_collections(user_id: str, include_global: bool = True) -> List[Dict
             for c in collections
         ]
 
-def get_enabled_collections_for_user(user_id: str) -> List[VectorCollection]:
+def get_enabled_collections_for_user(user_id: str) -> List[Dict[str, Any]]:
     """Get list of active VectorCollection objects for RAG."""
     with get_session() as session:
-        return session.query(VectorCollection).filter(
+        collections = session.query(VectorCollection).filter(
             or_(
                 VectorCollection.user_id == user_id,
                 VectorCollection.scope == "global"
             ),
             VectorCollection.is_enabled == True
         ).all()
+        
+        return [
+            {
+                "id": str(c.id),
+                "chroma_collection_name": c.chroma_collection_name,
+                "embedding_model": c.embedding_model,
+                "scope": c.scope,
+                "user_id": c.user_id
+            }
+            for c in collections
+        ]
 
 def get_collection(collection_id: uuid.UUID) -> Optional[Dict[str, Any]]:
     """Get details of a specific collection."""
@@ -92,6 +106,7 @@ def get_collection(collection_id: uuid.UUID) -> Optional[Dict[str, Any]]:
                 "name": c.name,
                 "description": c.description,
                 "scope": c.scope,
+                "embedding_model": c.embedding_model,
                 "chroma_collection_name": c.chroma_collection_name,
                 "is_enabled": c.is_enabled,
                 "document_count": c.document_count,
