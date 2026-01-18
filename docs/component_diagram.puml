@@ -1,108 +1,88 @@
 @startuml component_diagram
+skinparam componentStyle uml2
+skinparam linetype ortho
+skinparam packageStyle rectangle
+
+' Force vertical layout
+top to bottom direction
 
 package "Frontend Layer (Next.js)" #E3F2FD {
-  [UI Components] as UI
-  [Pages] as Pages
-  [API Client] as APIClient
-}
-
-package "API Layer (FastAPI)" #FFF3E0 {
-  [Authentication Routes] as AuthRoutes
-  [Pipeline Routes] as PipelineRoutes
-  [Translation Routes] as TranslationRoutes
-  [Prompt Routes] as PromptRoutes
-  [Model Routes] as ModelRoutes
-}
-
-package "Business Logic Layer" #F3E5F5 {
-  [Pipeline Orchestrator] as Pipeline
-  [Auth Service] as AuthService
-  
-  package "Service Layer" {
-    [OCR Services] as OCRServices
-    [Correction Services] as CorrectionServices
-    [RAG Services] as RAGServices
-    [LLM Services] as LLMServices
+  component "Frontend App" as FrontendApp {
+    [Pages]
+    [UI Components]
+    [API Client]
   }
 }
 
+package "API Layer (FastAPI)" #FFF3E0 {
+  interface "REST API" as APIInterface
+  
+  component "API Routes" as APIRoutes {
+     [Auth Routes]
+     [Pipeline Routes]
+     [Data Routes]
+  }
+}
+
+package "Business Logic Layer" #F3E5F5 {
+  component "Pipeline Orchestrator" as Orchestrator
+  component "Auth Service" as AuthService
+  
+  package "Service Layer" {
+    [RAG Service]
+    [OCR Service]
+    [LLM Service]
+  }
+}
+
+package "Async Processing Layer" #E1BEE7 {
+  queue "Redis Queue" as Redis
+  component "Celery Worker" as Worker
+}
+
 package "Data Layer" #E8F5E9 {
-  database "SQLite Database" as DB
-  folder "File Storage" as FileStorage
-  [Encryption Service] as Encryption
+  database "PostgreSQL" as DB
+  database "ChromaDB" as VectorDB
+  folder "File Storage" as Storage
 }
 
-package "External APIs" #FCE4EC {
-  cloud "Google OAuth" as GoogleOAuth
-  cloud "Gemini API" as GeminiAPI
-  cloud "OpenAI API" as OpenAIAPI
+package "External Services" #FCE4EC {
+  cloud "LLM APIs\n(Gemini/OpenAI)" as LLMClouds
+  cloud "Google OAuth" as OAuth
 }
 
-package "ML Models" #FFF9C4 {
-  [TrOCR Models] as TrOCR
-  [Qwen2-VL] as Qwen
-  [PaddleOCR] as Paddle
-  [ByT5] as ByT5
-  database "ChromaDB" as ChromaDB
-}
+' Layout Ordering Constraints
+FrontendApp -[hidden]-> APIRoutes
+APIRoutes -[hidden]-> Orchestrator
+Orchestrator -[hidden]-> Redis
+Redis -[hidden]-> DB
 
-' Frontend connections
-UI --> APIClient
-Pages --> APIClient
-APIClient --> AuthRoutes
-APIClient --> PipelineRoutes
-APIClient --> TranslationRoutes
-APIClient --> PromptRoutes
-APIClient --> ModelRoutes
+' Connections
+FrontendApp --> APIInterface
+APIInterface - APIRoutes
 
-' API to Business Logic
-AuthRoutes --> AuthService
-AuthRoutes --> GoogleOAuth
-PipelineRoutes --> Pipeline
-TranslationRoutes --> DB
-PromptRoutes --> DB
-ModelRoutes --> Pipeline
+' API connections
+[Auth Routes] --> AuthService
+[Pipeline Routes] --> Orchestrator
+[Pipeline Routes] --> Redis : Enqueues Job
+[Data Routes] --> DB
 
-' Business Logic to Services
-Pipeline --> OCRServices
-Pipeline --> CorrectionServices
-Pipeline --> RAGServices
-Pipeline --> LLMServices
-
-' Services to Models
-OCRServices --> TrOCR
-OCRServices --> Qwen
-OCRServices --> Paddle
-OCRServices --> GeminiAPI
-OCRServices --> OpenAIAPI
-CorrectionServices --> ByT5
-RAGServices --> ChromaDB
-LLMServices --> GeminiAPI
-LLMServices --> OpenAIAPI
-
-' Data Layer
+' Auth
+AuthService --> OAuth
 AuthService --> DB
-AuthService --> Encryption
-Pipeline --> FileStorage
-TranslationRoutes --> FileStorage
 
-note right of Pipeline
-  Strategy Pattern:
-  Swappable service
-  implementations
-end note
+' Pipeline Logic
+Orchestrator --> [RAG Service]
+Orchestrator --> [OCR Service]
+Orchestrator --> [LLM Service]
 
-note right of DB
-  Tables:
-  - users
-  - api_keys (encrypted)
-  - translations
-  - prompts
-end note
+' Queue Processing
+Redis --> Worker
+Worker --> Orchestrator : Executes Logic
 
-note bottom of "Service Layer"
-  13 service implementations
-  across 4 interfaces
-end note
+' Services to Data/External
+[RAG Service] --> VectorDB
+[LLM Service] --> LLMClouds
+[OCR Service] --> LLMClouds
 
 @enduml
