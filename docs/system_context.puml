@@ -1,0 +1,50 @@
+@startuml system_context
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+' Styling improvement
+skinparam defaultFontSize 16
+skinparam arrowFontSize 14
+skinparam nodesep 80
+skinparam ranksep 80
+
+title System Context Diagram for Interpres
+
+' Top Level
+Person(user, "Scholar", "A researcher translating medieval manuscripts.")
+
+' Middle Level
+System_Boundary(interpres, "Interpres Platform") {
+    System(frontend, "Frontend (Next.js)", "Web interface")
+    System(api, "Backend API (FastAPI)", "REST API & Orchestration")
+    System(worker, "Async Worker (Celery)", "Background Processing")
+}
+
+' Bottom Level (External)
+System_Ext(gemini, "Google Gemini API", "LLM & Embeddings")
+System_Ext(db, "PostgreSQL", "Primary Data Store")
+System_Ext(redis, "Redis", "Task Queue")
+System_Ext(chroma, "ChromaDB", "Vector Store")
+
+' Hierarchy Enforcement
+user -[hidden]-> frontend
+frontend -[hidden]-> api
+api -[hidden]-> db
+api -[hidden]-> redis
+api -[hidden]-> chroma
+
+' Relationships
+Rel(user, frontend, "Uses")
+Rel(frontend, api, "API Calls")
+
+' API Connections
+Rel(api, db, "Reads/Writes")
+Rel(api, redis, "Enqueues Tasks")
+Rel(api, chroma, "RAG Queries")
+
+' Worker Connections
+Rel_U(redis, worker, "Triggers")
+Rel(worker, db, "Updates Status")
+Rel(worker, chroma, "Writes Embeddings")
+Rel(worker, gemini, "Generates Content")
+
+@enduml

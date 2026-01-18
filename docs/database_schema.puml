@@ -1,77 +1,68 @@
 @startuml database_schema
+hide circle
+skinparam linetype ortho
 
-' Entities
-entity "users" as users {
-  * id : TEXT <<PK>>
+entity "users" {
+  *id : UUID
   --
-  * email : TEXT <<UK>>
-  name : TEXT
-  picture : TEXT
-  * created_at : TIMESTAMP
+  email : VARCHAR
+  name : VARCHAR
+  created_at : TIMESTAMP
 }
 
-entity "api_keys" as api_keys {
-  * id : INTEGER <<PK>>
+entity "api_keys" {
+  *id : INTEGER
   --
-  * user_id : TEXT <<FK>>
-  * provider : TEXT
-  * encrypted_key : TEXT
-  * created_at : TIMESTAMP
-  --
-  UNIQUE(user_id, provider)
+  user_id : UUID <<FK>>
+  provider : VARCHAR
+  encrypted_key : VARCHAR
+  is_active : BOOLEAN
 }
 
-entity "translations" as translations {
-  * id : INTEGER <<PK>>
+entity "vector_collections" {
+  *id : UUID
   --
-  * user_id : TEXT <<FK>>
-  image_name : TEXT
-  image_path : TEXT
-  ocr_model : TEXT
-  correction_model : TEXT
-  llm_model : TEXT
+  user_id : UUID <<FK>>
+  name : VARCHAR
+  scope : VARCHAR
+  embedding_model : VARCHAR
+  chroma_collection_name : VARCHAR
+  is_enabled : BOOLEAN
+}
+
+entity "collection_documents" {
+  *id : UUID
+  --
+  collection_id : UUID <<FK>>
+  filename : VARCHAR
+  file_type : VARCHAR
+  status : VARCHAR
+  chunk_count : INTEGER
+  chunk_ids : JSONB
+}
+
+entity "translations" {
+  *id : INTEGER
+  --
+  user_id : UUID <<FK>>
   ocr_text : TEXT
-  corrected_text : TEXT
   rag_context : TEXT
   llm_response : TEXT
-  prompt : TEXT
-  final_prompt : TEXT
-  * created_at : TIMESTAMP
+  correction_model : VARCHAR
+  rag_model : VARCHAR
 }
 
-entity "prompts" as prompts {
-  * id : INTEGER <<PK>>
+entity "jobs" {
+  *id : UUID
   --
-  * user_id : TEXT <<FK>>
-  * title : TEXT
-  * content : TEXT
-  * created_at : TIMESTAMP
+  user_id : UUID <<FK>>
+  status : VARCHAR
+  result_json : JSONB
 }
 
-' Relationships
-users ||--o{ api_keys : "has many"
-users ||--o{ translations : "creates many"
-users ||--o{ prompts : "saves many"
-
-note top of users
-  OAuth user accounts
-  id = Google user ID
-end note
-
-note right of api_keys
-  Encrypted using Fernet
-  Supports: gemini, openai
-end note
-
-note right of translations
-  Complete pipeline results
-  Includes image reference
-  and full prompt sent to LLM
-end note
-
-note right of prompts
-  User's saved prompt
-  templates for reuse
-end note
-
+users ||..o{ api_keys
+users ||..o{ translations
+users ||..o{ jobs
+users ||..o{ vector_collections
+vector_collections ||..o{ collection_documents
 @enduml
