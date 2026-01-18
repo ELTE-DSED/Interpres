@@ -37,6 +37,41 @@ services:
     depends_on:
       - postgres
 
+  backend:
+    build:
+      context: ./src/backend
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./src/backend:/app
+      - ./data:/app/data # Shared ChromaDB volume
+    environment:
+      - DATABASE_URL=postgresql://interpres:interpres_secret@postgres:5432/interpres
+      - REDIS_URL=redis://redis:6379/0
+      - CHROMA_DB_PATH=/app/data/chroma_db
+    depends_on:
+      - postgres
+      - redis
+    networks:
+      - interpres-network
+
+  worker:
+    build:
+      context: ./src/backend
+    command: celery -A tasks worker --loglevel=info
+    volumes:
+      - ./src/backend:/app
+      - ./data:/app/data # Shared ChromaDB volume
+    environment:
+      - DATABASE_URL=postgresql://interpres:interpres_secret@postgres:5432/interpres
+      - REDIS_URL=redis://redis:6379/0
+      - CHROMA_DB_PATH=/app/data/chroma_db
+    depends_on:
+      - postgres
+      - redis
+    networks:
+      - interpres-network
+
 networks:
   interpres-network:
     driver: bridge
