@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import PipelineStage from "@/components/PipelineStage";
 import UserMenu from "@/components/UserMenu";
 import ApiKeyModal from "@/components/ApiKeyModal";
+import BatchProgressPanel from "@/components/BatchProgressPanel";
 import { SelectDropdown, ModelVariantInput, SubModelSelect } from "@/components/FormControls";
 import { ImageUpload } from "@/components/ImageUpload";
 import { PromptInput } from "@/components/PromptInput";
@@ -266,12 +267,6 @@ export default function Home() {
   const handleRunPipeline = async () => {
     if (files.length === 0) {
       toast.error("Please provide an image.");
-      return;
-    }
-
-    // Determine Mode Automatically
-    if (files.length > 5) {
-      toast.warning("Batch limit is 5 files. Please select fewer files.");
       return;
     }
 
@@ -536,180 +531,90 @@ export default function Home() {
           {/* Input Panel */}
           <div className="lg:col-span-1 space-y-4">
 
-            {/* Removed Mode Toggle - Unified UI */}
-
-            {/* Model Selection Card */}
-            <div
-              className="rounded-lg p-5"
-              style={{
-                background: 'linear-gradient(135deg, rgba(61, 41, 20, 0.9) 0%, rgba(43, 24, 16, 0.9) 100%)',
-                border: '1px solid rgba(201, 162, 39, 0.3)',
-                boxShadow: '0 4px 20px rgba(0, 0, 0, 0.4)',
-              }}
-            >
-              <h2 className="text-lg font-semibold mb-4 flex items-center gap-2" style={{ fontFamily: 'Cinzel, serif', color: '#f5f0e6' }}>
-                <span style={{ color: '#c9a227' }}>⚙</span> Model Configuration
-              </h2>
-
-              {availableModels ? (
-                <>
-                  <SelectDropdown label="OCR Model" value={ocrModel} onChange={setOcrModel} options={availableModels.ocr} icon="📜" disabled={loading} />
-
-                  {/* Show model input for API models (Gemini/GPT) */}
-                  {getSelectedOcrModel()?.accepts_model_input && (
-                    <ModelVariantInput
-                      label="Model Name"
-                      value={ocrModelVariant}
-                      onChange={setOcrModelVariant}
-                      placeholder="Enter model name"
-                      defaultValue={getSelectedOcrModel()?.default_model}
-                      disabled={loading}
-                    />
-                  )}
-
-                  {/* Show sub-model dropdown for models with variants (TrOCR Medieval) */}
-                  {getSelectedOcrModel()?.sub_models && getSelectedOcrModel()!.sub_models!.length > 0 && (
-                    <SubModelSelect
-                      label="Script Variant"
-                      value={ocrModelVariant}
-                      onChange={setOcrModelVariant}
-                      options={getSelectedOcrModel()!.sub_models!}
-                      disabled={loading}
-                    />
-                  )}
-
-                  <SelectDropdown label="Correction Model" value={correctionModel} onChange={setCorrectionModel} options={availableModels.correction} icon="✒" disabled={loading} />
-
-                  <SelectDropdown label="RAG Retrieval" value={ragModel} onChange={setRagModel} options={availableModels.rag} icon="📚" disabled={loading} />
-
-                  <SelectDropdown label="LLM Model" value={llmModel} onChange={setLlmModel} options={availableModels.llm} icon="🔮" disabled={loading} />
-
-                  {/* Show model input for API LLM models */}
-                  {getSelectedLlmModel()?.accepts_model_input && (
-                    <ModelVariantInput
-                      label="Model Name"
-                      value={llmModelVariant}
-                      onChange={setLlmModelVariant}
-                      placeholder="Enter model name"
-                      defaultValue={getSelectedLlmModel()?.default_model}
-                      disabled={loading}
-                    />
-                  )}
-                </>
-              ) : (
-                <p className="text-sm italic" style={{ color: '#8b7355' }}>Loading models...</p>
-              )}
-            </div>
-
-            {/* Upload & Prompt Card */}
-            <div
-              className="rounded-lg p-5"
-              style={{
-                background: 'linear-gradient(135deg, rgba(61, 41, 20, 0.9) 0%, rgba(43, 24, 16, 0.9) 100%)',
-                border: '1px solid rgba(201, 162, 39, 0.3)',
-                boxShadow: '0 4px 20px rgba(0, 0, 0, 0.4)',
-              }}
-            >
-              {/* Upload Section */}
-              <ImageUpload
-                file={null} // Deprecated
-                setFile={() => { }} // Deprecated
-                files={files}
-                setFiles={setFiles as any}
-                multiple={true} // ALWAYS TRUE
-                imageUrl={imageUrl}
-                setImageUrl={setImageUrl}
-                urlLoading={urlLoading}
-                setUrlLoading={setUrlLoading}
-                isDragging={isDragging}
-                setIsDragging={setIsDragging}
-              />
-
-
-              {/* Run Button */}
-              <button
-                onClick={token ? handleRunPipeline : handleLogin}
-                disabled={loading || files.length === 0 || (!!token && llmModel !== "skip" && !prompt)}
-                className="w-full py-4 rounded-lg font-semibold transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+            {/* Show Job Active Summary when batch is running/completed */}
+            {currentJobId && batchJob ? (
+              <div
+                className="rounded-lg p-5"
                 style={{
-                  fontFamily: 'Cinzel, serif',
-                  letterSpacing: '0.1em',
-                  background: loading
-                    ? 'rgba(61, 41, 20, 0.8)'
-                    : (!token ? 'rgba(80, 60, 40, 0.8)' : 'linear-gradient(135deg, #722f37 0%, #8b3a42 50%, #722f37 100%)'),
-                  color: '#f5f0e6',
-                  border: '1px solid rgba(201, 162, 39, 0.4)',
-                  boxShadow: loading ? 'none' : '0 4px 15px rgba(114, 47, 55, 0.4)',
+                  background: 'linear-gradient(135deg, rgba(61, 41, 20, 0.9) 0%, rgba(43, 24, 16, 0.9) 100%)',
+                  border: '1px solid rgba(201, 162, 39, 0.3)',
+                  boxShadow: '0 4px 20px rgba(0, 0, 0, 0.4)',
                 }}
               >
-                {loading ? (
-                  <span className="flex items-center justify-center gap-2">
-                    <svg className="animate-spin h-5 w-5" viewBox="0 0 24 24">
-                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
-                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                    </svg>
-                    {files.length > 1 ? "Start Batch Job..." : "Processing..."}
-                  </span>
-                ) : (
-                  <span className="flex items-center justify-center gap-2">
-                    {!token ? "Login to Process" : (files.length > 1 ? "Start Batch Job" : "Transcribe")} <span>{!token ? "🔓" : "→"}</span>
-                  </span>
-                )}
-              </button>
-
-              {/* Stop Button (Only for single mode stream) */}
-              {loading && files.length === 1 && (
-                <button
-                  onClick={handleStopPipeline}
-                  disabled={!loading}
-                  className="w-full py-3 mt-2 rounded-lg font-semibold transition-all disabled:opacity-30 disabled:cursor-not-allowed"
-                  style={{
-                    fontFamily: 'Cinzel, serif',
-                    letterSpacing: '0.1em',
-                    background: loading
-                      ? 'rgba(114, 47, 55, 0.6)'
-                      : 'rgba(61, 41, 20, 0.4)',
-                    color: '#f5f0e6',
-                    border: '1px solid rgba(114, 47, 55, 0.4)',
-                  }}
-                >
-                  <span className="flex items-center justify-center gap-2">
-                    ■ STOP
-                  </span>
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* Results Panel */}
-          <div className="lg:col-span-2 space-y-4">
-
-            {/* Batch Job Progress */}
-            {isBatchMode && currentJobId && batchJob && (
-              <div className="p-6 rounded-lg border border-amber-500/30 bg-black/40 text-amber-50">
-                <h3 className="text-xl font-cinzel mb-4 flex justify-between items-center">
-                  <span>Batch Job Status: {batchJob.status.toUpperCase()}</span>
-                  {batchJob.status === "completed" && <span className="text-green-400">✓ Done</span>}
-                </h3>
-
-                {batchJob.result?.items && (
-                  <div className="space-y-2 mt-4 max-h-96 overflow-y-auto pr-2">
-                    {batchJob.result.items.map((item, idx) => (
-                      <div key={idx} className="flex justify-between p-3 rounded bg-white/5 border border-white/10">
-                        <span>{item.filename}</span>
-                        {item.status === "completed" ? (
-                          <Link href={`/history?id=${item.translation_id}`} className="text-amber-400 hover:underline">
-                            View Result →
-                          </Link>
-                        ) : (
-                          <span className="text-gray-400">{item.status}</span>
-                        )}
-                      </div>
-                    ))}
+                <h2 className="text-lg font-semibold mb-4 flex items-center gap-2" style={{ fontFamily: 'Cinzel, serif', color: '#f5f0e6' }}>
+                  <span style={{ color: '#c9a227' }}>📜</span> Batch Job Active
+                </h2>
+                <div className="space-y-3 text-sm text-[var(--parchment-dark)]">
+                  <div className="flex justify-between">
+                    <span>Status:</span>
+                    <span className={`font-medium ${batchJob.status === 'completed' ? 'text-green-400' : batchJob.status === 'failed' ? 'text-red-400' : 'text-amber-400'}`}>
+                      {batchJob.status.charAt(0).toUpperCase() + batchJob.status.slice(1)}
+                    </span>
                   </div>
-                )}
-                {batchJob.status === "completed" && (
+                  <div className="flex justify-between">
+                    <span>Files:</span>
+                    <span>{files.length} manuscripts</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Progress:</span>
+                    <span>{batchJob.result?.progress?.current || batchJob.result?.items?.length || 0}/{batchJob.result?.progress?.total || files.length}</span>
+                  </div>
+                </div>
+                {batchJob.status === 'processing' || batchJob.status === 'queued' ? (
+                  <button
+                    onClick={async () => {
+                      // Request cancellation via backend - keep polling to see result
+                      try {
+                        const res = await fetch(`${API_URL}/jobs/${currentJobId}`, {
+                          method: 'DELETE',
+                          headers: token ? { Authorization: `Bearer ${token}` } : {},
+                        });
+                        if (res.ok) {
+                          toast.warning("Cancellation requested. Job will stop after current file completes.");
+                        } else {
+                          const data = await res.json();
+                          toast.error(data.detail || "Failed to cancel job");
+                        }
+                      } catch (err) {
+                        console.error("Failed to cancel job:", err);
+                        toast.error("Failed to cancel job");
+                      }
+                      // Don't clear state - keep polling to see the cancelled result
+                      setLoading(false);
+                    }}
+                    className="w-full mt-4 py-2 rounded-lg text-sm transition-all cursor-pointer hover:bg-red-900/40"
+                    style={{
+                      fontFamily: 'Cinzel, serif',
+                      background: 'rgba(114, 47, 55, 0.3)',
+                      border: '1px solid rgba(114, 47, 55, 0.5)',
+                      color: '#ef4444',
+                    }}
+                  >
+                    ■ Stop Batch Job
+                  </button>
+                ) : batchJob.status === 'cancelling' ? (
                   <div className="mt-4 text-center">
+                    <span className="text-amber-400 animate-pulse text-sm">Cancelling...</span>
+                  </div>
+                ) : batchJob.status === 'completed' || batchJob.status === 'failed' || batchJob.status === 'cancelled' ? (
+                  <div className="space-y-2 mt-4">
+                    <button
+                      onClick={() => {
+                        // Restart: keep files, just reset job ID
+                        setCurrentJobId(null);
+                        setPollingJobId(null);
+                        setLoading(false);
+                      }}
+                      className="w-full py-2 rounded-lg text-sm transition-all cursor-pointer hover:bg-amber-900/30"
+                      style={{
+                        fontFamily: 'Cinzel, serif',
+                        background: 'rgba(114, 47, 55, 0.2)',
+                        border: '1px solid rgba(114, 47, 55, 0.4)',
+                        color: '#c9a227',
+                      }}
+                    >
+                      Restart Batch
+                    </button>
                     <button
                       onClick={() => {
                         setCurrentJobId(null);
@@ -717,13 +622,183 @@ export default function Home() {
                         setFiles([]);
                         setLoading(false);
                       }}
-                      className="px-4 py-2 bg-amber-700/50 hover:bg-amber-600/50 rounded border border-amber-500/50 transition-colors"
+                      className="w-full py-2 rounded-lg text-sm transition-all cursor-pointer hover:bg-[var(--gold)]/20"
+                      style={{
+                        fontFamily: 'Cinzel, serif',
+                        background: 'rgba(201, 162, 39, 0.1)',
+                        border: '1px solid rgba(201, 162, 39, 0.4)',
+                        color: '#c9a227',
+                      }}
                     >
-                      Start New Batch
+                      Start New Job
                     </button>
                   </div>
-                )}
+                ) : null}
               </div>
+            ) : (
+              <>
+                {/* Removed Mode Toggle - Unified UI */}
+
+                {/* Model Selection Card */}
+                <div
+                  className="rounded-lg p-5"
+                  style={{
+                    background: 'linear-gradient(135deg, rgba(61, 41, 20, 0.9) 0%, rgba(43, 24, 16, 0.9) 100%)',
+                    border: '1px solid rgba(201, 162, 39, 0.3)',
+                    boxShadow: '0 4px 20px rgba(0, 0, 0, 0.4)',
+                  }}
+                >
+                  <h2 className="text-lg font-semibold mb-4 flex items-center gap-2" style={{ fontFamily: 'Cinzel, serif', color: '#f5f0e6' }}>
+                    <span style={{ color: '#c9a227' }}>⚙</span> Model Configuration
+                  </h2>
+
+                  {availableModels ? (
+                    <>
+                      <SelectDropdown label="OCR Model" value={ocrModel} onChange={setOcrModel} options={availableModels.ocr} icon="📜" disabled={loading} />
+
+                      {/* Show model input for API models (Gemini/GPT) */}
+                      {getSelectedOcrModel()?.accepts_model_input && (
+                        <ModelVariantInput
+                          label="Model Name"
+                          value={ocrModelVariant}
+                          onChange={setOcrModelVariant}
+                          placeholder="Enter model name"
+                          defaultValue={getSelectedOcrModel()?.default_model}
+                          disabled={loading}
+                        />
+                      )}
+
+                      {/* Show sub-model dropdown for models with variants (TrOCR Medieval) */}
+                      {getSelectedOcrModel()?.sub_models && getSelectedOcrModel()!.sub_models!.length > 0 && (
+                        <SubModelSelect
+                          label="Script Variant"
+                          value={ocrModelVariant}
+                          onChange={setOcrModelVariant}
+                          options={getSelectedOcrModel()!.sub_models!}
+                          disabled={loading}
+                        />
+                      )}
+
+                      <SelectDropdown label="Correction Model" value={correctionModel} onChange={setCorrectionModel} options={availableModels.correction} icon="✒" disabled={loading} />
+
+                      <SelectDropdown label="RAG Retrieval" value={ragModel} onChange={setRagModel} options={availableModels.rag} icon="📚" disabled={loading} />
+
+                      <SelectDropdown label="LLM Model" value={llmModel} onChange={setLlmModel} options={availableModels.llm} icon="🔮" disabled={loading} />
+
+                      {/* Show model input for API LLM models */}
+                      {getSelectedLlmModel()?.accepts_model_input && (
+                        <ModelVariantInput
+                          label="Model Name"
+                          value={llmModelVariant}
+                          onChange={setLlmModelVariant}
+                          placeholder="Enter model name"
+                          defaultValue={getSelectedLlmModel()?.default_model}
+                          disabled={loading}
+                        />
+                      )}
+                    </>
+                  ) : (
+                    <p className="text-sm italic" style={{ color: '#8b7355' }}>Loading models...</p>
+                  )}
+                </div>
+
+                {/* Upload & Prompt Card */}
+                <div
+                  className="rounded-lg p-5"
+                  style={{
+                    background: 'linear-gradient(135deg, rgba(61, 41, 20, 0.9) 0%, rgba(43, 24, 16, 0.9) 100%)',
+                    border: '1px solid rgba(201, 162, 39, 0.3)',
+                    boxShadow: '0 4px 20px rgba(0, 0, 0, 0.4)',
+                  }}
+                >
+                  {/* Upload Section */}
+                  <ImageUpload
+                    file={null} // Deprecated
+                    setFile={() => { }} // Deprecated
+                    files={files}
+                    setFiles={setFiles as any}
+                    multiple={true} // ALWAYS TRUE
+                    imageUrl={imageUrl}
+                    setImageUrl={setImageUrl}
+                    urlLoading={urlLoading}
+                    setUrlLoading={setUrlLoading}
+                    isDragging={isDragging}
+                    setIsDragging={setIsDragging}
+                  />
+
+
+                  {/* Run Button */}
+                  <button
+                    onClick={token ? handleRunPipeline : handleLogin}
+                    disabled={loading || files.length === 0 || (!!token && llmModel !== "skip" && !prompt)}
+                    className="w-full py-4 rounded-lg font-semibold transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                    style={{
+                      fontFamily: 'Cinzel, serif',
+                      letterSpacing: '0.1em',
+                      background: loading
+                        ? 'rgba(61, 41, 20, 0.8)'
+                        : (!token ? 'rgba(80, 60, 40, 0.8)' : 'linear-gradient(135deg, #722f37 0%, #8b3a42 50%, #722f37 100%)'),
+                      color: '#f5f0e6',
+                      border: '1px solid rgba(201, 162, 39, 0.4)',
+                      boxShadow: loading ? 'none' : '0 4px 15px rgba(114, 47, 55, 0.4)',
+                    }}
+                  >
+                    {loading ? (
+                      <span className="flex items-center justify-center gap-2">
+                        <svg className="animate-spin h-5 w-5" viewBox="0 0 24 24">
+                          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
+                          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                        </svg>
+                        {files.length > 1 ? "Start Batch Job..." : "Processing..."}
+                      </span>
+                    ) : (
+                      <span className="flex items-center justify-center gap-2">
+                        {!token ? "Login to Process" : (files.length > 1 ? "Start Batch Job" : "Transcribe")} <span>{!token ? "🔓" : "→"}</span>
+                      </span>
+                    )}
+                  </button>
+
+                  {/* Stop Button (Only for single mode stream) */}
+                  {loading && files.length === 1 && (
+                    <button
+                      onClick={handleStopPipeline}
+                      disabled={!loading}
+                      className="w-full py-3 mt-2 rounded-lg font-semibold transition-all disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                      style={{
+                        fontFamily: 'Cinzel, serif',
+                        letterSpacing: '0.1em',
+                        background: loading
+                          ? 'rgba(114, 47, 55, 0.6)'
+                          : 'rgba(61, 41, 20, 0.4)',
+                        color: '#f5f0e6',
+                        border: '1px solid rgba(114, 47, 55, 0.4)',
+                      }}
+                    >
+                      <span className="flex items-center justify-center gap-2">
+                        ■ STOP
+                      </span>
+                    </button>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+
+          {/* Results Panel */}
+          <div className="lg:col-span-2 space-y-4">
+
+            {/* Batch Job Progress */}
+            {isBatchMode && currentJobId && batchJob && (
+              <BatchProgressPanel
+                job={batchJob}
+                files={files}
+                onReset={() => {
+                  setCurrentJobId(null);
+                  setPollingJobId(null);
+                  setFiles([]);
+                  setLoading(false);
+                }}
+              />
             )}
 
             {!isBatchMode && (

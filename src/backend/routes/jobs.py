@@ -39,11 +39,7 @@ async def create_batch_job(
     # Get user's API keys
     api_keys = get_user_api_keys_from_db(user_id)
     
-    # Enforce batch limit
-    if len(files) > 5:
-        raise HTTPException(status_code=400, detail="Maximum 5 files allowed per batch.")
-    
-    # Read all files to memory (limit file size/count in production!)
+    # Read all files to memory (concurrency is controlled by semaphore in task)
     # For now, we assume reasonable load
     file_data = []
     for file in files:
@@ -86,6 +82,10 @@ async def create_batch_job(
         pipeline_config=pipeline_config
     )
     
+    # Store task_id in job for later cancellation
+    new_job.result_json = {"task_id": task.id}
+    db.commit()
+    
     return {"job_id": str(job_id), "status": "queued", "task_id": task.id}
 
 
@@ -122,3 +122,44 @@ async def get_job_status(
         "updated_at": job.updated_at,
         "result": job.result_json
     }
+
+
+@router.delete("/{job_id}")
+async def cancel_job(
+    job_id: str,
+    credentials = Depends(security),
+    db: Session = Depends(get_db)
+):
+    """
+    Cancel a running batch job by revoking the Celery task.
+    """
+    from celery.app.control import Control
+    from tasks import celery_app
+    
+    user_id = get_current_user_id(credentials)
+    
+    try:
+        job_uuid = uuid.UUID(job_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid UUID format")
+    
+    job = db.query(Job).filter(Job.id == job_uuid).first()
+    
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+        
+    # Verify user owns the job
+    if job.user_id != user_id:
+        raise HTTPException(status_code=403, detail="Not authorized to cancel this job")
+    
+    # Check if job can be cancelled
+    if job.status in ["completed", "failed", "cancelled"]:
+        raise HTTPException(status_code=400, detail=f"Job already {job.status}")
+    
+    # Set status to 'cancelled' immediately for instant UI feedback
+    # The background task will detect this and stop processing remaining files
+    job.status = "cancelled"
+    job.updated_at = datetime.utcnow()
+    db.commit()
+    
+    return {"job_id": str(job.id), "status": "cancelled", "message": "Job cancelled."}

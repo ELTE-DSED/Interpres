@@ -83,36 +83,51 @@ def process_batch_task(
         ocr_variant = pipeline_config.get("ocr_model_variant")
         llm_variant = pipeline_config.get("llm_model_variant")
 
-        # Process each file
-        for idx, file_info in enumerate(files):
+        # Track completed results with thread-safe structure
+        completed_results = []
+        processing_files = set()
+        is_cancelled = False
+
+        def check_if_cancelled() -> bool:
+            """Check if job has been marked for cancellation."""
+            with get_session() as session:
+                job = session.query(Job).filter(Job.id == uuid.UUID(job_id)).first()
+                return job.status in ("cancelling", "cancelled") if job else True
+
+        async def process_single_file(idx: int, file_info: dict):
+            """Process a single file and update progress."""
+            nonlocal completed_results, is_cancelled
+            
+            # Check for cancellation before starting this file
+            if check_if_cancelled():
+                is_cancelled = True
+                return None
+            
             filename = file_info.get("filename", f"image_{idx}.png")
             content_b64 = file_info.get("content_b64")
             
             if not content_b64:
-                continue
+                return None
+            
+            # Mark as processing
+            processing_files.add(filename)
+            update_job_progress(job_id, completed_results, processing_files, len(files))
             
             image_bytes = base64.b64decode(content_b64)
             
-            # Run pipeline sync wrapper
-            # Since Celery is sync, and pipeline is async, we use asyncio.run
-            # Note: For efficiency in production with many workers, using an async worker
-            # like gevent or uvloop is better, but asyncio.run is fine for simple tasks per process.
-            pipeline_result = asyncio.run(
-                run_pipeline_async(
-                    image_bytes,
-                    filename,
-                    prompt,
-                    ocr_model,
-                    correction_model,
-                    rag_model,
-                    llm_model,
-                    api_keys,
-                    ocr_variant,
-                    llm_variant
-                )
+            # Initialize and run pipeline
+            pipeline = Pipeline.from_model_ids(
+                ocr_model=ocr_model,
+                correction_model=correction_model,
+                rag_model=rag_model,
+                llm_model=llm_model,
+                api_keys=api_keys,
+                ocr_model_variant=ocr_variant,
+                llm_model_variant=llm_variant
             )
             
-            # Save Translation to DB
+            pipeline_result = await pipeline.run(image_input=image_bytes, prompt=prompt)
+            
             # Save Translation to DB
             from services.results import save_pipeline_result
             
@@ -127,26 +142,77 @@ def process_batch_task(
                 llm_model=llm_variant or llm_model
             )
             
-            results.append({
+            # Mark as completed
+            processing_files.discard(filename)
+            result = {
                 "filename": filename,
                 "translation_id": translation_id,
                 "status": "completed"
-            })
+            }
+            completed_results.append(result)
+            update_job_progress(job_id, completed_results, processing_files, len(files))
             
-            # Update progress (optional, could store in redis)
-            self.update_state(state='PROGRESS', meta={'current': idx + 1, 'total': len(files)})
+            return result
 
-        # Update Job status to 'completed'
+        def update_job_progress(job_id: str, completed: list, processing: set, total: int):
+            """Update job progress in database."""
+            with get_session() as session:
+                job = session.query(Job).filter(Job.id == uuid.UUID(job_id)).first()
+                if job:
+                    job.result_json = {
+                        "items": completed,
+                        "progress": {
+                            "current": len(completed),
+                            "total": total,
+                            "processing_files": list(processing)
+                        }
+                    }
+                    job.updated_at = datetime.utcnow()
+                    session.commit()
+
+        # Process all files concurrently with bounded concurrency (window size = 5)
+        CONCURRENCY_LIMIT = 5
+        
+        async def process_all():
+            semaphore = asyncio.Semaphore(CONCURRENCY_LIMIT)
+            
+            async def process_with_limit(idx: int, file_info: dict):
+                # Check cancellation before acquiring semaphore (don't wait if cancelled)
+                if check_if_cancelled():
+                    return None
+                async with semaphore:
+                    return await process_single_file(idx, file_info)
+            
+            tasks = [process_with_limit(idx, f) for idx, f in enumerate(files)]
+            return await asyncio.gather(*tasks, return_exceptions=True)
+        
+        all_results = asyncio.run(process_all())
+        
+        # Filter out None results and exceptions
+        results = [r for r in all_results if r is not None and not isinstance(r, Exception)]
+
+        # Update Job status - but preserve "cancelled" if already set by user
+        final_status = "completed"
         with get_session() as session:
             job = session.query(Job).filter(Job.id == uuid.UUID(job_id)).first()
             if job:
-                job.status = "completed"
-                job.result_json = {"items": results}
+                # If already cancelled by user, keep that status
+                if job.status == "cancelled":
+                    final_status = "cancelled"
+                    logger.info(f"Job {job_id} was cancelled by user. {len(results)} files completed before cancellation.")
+                elif is_cancelled or job.status == "cancelling":
+                    job.status = "cancelled"
+                    final_status = "cancelled"
+                    logger.info(f"Job {job_id} was cancelled. {len(results)} files completed before cancellation.")
+                else:
+                    job.status = "completed"
+                    final_status = "completed"
+                    logger.info(f"Job {job_id} completed successfully with {len(results)} files.")
+                job.result_json = {"items": results, "progress": {"current": len(results), "total": len(files), "processing_files": []}}
                 job.updated_at = datetime.utcnow()
                 session.commit()
                 
-        logger.info(f"Job {job_id} completed successfully.")
-        return {"status": "completed", "results": results}
+        return {"status": final_status, "results": results}
 
     except Exception as e:
         logger.error(f"Job {job_id} failed: {e}")
@@ -280,9 +346,39 @@ def embed_document_task(self, document_id: str, file_path: str):
              logger.error(f"Document {document_id} has no associated collection or chroma name")
              return {"status": "failed", "error": "Missing collection info"}
 
-        # ... (API key logic remains same)
+        # Get API key for embedding service
+        # Try to get user's API key, otherwise use environment variable
+        api_key = None
+        if user_id:
+            try:
+                from db.api_keys import get_active_api_key
+                api_key_record = get_active_api_key(user_id, "gemini")
+                if api_key_record:
+                    api_key = api_key_record.get("api_key")
+            except Exception as e:
+                logger.warning(f"Could not get user API key: {e}")
+        
+        if not api_key:
+            api_key = os.getenv("GEMINI_API_KEY")
+        
+        if not api_key:
+            raise ValueError("No API key available for embedding service")
 
-        # ... (Text extraction and chunking remains same)
+        # Extract text from file
+        text = extract_text_from_file(file_path, doc_file_type)
+        if not text or not text.strip():
+            logger.warning(f"Document {document_id} has no extractable text")
+            update_document_status(document_id, "complete", chunk_ids=[], chunk_count=0)
+            return {"status": "complete", "chunk_count": 0}
+        
+        # Chunk the text
+        chunks = chunk_text(text)
+        if not chunks:
+            logger.warning(f"Document {document_id} produced no chunks")
+            update_document_status(document_id, "complete", chunk_ids=[], chunk_count=0)
+            return {"status": "complete", "chunk_count": 0}
+        
+        logger.info(f"Document {document_id}: extracted {len(chunks)} chunks from {len(text)} chars")
         
         # Get embedding service
         embedding_service = get_embedding_service(api_key=api_key, model_name=doc_embedding_model)

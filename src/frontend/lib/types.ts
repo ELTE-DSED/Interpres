@@ -59,18 +59,26 @@ export interface PartialResults {
 
 export interface JobResult {
     filename: string;
-    translation_id: number;
+    translation_id?: string | number;
     status: string;
     error?: string;
 }
 
+export interface JobProgress {
+    current: number;
+    total: number;
+    current_file?: string;
+    processing_files?: string[];
+}
+
 export interface Job {
     job_id: string;
-    status: 'queued' | 'processing' | 'completed' | 'failed';
+    status: 'queued' | 'processing' | 'completed' | 'failed' | 'cancelling' | 'cancelled';
     created_at: string;
     updated_at: string;
     result?: {
         items?: JobResult[];
+        progress?: JobProgress;
         error?: string;
     };
 }
