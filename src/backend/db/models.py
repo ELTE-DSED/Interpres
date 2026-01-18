@@ -23,6 +23,7 @@ class User(Base):
     translations: Mapped[List["Translation"]] = relationship(back_populates="user", cascade="all, delete-orphan")
     prompts: Mapped[List["Prompt"]] = relationship(back_populates="user", cascade="all, delete-orphan")
     jobs: Mapped[List["Job"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    collections: Mapped[List["VectorCollection"]] = relationship(back_populates="user", cascade="all, delete-orphan")
 
 class ApiKey(Base):
     __tablename__ = "api_keys"
@@ -80,3 +81,40 @@ class Job(Base):
     result_json: Mapped[Optional[dict]] = mapped_column(JSONB, nullable=True) # Store arbitrary results
     
     user: Mapped["User"] = relationship(back_populates="jobs")
+
+
+class VectorCollection(Base):
+    """User knowledge base collections for RAG context retrieval."""
+    __tablename__ = "vector_collections"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[Optional[str]] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=True)  # None for global collections
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    description: Mapped[Optional[str]] = mapped_column(Text)
+    scope: Mapped[str] = mapped_column(String(50), default="private")  # 'global', 'private' (future: 'shared')
+    chroma_collection_name: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
+    is_enabled: Mapped[bool] = mapped_column(Boolean, default=True)  # User can toggle collections on/off
+    document_count: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(TIMESTAMP, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(TIMESTAMP, server_default=func.now(), onupdate=func.now())
+
+    user: Mapped[Optional["User"]] = relationship(back_populates="collections")
+    documents: Mapped[List["CollectionDocument"]] = relationship(back_populates="collection", cascade="all, delete-orphan")
+
+
+class CollectionDocument(Base):
+    """Tracks documents uploaded to user collections for embedding and retrieval."""
+    __tablename__ = "collection_documents"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    collection_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("vector_collections.id", ondelete="CASCADE"), nullable=False)
+    filename: Mapped[str] = mapped_column(String(255), nullable=False)
+    file_type: Mapped[str] = mapped_column(String(50))  # 'pdf', 'txt', 'md'
+    file_size_bytes: Mapped[int] = mapped_column(Integer, default=0)
+    chunk_count: Mapped[int] = mapped_column(Integer, default=0)
+    chunk_ids: Mapped[Optional[list]] = mapped_column(JSONB, default=list)  # ChromaDB chunk IDs for deletion
+    status: Mapped[str] = mapped_column(String(50), default="pending")  # 'pending', 'processing', 'complete', 'failed'
+    error_message: Mapped[Optional[str]] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(TIMESTAMP, server_default=func.now())
+
+    collection: Mapped["VectorCollection"] = relationship(back_populates="documents")

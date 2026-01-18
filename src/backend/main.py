@@ -7,13 +7,30 @@ os.environ["HF_DATASETS_CACHE"] = os.path.expanduser("~/.cache/huggingface/datas
 from dotenv import load_dotenv
 load_dotenv()  # Load .env file
 
+from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.sessions import SessionMiddleware
 
 from routes import router
 
-app = FastAPI(title="Interpres API")
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Application lifespan events."""
+    # Startup
+    from db.collections import seed_global_collections
+    try:
+        seed_global_collections()
+    except Exception as e:
+        print(f"Warning: Could not seed global collections: {e}")
+    
+    yield
+    
+    # Shutdown (nothing needed for now)
+
+
+app = FastAPI(title="Interpres API", lifespan=lifespan)
 
 # Session middleware for OAuth
 app.add_middleware(
@@ -36,3 +53,4 @@ app.include_router(router)
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run("src.backend.main:app", host="0.0.0.0", port=8001, reload=True)
+

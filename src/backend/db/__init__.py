@@ -42,6 +42,23 @@ from .prompts import (
     delete_prompt,
 )
 
+# Collection/Document operations
+from .collections import (
+    create_collection,
+    get_user_collections,
+    get_enabled_collections_for_user,
+    get_collection,
+    update_collection,
+    delete_collection,
+    create_document,
+    get_collection_documents,
+    get_document,
+    get_document_details,
+    update_document_status,
+    delete_document_record,
+    seed_global_collections,
+)
+
 __all__ = [
     # Base
     "UPLOADS_DIR",
@@ -69,4 +86,18 @@ __all__ = [
     "get_prompt",
     "update_prompt",
     "delete_prompt",
+    # Collections
+    "create_collection",
+    "get_user_collections",
+    "get_enabled_collections_for_user",
+    "get_collection",
+    "update_collection",
+    "delete_collection",
+    "create_document",
+    "get_collection_documents",
+    "get_document",
+    "get_document_details",
+    "update_document_status",
+    "delete_document_record",
+    "seed_global_collections",
 ]
