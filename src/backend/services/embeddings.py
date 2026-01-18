@@ -12,8 +12,9 @@ except ImportError:
 import google.generativeai as genai_old
 
 class EmbeddingService(BaseGeminiService):
-    def __init__(self, api_key: Optional[str] = None):
+    def __init__(self, api_key: Optional[str] = None, model_name: str = "models/gemini-embedding-001"):
         super().__init__(api_key)
+        self.model_name = model_name
         # We can initialize a client here if desired
         if self.api_key and genai:
              self.client = genai.Client(api_key=self.api_key)
@@ -22,7 +23,7 @@ class EmbeddingService(BaseGeminiService):
 
     def embed_documents(self, texts: List[str]) -> List[List[float]]:
         """
-        Embed a list of documents using Gemini gemini-embedding-001.
+        Embed a list of documents using the configured Gemini model.
         """
         if not texts:
             return []
@@ -33,16 +34,9 @@ class EmbeddingService(BaseGeminiService):
                 # Use new client if available and key set
                 if self.client:
                     result = self.client.models.embed_content(
-                        model="gemini-embedding-001",
+                        model=self.model_name,
                         contents=text,
                     )
-                    if hasattr(result, 'embeddings'):
-                         # New API might return list of embeddings if input is list, 
-                         # but here input is single string?
-                         # embed_content signature: contents can be str or list[str]
-                         # Check return type. Usually result.embeddings[0].values
-                         # But let's check attributes safely
-                         pass
                     
                     # Based on Vertex AI docs / new SDK:
                     # result.embeddings[0].values
@@ -58,7 +52,7 @@ class EmbeddingService(BaseGeminiService):
                         genai_old.configure(api_key=self.api_key)
                     
                     result = genai_old.embed_content(
-                        model="gemini-embedding-001",
+                        model=self.model_name,
                         content=text,
                         task_type="retrieval_document"
                     )
@@ -82,7 +76,7 @@ class EmbeddingService(BaseGeminiService):
         try:
             if self.client:
                 result = self.client.models.embed_content(
-                    model="gemini-embedding-001",
+                    model=self.model_name,
                     contents=query,
                 )
                 if hasattr(result, 'embeddings') and result.embeddings:
@@ -95,7 +89,7 @@ class EmbeddingService(BaseGeminiService):
                     genai_old.configure(api_key=self.api_key)
                 
                 result = genai_old.embed_content(
-                    model="gemini-embedding-001",
+                    model=self.model_name,
                     content=query,
                     task_type="retrieval_query"
                 )
@@ -104,6 +98,6 @@ class EmbeddingService(BaseGeminiService):
             print(f"Error embedding query: {e}")
             return []
 
-def get_embedding_service(api_key: Optional[str] = None) -> EmbeddingService:
-    """Factory returns new instance to support per-request keys."""
-    return EmbeddingService(api_key=api_key)
+def get_embedding_service(api_key: Optional[str] = None, model_name: str = "models/gemini-embedding-001") -> EmbeddingService:
+    """Factory returns new instance to support per-request keys and models."""
+    return EmbeddingService(api_key=api_key, model_name=model_name)

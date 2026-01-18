@@ -92,6 +92,7 @@ class VectorCollection(Base):
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     description: Mapped[Optional[str]] = mapped_column(Text)
     scope: Mapped[str] = mapped_column(String(50), default="private")  # 'global', 'private' (future: 'shared')
+    embedding_model: Mapped[str] = mapped_column(String(100), default="models/gemini-embedding-001")
     chroma_collection_name: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
     is_enabled: Mapped[bool] = mapped_column(Boolean, default=True)  # User can toggle collections on/off
     document_count: Mapped[int] = mapped_column(Integer, default=0)

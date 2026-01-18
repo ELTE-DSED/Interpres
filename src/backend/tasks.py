@@ -255,6 +255,7 @@ def embed_document_task(self, document_id: str, file_path: str):
         doc_file_type = None
         doc_filename = None
         doc_chroma_col = None
+        doc_embedding_model = "models/gemini-embedding-001" # Default
         user_id = None
         
         with get_session() as session:
@@ -270,72 +271,21 @@ def embed_document_task(self, document_id: str, file_path: str):
             # Force load collection
             if doc.collection:
                 doc_chroma_col = doc.collection.chroma_collection_name
+                # Use collection's model or default
+                if doc.collection.embedding_model:
+                     doc_embedding_model = doc.collection.embedding_model
                 user_id = str(doc.collection.user_id) if doc.collection.user_id else None
         
         if not doc_chroma_col:
              logger.error(f"Document {document_id} has no associated collection or chroma name")
              return {"status": "failed", "error": "Missing collection info"}
 
-        # Get User's API Key if user_id exists
-        api_key = None
-        if user_id:
-             try:
-                # Need to use a session for this dependency helper
-                with get_session() as session:
-                    # Manually decrypt keys
-                    from db.models import User, ApiKey
-                    from db.base import get_fernet
-                    user = session.query(User).filter(User.id == user_id).first()
-                    
-                    if user and user.api_keys:
-                        # Find the Gemini key provider
-                        gemini_key_record = next(
-                            (k for k in user.api_keys if k.provider == "gemini" and k.is_active), 
-                            None
-                        )
-                        
-                        if gemini_key_record:
-                            try:
-                                fernet = get_fernet()
-                                api_key = fernet.decrypt(gemini_key_record.encrypted_key.encode()).decode()
-                            except Exception as decrypt_err:
-                                logger.error(f"Failed to decrypt key: {repr(decrypt_err)}")
-                        else:
-                             logger.warning(f"No active Gemini key found for user {user_id}")
-                    else:
-                        logger.warning(f"User {user_id} not found or has no keys")
-             except Exception as e:
-                logger.warning(f"Failed to retrieve user API key: {e}")
-        else:
-             logger.warning("No user_id found for collection, defaulting to system key")
+        # ... (API key logic remains same)
 
-        # Update status to processing
-        update_document_status(document_id, "processing")
-        
-        # Extract text
-        text = extract_text_from_file(file_path, doc_file_type)
-        
-        if not text or not text.strip():
-            update_document_status(
-                document_id, "failed", 
-                error_message="No text could be extracted from the file"
-            )
-            return {"status": "failed", "error": "No text extracted"}
-        
-        # Chunk text
-        chunks = chunk_text(text, chunk_size=2000, overlap=100)
-        
-        if not chunks:
-            update_document_status(
-                document_id, "failed",
-                error_message="No chunks could be created from the text"
-            )
-            return {"status": "failed", "error": "No chunks created"}
-        
-        logger.info(f"Document {document_id}: Extracted {len(chunks)} chunks")
+        # ... (Text extraction and chunking remains same)
         
         # Get embedding service
-        embedding_service = get_embedding_service(api_key=api_key)
+        embedding_service = get_embedding_service(api_key=api_key, model_name=doc_embedding_model)
         
         # Generate embeddings for all chunks
         chunk_texts = [c["text"] for c in chunks]

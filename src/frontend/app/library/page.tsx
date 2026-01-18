@@ -25,9 +25,14 @@ export default function LibraryPage() {
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
 
     // New Collection Form State
-    const [newName, setNewName] = useState("");
-    const [newDesc, setNewDesc] = useState("");
-    const [createLoading, setCreateLoading] = useState(false);
+    const [newCollectionName, setNewCollectionName] = useState("");
+    const [newCollectionDescription, setNewCollectionDescription] = useState("");
+    const [newCollectionModel, setNewCollectionModel] = useState("models/gemini-embedding-001");
+    const [isCreating, setIsCreating] = useState(false);
+
+    // ...
+
+
 
     const fetchCollections = useCallback(async () => {
         setLoading(true);
@@ -58,31 +63,39 @@ export default function LibraryPage() {
         fetchCollections();
     }, [fetchCollections]);
 
-    const handleCreate = async (e: React.FormEvent) => {
+    const handleCreateCollection = async (e: React.FormEvent) => {
         e.preventDefault();
-        setCreateLoading(true);
+        if (!newCollectionName.trim()) return;
 
+        setIsCreating(true);
         try {
             const token = localStorage.getItem("auth_token");
             const res = await fetch(`${API_URL}/api/collections/`, {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
-                    Authorization: `Bearer ${token}`
+                    Authorization: `Bearer ${token}`,
                 },
-                body: JSON.stringify({ name: newName, description: newDesc })
+                body: JSON.stringify({
+                    name: newCollectionName,
+                    description: newCollectionDescription,
+                    embedding_model: newCollectionModel,
+                }),
             });
 
             if (!res.ok) throw new Error("Failed to create collection");
 
+            // Reset form
+            setNewCollectionName("");
+            setNewCollectionDescription("");
+            setNewCollectionModel("models/gemini-embedding-001");
             setIsCreateModalOpen(false);
-            setNewName("");
-            setNewDesc("");
             fetchCollections();
         } catch (err) {
-            alert("Error creating collection");
+            console.error(err);
+            alert("Failed to create collection");
         } finally {
-            setCreateLoading(false);
+            setIsCreating(false);
         }
     };
 
@@ -187,27 +200,50 @@ export default function LibraryPage() {
                         <h3 className="text-xl text-[var(--gold)] mb-4" style={{ fontFamily: "var(--font-cinzel), serif" }}>
                             Create Collection
                         </h3>
-                        <form onSubmit={handleCreate}>
+                        <form onSubmit={handleCreateCollection}>
                             <div className="space-y-4">
-                                <div>
-                                    <label className="block text-sm text-[var(--parchment-dark)] mb-1">Name</label>
+                                <div className="mb-4">
+                                    <label className="block text-sm text-[var(--parchment-dark)] mb-1">
+                                        Collection Name
+                                    </label>
                                     <input
                                         type="text"
-                                        value={newName}
-                                        onChange={e => setNewName(e.target.value)}
+                                        value={newCollectionName}
+                                        onChange={(e) => setNewCollectionName(e.target.value)}
                                         className="w-full bg-[#0d0a07] border border-[var(--border-ornate)] rounded p-2 text-[var(--parchment)] focus:border-[var(--gold)] outline-none"
-                                        required
                                         placeholder="e.g. My Medieval Texts"
+                                        required
                                     />
                                 </div>
-                                <div>
-                                    <label className="block text-sm text-[var(--parchment-dark)] mb-1">Description</label>
-                                    <textarea
-                                        value={newDesc}
-                                        onChange={e => setNewDesc(e.target.value)}
+
+                                <div className="mb-4">
+                                    <label className="block text-sm text-[var(--parchment-dark)] mb-1">
+                                        Embedding Model
+                                    </label>
+                                    <select
+                                        value={newCollectionModel}
+                                        onChange={(e) => setNewCollectionModel(e.target.value)}
                                         className="w-full bg-[#0d0a07] border border-[var(--border-ornate)] rounded p-2 text-[var(--parchment)] focus:border-[var(--gold)] outline-none"
+                                    >
+                                        <option value="models/gemini-embedding-001">Gemini Embedding 001 (Recommended)</option>
+                                        <option value="models/text-embedding-004">Gemini Text Embedding 004</option>
+                                        <option value="models/gemini-embedding-exp-03-07">Gemini Embedding Exp 03-07</option>
+                                    </select>
+                                    <p className="text-xs text-[var(--parchment-dark)] mt-1">
+                                        Select the model used to index documents.
+                                    </p>
+                                </div>
+
+                                <div className="mb-4">
+                                    <label className="block text-sm text-[var(--parchment-dark)] mb-1">
+                                        Description (Optional)
+                                    </label>
+                                    <textarea
+                                        value={newCollectionDescription}
+                                        onChange={(e) => setNewCollectionDescription(e.target.value)}
+                                        className="w-full bg-[#0d0a07] border border-[var(--border-ornate)] rounded p-2 text-[var(--parchment)] focus:border-[var(--gold)] outline-none"
+                                        placeholder="Describe the contents..."
                                         rows={3}
-                                        placeholder="Optional description..."
                                     />
                                 </div>
                             </div>
@@ -221,10 +257,10 @@ export default function LibraryPage() {
                                 </button>
                                 <button
                                     type="submit"
-                                    disabled={createLoading}
+                                    disabled={isCreating}
                                     className="px-4 py-2 bg-[var(--gold)] text-[#0d0a07] font-semibold rounded hover:bg-[var(--gold-light)] transition-colors disabled:opacity-50"
                                 >
-                                    {createLoading ? "Creating..." : "Create"}
+                                    {isCreating ? "Creating..." : "Create"}
                                 </button>
                             </div>
                         </form>
