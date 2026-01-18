@@ -38,7 +38,7 @@ class Pipeline:
             llm=get_llm_service(llm_model, api_keys=api_keys, model_variant=llm_model_variant),
         )
 
-    async def run(self, image_input: Any, prompt: str) -> Dict[str, Any]:
+    async def run(self, image_input: Any, prompt: str, collection_names: Optional[List[str]] = None) -> Dict[str, Any]:
         """
         Runs the full pipeline:
         1. OCR: Image -> Text
@@ -64,7 +64,7 @@ class Pipeline:
             }
         
         # Step 3: RAG
-        context_docs = await self.rag.retrieve_context(corrected_text)
+        context_docs = await self.rag.retrieve_context(corrected_text, collection_names=collection_names)
         
         # Step 4: LLM - construct prompt in logical order
         # Order: User Prompt → Context → OCR Text
@@ -89,7 +89,7 @@ class Pipeline:
             "final_prompt": full_prompt  # Show exact prompt sent to LLM
         }
 
-    async def run_streaming(self, image_input: Any, prompt: str):
+    async def run_streaming(self, image_input: Any, prompt: str, collection_names: Optional[List[str]] = None):
         """
         Runs the full pipeline with streaming status updates.
         Yields status events as dict: {"stage": str, "status": str, "result"?: Any}
@@ -143,7 +143,7 @@ class Pipeline:
         
         # Step 3: RAG
         yield {"stage": "rag", "status": "running"}
-        context_docs = await self.rag.retrieve_context(corrected_text)
+        context_docs = await self.rag.retrieve_context(corrected_text, collection_names=collection_names)
         # Stream RAG context (join documents and stream) with delay
         if context_docs:
             rag_text = "\n\n".join(context_docs)

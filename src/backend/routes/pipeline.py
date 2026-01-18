@@ -60,8 +60,14 @@ async def run_pipeline_endpoint(
     # Read image bytes for processing
     image_bytes = await image.read()
     
+    # Determine RAG collections
+    collection_names = None
+    if user_id and rag_model == "chromadb":
+        from services.rag_services import get_user_collection_names
+        collection_names = get_user_collection_names(user_id)
+    
     # Run pipeline
-    result = await pipeline.run(image_input=image_bytes, prompt=prompt)
+    result = await pipeline.run(image_input=image_bytes, prompt=prompt, collection_names=collection_names)
     
     # Save translation to history if user is authenticated
     translation_id = None
@@ -129,8 +135,14 @@ async def run_pipeline_stream(
     image_bytes = await image.read()
     
     async def event_generator():
+        # Determine RAG collections
+        collection_names = None
+        if user_id and rag_model == "chromadb":
+            from services.rag_services import get_user_collection_names
+            collection_names = get_user_collection_names(user_id)
+            
         final_result = None
-        async for event in pipeline.run_streaming(image_input=image_bytes, prompt=prompt):
+        async for event in pipeline.run_streaming(image_input=image_bytes, prompt=prompt, collection_names=collection_names):
             if event.get("stage") == "done":
                 final_result = event.get("result")
             # Send SSE event

@@ -15,8 +15,8 @@ class CorrectionInterface(ABC):
 
 class RAGInterface(ABC):
     @abstractmethod
-    async def retrieve_context(self, query: str) -> List[str]:
-        """Retrieve relevant context for a query."""
+    async def retrieve_context(self, query: str, collection_names: Optional[List[str]] = None) -> List[str]:
+        """Retrieve relevant context for a query from specific collections."""
         pass
 
 class LLMInterface(ABC):
