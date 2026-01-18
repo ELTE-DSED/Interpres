@@ -1,6 +1,7 @@
 "use client";
 
 import React from 'react';
+import { toast } from "sonner";
 
 interface ImageUploadProps {
     file: File | null;
@@ -44,7 +45,7 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
             }
             setImageUrl('');
         } catch {
-            alert('Failed to fetch image from URL');
+            toast.error('Failed to fetch image from URL');
         } finally {
             setUrlLoading(false);
         }

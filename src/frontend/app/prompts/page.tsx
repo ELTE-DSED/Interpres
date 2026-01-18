@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
+import { toast } from "sonner";
 
 interface Prompt {
     id: number;
@@ -51,21 +52,33 @@ export default function PromptsPage() {
         fetchPrompts();
     }, [fetchPrompts]);
 
-    const handleDelete = async (id: number) => {
-        if (!confirm("Are you sure you want to delete this prompt?")) return;
+    const handleDelete = (id: number) => {
+        toast("Delete this prompt?", {
+            description: "This action cannot be undone.",
+            action: {
+                label: "Delete",
+                onClick: async () => {
+                    try {
+                        const token = localStorage.getItem("auth_token");
+                        const res = await fetch(`${API_URL}/prompts/${id}`, {
+                            method: "DELETE",
+                            headers: { Authorization: `Bearer ${token}` },
+                        });
 
-        try {
-            const token = localStorage.getItem("auth_token");
-            const res = await fetch(`${API_URL}/prompts/${id}`, {
-                method: "DELETE",
-                headers: { Authorization: `Bearer ${token}` },
-            });
-
-            if (!res.ok) throw new Error("Failed to delete prompt");
-            fetchPrompts();
-        } catch (err) {
-            setError(err instanceof Error ? err.message : "Failed to delete");
-        }
+                        if (!res.ok) throw new Error("Failed to delete prompt");
+                        fetchPrompts();
+                        toast.success("Prompt deleted");
+                    } catch (err) {
+                        toast.error(err instanceof Error ? err.message : "Failed to delete");
+                    }
+                }
+            },
+            cancel: {
+                label: "Cancel",
+                onClick: () => { }
+            },
+            duration: 5000,
+        });
     };
 
     const formatDate = (dateStr: string) => {
@@ -106,8 +119,8 @@ export default function PromptsPage() {
 
             {/* Error */}
             {error && (
-                <div className="mb-6 p-4 rounded-lg bg-red-900/30 border border-red-700 text-red-200">
-                    {error}
+                <div className="text-center py-20">
+                    <p className="text-[var(--burgundy)] text-lg">{error}</p>
                 </div>
             )}
 

@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
+import { toast } from "sonner";
 
 interface Collection {
     id: string;
@@ -126,27 +127,39 @@ export default function CollectionDetailPage() {
 
             // Clear input
             if (fileInputRef.current) fileInputRef.current.value = "";
+            toast.success("Document uploaded successfully");
 
         } catch (err) {
-            alert(err instanceof Error ? err.message : "Upload failed");
+            toast.error(err instanceof Error ? err.message : "Upload failed");
         } finally {
             setIsUploading(false);
         }
     };
 
-    const handleDeleteDoc = async (docId: string) => {
-        if (!confirm("Remove this document?")) return;
-
-        try {
-            const token = localStorage.getItem("auth_token");
-            await fetch(`${API_URL}/api/collections/${id}/documents/${docId}`, {
-                method: "DELETE",
-                headers: { Authorization: `Bearer ${token}` }
-            });
-            setDocuments(docs => docs.filter(d => d.id !== docId));
-        } catch (err) {
-            alert("Failed to delete document");
-        }
+    const handleDeleteDoc = (docId: string) => {
+        toast("Remove this document?", {
+            action: {
+                label: "Delete",
+                onClick: async () => {
+                    try {
+                        const token = localStorage.getItem("auth_token");
+                        await fetch(`${API_URL}/api/collections/${id}/documents/${docId}`, {
+                            method: "DELETE",
+                            headers: { Authorization: `Bearer ${token}` }
+                        });
+                        setDocuments(docs => docs.filter(d => d.id !== docId));
+                        toast.success("Document removed");
+                    } catch (err) {
+                        toast.error("Failed to delete document");
+                    }
+                }
+            },
+            cancel: {
+                label: "Cancel",
+                onClick: () => { }
+            },
+            duration: 5000,
+        });
     };
 
     if (loading) {

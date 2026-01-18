@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Cinzel, Cormorant_Garamond } from "next/font/google";
 import "./globals.css";
 import DashboardLayout from "@/components/DashboardLayout";
+import { Toaster } from "sonner";
 
 const cinzel = Cinzel({
   variable: "--font-cinzel",
@@ -37,6 +38,20 @@ export default function RootLayout({
         <DashboardLayout>
           {children}
         </DashboardLayout>
+        <Toaster
+          theme="dark"
+          position="top-center"
+          richColors
+          toastOptions={{
+            style: {
+              background: '#1a1510',
+              border: '1px solid #c9a227',
+              color: '#f5f0e6',
+              fontFamily: 'var(--font-cormorant)',
+            },
+            className: 'medieval-toast'
+          }}
+        />
       </body>
     </html>
   );

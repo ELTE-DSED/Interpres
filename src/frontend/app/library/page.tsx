@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 
 interface Collection {
     id: string;
@@ -40,7 +41,7 @@ export default function LibraryPage() {
         try {
             const token = localStorage.getItem("auth_token");
             if (!token) {
-                // If no token, maybe redirect or show msg
+                setError("Please log in to manage knowledge collections");
                 return;
             }
 
@@ -91,9 +92,10 @@ export default function LibraryPage() {
             setNewCollectionModel("models/gemini-embedding-001");
             setIsCreateModalOpen(false);
             fetchCollections();
+            toast.success("Collection created successfully");
         } catch (err) {
             console.error(err);
-            alert("Failed to create collection");
+            toast.error("Failed to create collection");
         } finally {
             setIsCreating(false);
         }
@@ -118,28 +120,42 @@ export default function LibraryPage() {
                 // Revert
                 setCollections(cols => cols.map(c => c.id === id ? { ...c, is_enabled: currentState } : c));
                 console.error("Failed to toggle");
+                toast.error("Failed to toggle collection status");
             }
         } catch (err) {
             setCollections(cols => cols.map(c => c.id === id ? { ...c, is_enabled: currentState } : c));
+            toast.error("Failed to toggle collection status");
         }
     };
 
-    const handleDelete = async (id: string, e: React.MouseEvent) => {
+    const handleDelete = (id: string, e: React.MouseEvent) => {
         e.preventDefault(); // prevent link click
         e.stopPropagation();
 
-        if (!confirm("Are you sure? This will delete all documents in this collection.")) return;
-
-        try {
-            const token = localStorage.getItem("auth_token");
-            await fetch(`${API_URL}/api/collections/${id}`, {
-                method: "DELETE",
-                headers: { Authorization: `Bearer ${token}` }
-            });
-            fetchCollections();
-        } catch (err) {
-            alert("Failed to delete");
-        }
+        toast("Delete this collection?", {
+            description: "This will permanently delete all documents in it.",
+            action: {
+                label: "Delete",
+                onClick: async () => {
+                    try {
+                        const token = localStorage.getItem("auth_token");
+                        await fetch(`${API_URL}/api/collections/${id}`, {
+                            method: "DELETE",
+                            headers: { Authorization: `Bearer ${token}` }
+                        });
+                        fetchCollections();
+                        toast.success("Collection deleted");
+                    } catch (err) {
+                        toast.error("Failed to delete");
+                    }
+                }
+            },
+            cancel: {
+                label: "Cancel",
+                onClick: () => { }
+            },
+            duration: 5000,
+        });
     };
 
     return (
@@ -167,6 +183,12 @@ export default function LibraryPage() {
                     <span>New Collection</span>
                 </button>
             </div>
+
+            {error && (
+                <div className="text-center py-20">
+                    <p className="text-[var(--burgundy)] text-lg">{error}</p>
+                </div>
+            )}
 
             {loading && (
                 <div className="flex items-center justify-center py-20">

@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
+import { toast } from "sonner";
 import PipelineStage from "@/components/PipelineStage";
 import UserMenu from "@/components/UserMenu";
 import ApiKeyModal from "@/components/ApiKeyModal";
@@ -141,7 +142,48 @@ export default function Home() {
     }
   }, [token]);
 
+  // Restore pending settings after login
+  useEffect(() => {
+    if (token) {
+      const pendingSettings = sessionStorage.getItem('pending_settings');
+      if (pendingSettings) {
+        try {
+          const settings = JSON.parse(pendingSettings);
+          if (settings.prompt) setPrompt(settings.prompt);
+          if (settings.ocrModel) setOcrModel(settings.ocrModel);
+          if (settings.correctionModel) setCorrectionModel(settings.correctionModel);
+          if (settings.ragModel) setRagModel(settings.ragModel);
+          if (settings.llmModel) setLlmModel(settings.llmModel);
+          if (settings.ocrModelVariant) setOcrModelVariant(settings.ocrModelVariant);
+          if (settings.llmModelVariant) setLlmModelVariant(settings.llmModelVariant);
+
+          if (settings.hasFiles) {
+            toast.success("Settings restored! Please re-upload your image to continue.");
+          } else {
+            toast.success("Greetings, Scribe. Your quill awaits.");
+          }
+        } catch (e) {
+          console.error("Failed to restore settings", e);
+        } finally {
+          sessionStorage.removeItem('pending_settings');
+        }
+      }
+    }
+  }, [token]);
+
   const handleLogin = () => {
+    // Save current state before redirecting
+    const settings = {
+      prompt,
+      ocrModel,
+      correctionModel,
+      ragModel,
+      llmModel,
+      ocrModelVariant,
+      llmModelVariant,
+      hasFiles: files.length > 0
+    };
+    sessionStorage.setItem('pending_settings', JSON.stringify(settings));
     window.location.href = `${API_URL}/auth/login`;
   };
 
@@ -179,11 +221,12 @@ export default function Home() {
 
   const startBatchJob = async () => {
     if (!files || files.length === 0) {
-      alert("Please select files to upload.");
+      toast.error("Please select files to upload.");
       return;
     }
     if (!token) {
-      alert("You must be logged in to use batch mode.");
+      toast.error("You must be logged in to use batch mode.");
+      handleLogin();
       return;
     }
 
@@ -215,20 +258,20 @@ export default function Home() {
 
     } catch (e) {
       console.error(e);
-      alert("Failed to start batch job: " + (e instanceof Error ? e.message : String(e)));
+      toast.error("Failed to start batch job: " + (e instanceof Error ? e.message : String(e)));
       setLoading(false);
     }
   };
 
   const handleRunPipeline = async () => {
     if (files.length === 0) {
-      alert("Please provide an image.");
+      toast.error("Please provide an image.");
       return;
     }
 
     // Determine Mode Automatically
     if (files.length > 5) {
-      alert("Batch limit is 5 files. Please select fewer files.");
+      toast.warning("Batch limit is 5 files. Please select fewer files.");
       return;
     }
 
@@ -237,8 +280,14 @@ export default function Home() {
     }
 
     // Single File Mode
+    if (!token) {
+      toast.error("You must be logged in to transcribe images.");
+      handleLogin();
+      return;
+    }
+
     if (llmModel !== "skip" && !prompt) {
-      alert("Please provide a prompt for translation.");
+      toast.warning("Please provide a prompt for translation.");
       return;
     }
 
@@ -281,6 +330,10 @@ export default function Home() {
         headers,
         signal: abortControllerRef.current.signal,
       });
+
+      if (res.status === 401) {
+        throw new Error("Authentication required. Please log in.");
+      }
 
       if (!res.ok) throw new Error("Failed to run pipeline");
 
@@ -375,7 +428,13 @@ export default function Home() {
         setPipelineStatus({ ocr: 'idle', correction: 'idle', rag: 'idle', llm: 'idle' });
       } else {
         console.error(error);
-        alert("Error running pipeline. Is the backend running?");
+        if (error instanceof Error && error.message.includes("Authentication required")) {
+          toast.error("Session expired or invalid. Please log in again.");
+          handleLogout(); // Force logout cleanup
+          handleLogin(); // Redirect to login
+        } else {
+          toast.error("Error running pipeline. Is the backend running?");
+        }
       }
     } finally {
       setLoading(false);
@@ -569,15 +628,15 @@ export default function Home() {
 
               {/* Run Button */}
               <button
-                onClick={handleRunPipeline}
-                disabled={loading || files.length === 0 || (llmModel !== "skip" && !prompt)}
+                onClick={token ? handleRunPipeline : handleLogin}
+                disabled={loading || files.length === 0 || (!!token && llmModel !== "skip" && !prompt)}
                 className="w-full py-4 rounded-lg font-semibold transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                 style={{
                   fontFamily: 'Cinzel, serif',
                   letterSpacing: '0.1em',
                   background: loading
                     ? 'rgba(61, 41, 20, 0.8)'
-                    : 'linear-gradient(135deg, #722f37 0%, #8b3a42 50%, #722f37 100%)',
+                    : (!token ? 'rgba(80, 60, 40, 0.8)' : 'linear-gradient(135deg, #722f37 0%, #8b3a42 50%, #722f37 100%)'),
                   color: '#f5f0e6',
                   border: '1px solid rgba(201, 162, 39, 0.4)',
                   boxShadow: loading ? 'none' : '0 4px 15px rgba(114, 47, 55, 0.4)',
@@ -593,7 +652,7 @@ export default function Home() {
                   </span>
                 ) : (
                   <span className="flex items-center justify-center gap-2">
-                    {files.length > 1 ? "Start Batch Job" : "Transcribe"} <span>→</span>
+                    {!token ? "Login to Process" : (files.length > 1 ? "Start Batch Job" : "Transcribe")} <span>{!token ? "🔓" : "→"}</span>
                   </span>
                 )}
               </button>

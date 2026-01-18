@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-
+import { toast } from "sonner";
 interface ApiKeyItem {
     id: number;
     provider: string;
@@ -115,21 +115,33 @@ export default function ApiKeysPage() {
         }
     };
 
-    const handleDeleteKey = async (keyId: number) => {
-        if (!confirm("Are you sure you want to delete this API key?")) return;
+    const handleDeleteKey = (keyId: number) => {
+        toast("Delete API Key?", {
+            description: "Are you sure you want to delete this key?",
+            action: {
+                label: "Delete",
+                onClick: async () => {
+                    try {
+                        const token = localStorage.getItem("auth_token");
+                        const res = await fetch(`${API_URL}/user/api-keys/id/${keyId}`, {
+                            method: "DELETE",
+                            headers: { Authorization: `Bearer ${token}` },
+                        });
 
-        try {
-            const token = localStorage.getItem("auth_token");
-            const res = await fetch(`${API_URL}/user/api-keys/id/${keyId}`, {
-                method: "DELETE",
-                headers: { Authorization: `Bearer ${token}` },
-            });
-
-            if (!res.ok) throw new Error("Failed to delete key");
-            fetchKeys();
-        } catch (err) {
-            setError(err instanceof Error ? err.message : "Failed to delete");
-        }
+                        if (!res.ok) throw new Error("Failed to delete key");
+                        fetchKeys();
+                        toast.success("Key deleted");
+                    } catch (err) {
+                        toast.error(err instanceof Error ? err.message : "Failed to delete");
+                    }
+                }
+            },
+            cancel: {
+                label: "Cancel",
+                onClick: () => { }
+            },
+            duration: 5000,
+        });
     };
 
     // Group keys by provider
@@ -168,8 +180,8 @@ export default function ApiKeysPage() {
 
             {/* Error */}
             {error && (
-                <div className="mb-6 p-4 rounded-lg bg-red-900/30 border border-red-700 text-red-200">
-                    {error}
+                <div className="text-center py-20">
+                    <p className="text-[var(--burgundy)] text-lg">{error}</p>
                 </div>
             )}
 

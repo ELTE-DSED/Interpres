@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { toast } from "sonner";
 import ManuscriptCard from "@/components/ManuscriptCard";
 import TranslationModal from "@/components/TranslationModal";
 
@@ -36,7 +37,6 @@ export default function HistoryPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [selectedTranslation, setSelectedTranslation] = useState<Translation | null>(null);
-    const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
     const [page, setPage] = useState(0);
     const limit = 12; // Grid of 12
 
@@ -91,24 +91,32 @@ export default function HistoryPage() {
         fetchTranslations();
     }, [fetchTranslations]);
 
-    const handleDelete = async (id: number) => {
-        if (deleteConfirmId !== id) {
-            setDeleteConfirmId(id);
-            return;
-        }
-
-        try {
-            const token = localStorage.getItem("auth_token");
-            await fetch(`${API_URL}/translations/${id}`, {
-                method: "DELETE",
-                headers: { Authorization: `Bearer ${token}` },
-            });
-            fetchTranslations();
-        } catch (err) {
-            console.error("Delete failed:", err);
-        } finally {
-            setDeleteConfirmId(null);
-        }
+    const handleDelete = (id: number) => {
+        toast("Delete this manuscript?", {
+            description: "This action cannot be undone.",
+            action: {
+                label: "Delete",
+                onClick: async () => {
+                    try {
+                        const token = localStorage.getItem("auth_token");
+                        await fetch(`${API_URL}/translations/${id}`, {
+                            method: "DELETE",
+                            headers: { Authorization: `Bearer ${token}` },
+                        });
+                        fetchTranslations();
+                        toast.success("Manuscript deleted");
+                    } catch (err) {
+                        toast.error("Delete failed");
+                        console.error("Delete failed:", err);
+                    }
+                }
+            },
+            cancel: {
+                label: "Cancel",
+                onClick: () => { }
+            },
+            duration: 5000,
+        });
     };
 
     const handleExpand = (id: number) => {
