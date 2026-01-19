@@ -11,7 +11,7 @@ import modal
 
 logger = logging.getLogger(__name__)
 
-async def _invoke_modal(service_name: str, method_name: str, image_input: Any, app_name: str = "interpres-backend") -> str:
+async def _invoke_modal(service_name: str, method_name: str, image_input: Any, *args, app_name: str = "interpres-backend") -> str:
     """Helper to invoke a method on a Modal class."""
     if isinstance(image_input, bytes):
         image_bytes = image_input
@@ -26,7 +26,7 @@ async def _invoke_modal(service_name: str, method_name: str, image_input: Any, a
         return f"[Error] Invalid image input type: {type(image_input)}"
 
     try:
-        logger.info(f"Calling Modal service {service_name}.{method_name}...")
+        logger.info(f"Calling Modal service {service_name}.{method_name} with args={args}...")
         ServiceCls = modal.Cls.from_name(app_name, service_name)
         service = ServiceCls()
         
@@ -34,7 +34,8 @@ async def _invoke_modal(service_name: str, method_name: str, image_input: Any, a
         method = getattr(service, method_name)
         
         # Call remote method
-        result = await method.remote.aio(image_bytes)
+        # Note: image_bytes is always first arg based on our modal_app.py signatures
+        result = await method.remote.aio(image_bytes, *args)
         logger.info(f"Modal {service_name} completed successfully")
         return result
     except Exception as e:
@@ -49,10 +50,12 @@ class TrOCRTridisService(OCRInterface):
 class TrOCRMedievalService(OCRInterface):
     """TrOCR Medieval via Modal."""
     def __init__(self, variant: Optional[str] = None):
-        self.variant = variant # Currently only 'base' is supported on Modal side
+        # Default to base if not specified
+        self.variant = variant if variant else "trocr-medieval-base"
         
     async def process_image(self, image_input: Any) -> str:
-        return await _invoke_modal("TrOCRMedievalService", "ocr", image_input)
+        # Pass variant to Modal so it can load the correct model
+        return await _invoke_modal("TrOCRMedievalService", "ocr", image_input, self.variant)
 
 class Qwen2VLCATMuSService(OCRInterface):
     """Qwen2-VL CATMuS via Modal."""
@@ -62,36 +65,33 @@ class Qwen2VLCATMuSService(OCRInterface):
 class ModalPaddleOCRService(OCRInterface):
     """PaddleOCR via Modal."""
     async def process_image(self, image_input: Any) -> str:
-        return await _invoke_modal("OCRService", "ocr", image_input)
+        return await _invoke_modal("PaddleOCRService", "ocr", image_input)
 
 # Keep API-based services local as they are just HTTP calls
 from .gemini_base import BaseGeminiService
 
 class GeminiService(BaseGeminiService, OCRInterface):
     """Google Gemini API for OCR."""
-    DEFAULT_MODEL = "gemini-2.0-flash"
     
     def __init__(self, api_key: Optional[str] = None, model: Optional[str] = None):
         super().__init__(api_key)
-        self.model = model if model else self.DEFAULT_MODEL
+        self.model = model
     
-    async def process_image(self, image_input: Any) -> str:
+    async def process_image(self, image_input: bytes) -> str:
         if not self.client:
             return "[Gemini] GEMINI_API_KEY/GOOGLE_API_KEY not set."
         try:
-            from PIL import Image
-            # Convert bytes to PIL Image
-            if isinstance(image_input, bytes):
-                image = Image.open(io.BytesIO(image_input))
-            elif isinstance(image_input, Image.Image):
-                image = image_input
-            else:
-                return "[Gemini] Invalid image input"
-            
-            prompt = "Please transcribe all the text visible in this image. Output only the transcription, nothing else."
+            from google.genai import types
+
+            if not isinstance(image_input, bytes):
+                return "[Gemini] Invalid image input: expected bytes"
+
             response = self.client.models.generate_content(
                 model=self.model,
-                contents=[prompt, image]
+                contents=[
+                    types.Part.from_bytes(data=image_input, mime_type="image/jpeg"),
+                    "Please transcribe all the text visible in this image. Output only the transcription, nothing else." 
+                ]
             )
             return response.text
         except Exception as e:
@@ -147,16 +147,13 @@ def get_ocr_service(model_id: str, api_keys: Optional[dict] = None, model_varian
         if model_variant == "trocr-tridis":
             return TrOCRTridisService()
         elif model_variant and "medieval" in model_variant:
-             # Map variant to model name if needed, or pass as is
-             return TrOCRMedievalService(variant=model_variant)
+            return TrOCRMedievalService(variant=model_variant)
         else:
             # Default fallback
             return TrOCRTridisService()
-            
-
     elif model_id == "qwen2vl-catmus":
         return Qwen2VLCATMuSService()
-    elif model_id in ["paddleocr", "local-paddleocr"]:
+    elif model_id == "paddleocr":
         return ModalPaddleOCRService()
     elif model_id == "gemini":
         return GeminiService(api_key=api_keys.get("gemini"), model=model_variant)
