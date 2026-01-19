@@ -142,10 +142,18 @@ def get_ocr_service(model_id: str, api_keys: Optional[dict] = None, model_varian
     """Factory to get OCR service."""
     api_keys = api_keys or {}
     
-    if model_id == "trocr-tridis":
-        return TrOCRTridisService()
-    elif model_id == "trocr-medieval":
-        return TrOCRMedievalService(variant=model_variant)
+    if model_id == "trocr":
+        # Dispatch based on variant
+        if model_variant == "trocr-tridis":
+            return TrOCRTridisService()
+        elif model_variant and "medieval" in model_variant:
+             # Map variant to model name if needed, or pass as is
+             return TrOCRMedievalService(variant=model_variant)
+        else:
+            # Default fallback
+            return TrOCRTridisService()
+            
+
     elif model_id == "qwen2vl-catmus":
         return Qwen2VLCATMuSService()
     elif model_id in ["paddleocr", "local-paddleocr"]:

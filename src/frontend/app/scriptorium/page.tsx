@@ -707,6 +707,17 @@ export default function Home() {
                           disabled={loading}
                         />
                       )}
+
+                      {/* Show sub-model dropdown for LLM models (Gemini/OpenAI) */}
+                      {getSelectedLlmModel()?.sub_models && getSelectedLlmModel()!.sub_models!.length > 0 && (
+                        <SubModelSelect
+                          label="Model Variant"
+                          value={llmModelVariant}
+                          onChange={setLlmModelVariant}
+                          options={getSelectedLlmModel()!.sub_models!}
+                          disabled={loading}
+                        />
+                      )}
                     </>
                   ) : (
                     <p className="text-sm italic" style={{ color: '#8b7355' }}>Loading models...</p>
