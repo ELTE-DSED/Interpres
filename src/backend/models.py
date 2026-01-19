@@ -17,12 +17,14 @@ class ModelConfig:
     api_key_provider: str = ""  # Which API key provider (gemini, openai, etc.)
     accepts_model_input: bool = False  # Whether user can type custom model name
     default_model: str = ""  # Default model name for API models
-    sub_models: List[str] = field(default_factory=list)  # Available sub-model options
+    sub_models: List[dict] = field(default_factory=list)  # Available sub-model options
 
 # TrOCR Medieval variants (from medieval-data HuggingFace)
 # Maps internal ID to user-friendly display name
-TROCR_MEDIEVAL_VARIANTS = [
-    {"id": "trocr-medieval-base", "name": "Base"},
+# Unified TrOCR Variants
+TROCR_MODELS = [
+    {"id": "trocr-tridis", "name": "Tridis v2 (13th-15th c.)"},
+    {"id": "trocr-medieval-base", "name": "Medieval Base"},
     {"id": "trocr-medieval-castilian-hybrida", "name": "Castilian Hybrida"},
     {"id": "trocr-medieval-cursiva", "name": "Cursiva"},
     {"id": "trocr-medieval-humanistica", "name": "Humanistica"},
@@ -34,23 +36,29 @@ TROCR_MEDIEVAL_VARIANTS = [
     {"id": "trocr-medieval-textualis", "name": "Textualis"},
 ]
 
+GEMINI_MODELS = [
+    {"id": "gemini-2.5-flash", "name": "Gemini 2.5 Flash"},
+    {"id": "gemini-2.5-flash-lite", "name": "Gemini 2.5 Flash Lite"},
+    {"id": "gemini-3.0-flash", "name": "Gemini 3.0 Flash"},
+]
+
+OPENAI_MODELS = [
+    {"id": "gpt-4o", "name": "GPT-4o"},
+    {"id": "gpt-4o-mini", "name": "GPT-4o Mini"},
+]
+
 # Available OCR Models
 OCR_MODELS: Dict[str, ModelConfig] = {
     # TrOCR-based (Local)
-    "trocr-tridis": ModelConfig(
-        id="trocr-tridis",
-        name="TrOCR Tridis v2",
+    "trocr": ModelConfig(
+        id="trocr",
+        name="TrOCR",
         provider="local",
-        description="magistermilitum/tridis_v2 - Historical manuscripts"
+        description="Transformer-based OCR for historical manuscripts",
+        accepts_model_input=False,
+        default_model="trocr-tridis",
+        sub_models=TROCR_MODELS
     ),
-    "trocr-medieval": ModelConfig(
-        id="trocr-medieval",
-        name="TrOCR Medieval",
-        provider="local",
-        description="CATMuS Medieval Latin models",
-        sub_models=TROCR_MEDIEVAL_VARIANTS
-    ),
-    
     # VLM-based (Local)
     "qwen2vl-catmus": ModelConfig(
         id="qwen2vl-catmus",
@@ -58,7 +66,6 @@ OCR_MODELS: Dict[str, ModelConfig] = {
         provider="local",
         description="medieval-data/qwen2-vl-2b-catmus - Vision-language OCR"
     ),
-    
     # Traditional (Local)
     "paddleocr": ModelConfig(
         id="paddleocr",
@@ -66,7 +73,6 @@ OCR_MODELS: Dict[str, ModelConfig] = {
         provider="local",
         description="PaddlePaddle OCR - Fast traditional OCR"
     ),
-    
     # API-based
     "gemini": ModelConfig(
         id="gemini",
@@ -75,8 +81,9 @@ OCR_MODELS: Dict[str, ModelConfig] = {
         description="Google Gemini API",
         requires_api_key=True,
         api_key_provider="gemini",
-        accepts_model_input=True,
-        default_model="gemini-2.5-flash"
+        accepts_model_input=False,
+        default_model="gemini-2.0-flash",
+        sub_models=GEMINI_MODELS
     ),
     "gpt": ModelConfig(
         id="gpt",
@@ -85,8 +92,9 @@ OCR_MODELS: Dict[str, ModelConfig] = {
         description="OpenAI GPT API",
         requires_api_key=True,
         api_key_provider="openai",
-        accepts_model_input=True,
-        default_model="gpt-4o-mini"
+        accepts_model_input=False,
+        default_model="gpt-4o",
+        sub_models=OPENAI_MODELS
     ),
 }
 
@@ -109,8 +117,9 @@ LLM_MODELS: Dict[str, ModelConfig] = {
         description="Google Gemini API",
         requires_api_key=True,
         api_key_provider="gemini",
-        accepts_model_input=True,
-        default_model="gemini-2.5-flash"
+        accepts_model_input=False,
+        default_model="gemini-2.0-flash",
+        sub_models=GEMINI_MODELS
     ),
     "openai": ModelConfig(
         id="openai",
@@ -119,10 +128,10 @@ LLM_MODELS: Dict[str, ModelConfig] = {
         description="OpenAI GPT API",
         requires_api_key=True,
         api_key_provider="openai",
-        accepts_model_input=True,
-        default_model="gpt-4o-mini"
+        accepts_model_input=False,
+        default_model="gpt-4o",
+        sub_models=OPENAI_MODELS
     ),
-
 }
 
 # Available RAG Models
