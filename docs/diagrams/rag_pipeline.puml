@@ -1,0 +1,41 @@
+@startuml rag_pipeline
+participant Scholar
+participant Frontend
+participant "Backend AI" as Backend
+participant PostgreSQL
+participant Modal
+participant LLM
+
+note over Scholar, Modal: Phase 1: Ingestion (Upload to Library)
+
+Scholar -> Frontend: Upload Document (PDF/Text)
+Frontend -> Backend: POST /collections/{id}/documents
+Backend -> PostgresSQL: Create CollectionDocument (status="pending")
+Backend -> Backend: BackgroundTasks.add_task(process_batch)
+Backend --> Frontend: 202 Accepted
+
+Backend -> Modal: embed_document.remote(text)
+activate Modal
+Modal -> Modal: Chunk Text
+Modal -> Modal: Generate Embeddings
+Modal -> Modal: Store in Vector Database
+Modal --> Backend: Success
+deactivate Modal
+
+Backend -> PostgresSQL: Update Status -> "Complete"
+
+note over Scholar, Modal: Phase 2: Retrieval (Translation)
+
+Scholar -> Frontend: Start Translation
+Frontend -> Backend: POST /pipeline/run
+Backend -> PostgresSQL: Get User's Enabled Collections
+Backend -> Modal: retrieve_context.remote(query, collections)
+activate Modal
+Modal -> Modal: Query Vector Database
+Modal --> Backend: Relevant Context Chunks
+deactivate Modal
+
+Backend -> LLM: LLM Prompt + Corrected OCR Text + Context
+LLM --> Backend: Translation Result
+Backend --> Frontend: Return Result
+@enduml

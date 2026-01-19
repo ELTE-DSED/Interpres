@@ -1,0 +1,64 @@
+@startuml
+title Streaming Translation Pipeline
+
+actor "Scholar" as U
+participant "Frontend" as FE
+participant "Backend API" as API
+participant "OCR Service" as OCR_SERVICE
+participant "Correction Service" as CORRECTION_SERVICE
+participant "RAG Service" as RAG_SERIVCE
+participant "Translation Service" as TRANSLATION_SERVICE
+
+U -> FE: Start Translation
+FE -> API: POST /pipeline/run
+activate API
+
+API --> FE: Stream Start (SSE)
+
+group Step 1: Optical Character Recognition
+    API -> OCR_SERVICE: process_image(image_bytes)
+    activate OCR_SERVICE
+    OCR_SERVICE --> API: Text
+    deactivate OCR_SERVICE
+    loop Stream Text
+        API --> FE: Character
+    end
+    API --> FE: Yield OCR_DONE event
+end
+
+group Step 2: Text Correction
+    API -> CORRECTION_SERVICE: correct_text(ocr_text)
+    activate CORRECTION_SERVICE
+    CORRECTION_SERVICE --> API: Text
+    deactivate CORRECTION_SERVICE
+    loop Stream Text
+        API --> FE: Character
+    end
+    API --> FE: Yield CORRECT_DONE event
+end
+
+group Step 3: Context Retrieval
+    API -> RAG_SERIVCE: retrieve_context(query)
+    activate RAG_SERIVCE
+    RAG_SERIVCE --> API: List[Text]
+    deactivate RAG_SERIVCE
+    loop Stream Text
+        API --> FE: Character
+    end
+    API --> FE: Yield RAG_DONE event
+end
+
+group Step 4: Translation
+    API -> TRANSLATION_SERVICE: Generate(Prompt + Text + Context)
+    activate TRANSLATION_SERVICE
+    TRANSLATION_SERVICE --> API: Text
+    deactivate TRANSLATION_SERVICE
+    loop Stream Text
+        API --> FE: Character
+    end
+    API --> FE: Yield TRANSLATE_DONE event
+end
+
+API --> FE: Yield "done" event
+deactivate API
+@enduml

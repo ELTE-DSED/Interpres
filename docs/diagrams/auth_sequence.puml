@@ -4,7 +4,7 @@ actor User
 participant "Frontend" as Frontend
 participant "Auth API" as Backend
 participant "Google OAuth" as Google
-participant "Database" as DB
+participant "PostgreSQL" as DB
 
 User -> Frontend: Click "Login with Google"
 Frontend -> Backend: GET /auth/login
@@ -15,7 +15,6 @@ User -> Google: Approve access
 
 Google -> Backend: GET /auth/callback?code=...
 Backend -> Google: Exchange code for token
-
 Google --> Backend: User info (email, name, picture)
 
 Backend -> DB: create_or_update_user(user_info)
@@ -44,14 +43,5 @@ loop For each API request
     Frontend -> User: Redirect to login
   end
 end
-
-note right of Backend
-  JWT contains:
-  - user_id (sub)
-  - email
-  - exp (7 days)
-  
-  Signed with HS256
-end note
 
 @enduml

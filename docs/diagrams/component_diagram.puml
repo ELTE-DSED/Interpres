@@ -28,22 +28,23 @@ package "Business Logic Layer" #F3E5F5 {
   component "Pipeline Orchestrator" as Orchestrator
   component "Auth Service" as AuthService
   
-  package "Service Layer" {
-    [RAG Service]
-    [OCR Service]
+  package "Service Wrappers" {
+    [RAG Service (Hybrid)]
+    [OCR Service (Modal)]
     [LLM Service]
   }
 }
 
-package "Async Processing Layer" #E1BEE7 {
-  queue "Redis Queue" as Redis
-  component "Celery Worker" as Worker
+package "Modal.com (Remote)" #E1BEE7 {
+   package "Remote App" {
+      [OCR Service] as ModalOCR
+      [Embedding Service] as ModalEmb
+   }
+   database "Chroma Volume" as ModalVol
 }
 
-package "Data Layer" #E8F5E9 {
+package "Data Layer (Local)" #E8F5E9 {
   database "PostgreSQL" as DB
-  database "ChromaDB" as VectorDB
-  folder "File Storage" as Storage
 }
 
 package "External Services" #FCE4EC {
@@ -54,8 +55,8 @@ package "External Services" #FCE4EC {
 ' Layout Ordering Constraints
 FrontendApp -[hidden]-> APIRoutes
 APIRoutes -[hidden]-> Orchestrator
-Orchestrator -[hidden]-> Redis
-Redis -[hidden]-> DB
+Orchestrator -[hidden]-> ModalOCR
+ModalOCR -[hidden]-> ModalVol
 
 ' Connections
 FrontendApp --> APIInterface
@@ -64,7 +65,6 @@ APIInterface - APIRoutes
 ' API connections
 [Auth Routes] --> AuthService
 [Pipeline Routes] --> Orchestrator
-[Pipeline Routes] --> Redis : Enqueues Job
 [Data Routes] --> DB
 
 ' Auth
@@ -72,17 +72,19 @@ AuthService --> OAuth
 AuthService --> DB
 
 ' Pipeline Logic
-Orchestrator --> [RAG Service]
-Orchestrator --> [OCR Service]
+Orchestrator --> [RAG Service (Hybrid)]
+Orchestrator --> [OCR Service (Modal)]
 Orchestrator --> [LLM Service]
 
-' Queue Processing
-Redis --> Worker
-Worker --> Orchestrator : Executes Logic
+' Services to Remote
+[OCR Service (Modal)] --> ModalOCR : RPC
+[RAG Service (Hybrid)] --> ModalEmb : RPC
 
-' Services to Data/External
-[RAG Service] --> VectorDB
+' Remote Processing
+ModalOCR --> LLMClouds : (Optional)
+ModalEmb --> ModalVol : Persist/Read
+
+' Local Services
 [LLM Service] --> LLMClouds
-[OCR Service] --> LLMClouds
 
 @enduml

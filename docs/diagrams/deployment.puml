@@ -1,0 +1,34 @@
+@startuml
+title Physical Deployment View
+
+node "Host Machine (Lightweight)" {
+    folder "Docker Compose" {
+        [Frontend Container] as FE
+        [Backend API Container] as BE
+        [Postgres]
+    }
+}
+
+node "Modal.com (Remote Cloud)" {
+    frame "App: interpres-backend" {
+        [OCR Service] as OCR
+        [Embedding Service] as EMB
+    }
+    database "Chroma Volume" as VOL
+}
+
+cloud "External Cloud APIs" {
+    [Gemini API]
+    [OpenAI API]
+}
+
+FE --> BE : HTTP :8000
+BE --> Postgres : SQL
+
+BE --> OCR : RPC
+BE --> EMB : RPC
+BE --> [Gemini API] : HTTPS
+BE --> [OpenAI API] : HTTPS
+
+EMB --> VOL : Persist/Read
+@enduml

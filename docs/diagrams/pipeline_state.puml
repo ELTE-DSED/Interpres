@@ -97,13 +97,13 @@ state "History Viewing" as HistoryState {
 
 note right of ProcessingOCR
   OCR extracts text from image
-  Supports line segmentation
-  for TrOCR models
+  TrOCR (Hosted on Modal)
+  PaddleOCR (Hosted on Modal)
 end note
 
 note right of ProcessingRAG
   Retrieves contextual
-  information if enabled
+  information from Modal Volume
 end note
 
 note right of ProcessingLLM
