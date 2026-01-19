@@ -1,11 +1,13 @@
 """
 Model Registry - Available models and their configurations
 """
+
 from dataclasses import dataclass, field
-from typing import Dict, List, Literal, Optional
+from typing import Literal
 
 ModelType = Literal["ocr", "correction", "rag", "llm"]
 ProviderType = Literal["local", "api"]
+
 
 @dataclass
 class ModelConfig:
@@ -17,7 +19,8 @@ class ModelConfig:
     api_key_provider: str = ""  # Which API key provider (gemini, openai, etc.)
     accepts_model_input: bool = False  # Whether user can type custom model name
     default_model: str = ""  # Default model name for API models
-    sub_models: List[dict] = field(default_factory=list)  # Available sub-model options
+    sub_models: list[dict] = field(default_factory=list)  # Available sub-model options
+
 
 # TrOCR Medieval variants (from medieval-data HuggingFace)
 # Maps internal ID to user-friendly display name
@@ -48,7 +51,7 @@ OPENAI_MODELS = [
 ]
 
 # Available OCR Models
-OCR_MODELS: Dict[str, ModelConfig] = {
+OCR_MODELS: dict[str, ModelConfig] = {
     # TrOCR-based (Local)
     "trocr": ModelConfig(
         id="trocr",
@@ -57,21 +60,18 @@ OCR_MODELS: Dict[str, ModelConfig] = {
         description="Transformer-based OCR for historical manuscripts",
         accepts_model_input=False,
         default_model="trocr-tridis",
-        sub_models=TROCR_MODELS
+        sub_models=TROCR_MODELS,
     ),
     # VLM-based (Local)
     "qwen2vl-catmus": ModelConfig(
         id="qwen2vl-catmus",
         name="Qwen2-VL CATMuS",
         provider="local",
-        description="medieval-data/qwen2-vl-2b-catmus - Vision-language OCR"
+        description="medieval-data/qwen2-vl-2b-catmus - Vision-language OCR",
     ),
     # Traditional (Local)
     "paddleocr": ModelConfig(
-        id="paddleocr",
-        name="PaddleOCR",
-        provider="local",
-        description="PaddlePaddle OCR - Fast traditional OCR"
+        id="paddleocr", name="PaddleOCR", provider="local", description="PaddlePaddle OCR - Fast traditional OCR"
     ),
     # API-based
     "gemini": ModelConfig(
@@ -83,7 +83,7 @@ OCR_MODELS: Dict[str, ModelConfig] = {
         api_key_provider="gemini",
         accepts_model_input=False,
         default_model="gemini-2.0-flash",
-        sub_models=GEMINI_MODELS
+        sub_models=GEMINI_MODELS,
     ),
     "gpt": ModelConfig(
         id="gpt",
@@ -94,22 +94,19 @@ OCR_MODELS: Dict[str, ModelConfig] = {
         api_key_provider="openai",
         accepts_model_input=False,
         default_model="gpt-4o",
-        sub_models=OPENAI_MODELS
+        sub_models=OPENAI_MODELS,
     ),
 }
 
 # Available Correction Models
-CORRECTION_MODELS: Dict[str, ModelConfig] = {
+CORRECTION_MODELS: dict[str, ModelConfig] = {
     "skip": ModelConfig(
-        id="skip",
-        name="Skip Correction",
-        provider="local",
-        description="Skip text correction step entirely"
+        id="skip", name="Skip Correction", provider="local", description="Skip text correction step entirely"
     ),
 }
 
 # Available LLM Models
-LLM_MODELS: Dict[str, ModelConfig] = {
+LLM_MODELS: dict[str, ModelConfig] = {
     "gemini": ModelConfig(
         id="gemini",
         name="Gemini",
@@ -119,7 +116,7 @@ LLM_MODELS: Dict[str, ModelConfig] = {
         api_key_provider="gemini",
         accepts_model_input=False,
         default_model="gemini-2.0-flash",
-        sub_models=GEMINI_MODELS
+        sub_models=GEMINI_MODELS,
     ),
     "openai": ModelConfig(
         id="openai",
@@ -130,66 +127,63 @@ LLM_MODELS: Dict[str, ModelConfig] = {
         api_key_provider="openai",
         accepts_model_input=False,
         default_model="gpt-4o",
-        sub_models=OPENAI_MODELS
+        sub_models=OPENAI_MODELS,
     ),
 }
 
 # Available RAG Models
-RAG_MODELS: Dict[str, ModelConfig] = {
+RAG_MODELS: dict[str, ModelConfig] = {
     "chromadb": ModelConfig(
-        id="chromadb",
-        name="ChromaDB",
-        provider="local",
-        description="Local vector RAG with BGE-M3"
+        id="chromadb", name="ChromaDB", provider="local", description="Local vector RAG with BGE-M3"
     ),
-
 }
 
-def get_available_models() -> Dict[str, List[dict]]:
+
+def get_available_models() -> dict[str, list[dict]]:
     """Return all available models grouped by type."""
     return {
         "ocr": [
             {
-                "id": m.id, 
-                "name": m.name, 
+                "id": m.id,
+                "name": m.name,
                 "description": m.description,
                 "accepts_model_input": m.accepts_model_input,
                 "default_model": m.default_model,
                 "sub_models": m.sub_models,
-            } 
+            }
             for m in OCR_MODELS.values()
         ],
         "correction": [
             {
-                "id": m.id, 
-                "name": m.name, 
+                "id": m.id,
+                "name": m.name,
                 "description": m.description,
                 "accepts_model_input": m.accepts_model_input,
                 "default_model": m.default_model,
                 "sub_models": m.sub_models,
-            } 
+            }
             for m in CORRECTION_MODELS.values()
         ],
         "rag": [
             {
-                "id": m.id, 
-                "name": m.name, 
+                "id": m.id,
+                "name": m.name,
                 "description": m.description,
                 "accepts_model_input": m.accepts_model_input,
                 "default_model": m.default_model,
                 "sub_models": m.sub_models,
-            } 
+            }
             for m in RAG_MODELS.values()
         ],
         "llm": [
             {
-                "id": m.id, 
-                "name": m.name, 
+                "id": m.id,
+                "name": m.name,
                 "description": m.description,
                 "accepts_model_input": m.accepts_model_input,
                 "default_model": m.default_model,
                 "sub_models": m.sub_models,
-            } 
+            }
             for m in LLM_MODELS.values()
         ],
     }

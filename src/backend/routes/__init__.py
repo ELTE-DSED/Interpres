@@ -1,14 +1,16 @@
 """
 Combined API router for all routes.
 """
+
 from fastapi import APIRouter
+
 from .auth import router as auth_router
-from .user import router as user_router
+from .collections import router as collections_router
 from .jobs import router as jobs_router
 from .pipeline import router as pipeline_router
-from .translations import router as translations_router
 from .prompts import router as prompts_router
-from .collections import router as collections_router
+from .translations import router as translations_router
+from .user import router as user_router
 from .utils import router as utils_router
 
 router = APIRouter()

@@ -16,32 +16,37 @@ dependencies = [
     "python-multipart>=0.0.21",
     "uvicorn>=0.40.0",
     "pillow>=10.0.0",
-    "modal>=0.66.0",
+    "modal",
 
     "psycopg2-binary>=2.9.11",
     "sqlalchemy>=2.0.45",
-    "google-genai>=1.56.0",
+    "google-genai",
     "pypdf>=5.1.0",
 ]
 
 [dependency-groups]
 modal = [
-    "torch>=2.0.0",
-    "paddlepaddle>=2.5.0",
-    "paddleocr>=2.7.0",
+    "paddlepaddle",
+    "paddleocr",
     "transformers>=4.35.0",
-    "safetensors>=0.4.0",
-    "huggingface-hub>=0.19.0",
-    "qwen-vl-utils>=0.0.2",
-    "kraken>=5.0.0",
-    "chromadb>=1.4.0",
+    "huggingface-hub",
+    "qwen-vl-utils",
+    "kraken",
+    "chromadb",
     "sentence-transformers>=5.2.0",
     "pillow>=10.0.0",
     "google-genai",
-    "numpy",
 ]
 
 dev = [
     "pytest>=8.0.0",
     "ruff>=0.9.0",
 ]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "B", "I", "UP"]
+ignore = ["B008"] # Ignore Depends() usage in defaults (FastAPI)

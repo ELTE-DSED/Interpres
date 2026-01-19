@@ -1,5 +1,7 @@
 from abc import ABC, abstractmethod
-from typing import Any, List, Optional, AsyncGenerator
+from collections.abc import AsyncGenerator
+from typing import Any
+
 
 class OCRInterface(ABC):
     @abstractmethod
@@ -7,25 +9,30 @@ class OCRInterface(ABC):
         """Process an image and return the recognized text."""
         pass
 
+
 class CorrectionInterface(ABC):
     @abstractmethod
     async def correct_text(self, text_input: str) -> str:
         """Correct the input text."""
         pass
 
+
 class RAGInterface(ABC):
     @abstractmethod
-    async def retrieve_context(self, query: str, collection_names: Optional[List[str]] = None) -> List[str]:
+    async def retrieve_context(self, query: str, collection_names: list[str] | None = None) -> list[str]:
         """Retrieve relevant context for a query from specific collections."""
         pass
 
+
 class LLMInterface(ABC):
     @abstractmethod
-    async def generate_response(self, prompt: str, context: Optional[List[str]] = None) -> str:
+    async def generate_response(self, prompt: str, context: list[str] | None = None) -> str:
         """Generate a response based on prompt and optional context."""
         pass
-    
-    async def generate_response_streaming(self, prompt: str, context: Optional[List[str]] = None) -> AsyncGenerator[str, None]:
+
+    async def generate_response_streaming(
+        self, prompt: str, context: list[str] | None = None
+    ) -> AsyncGenerator[str, None]:
         """Generate a response with streaming - yields text chunks as they're generated.
         Default implementation falls back to non-streaming."""
         result = await self.generate_response(prompt, context)

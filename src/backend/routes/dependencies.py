@@ -1,13 +1,15 @@
 """
 Shared dependencies and utilities for routes.
 """
+
 import os
 from datetime import datetime, timedelta
-from typing import Optional
-from fastapi import Request
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from jose import jwt, JWTError
+
 from authlib.integrations.starlette_client import OAuth
+from fastapi import Request
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from jose import JWTError, jwt
+
 from db import get_api_key, get_user
 
 # Security
@@ -33,7 +35,7 @@ oauth.register(
 )
 
 
-def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
+def create_access_token(data: dict, expires_delta: timedelta | None = None):
     """Create a JWT access token."""
     to_encode = data.copy()
     expire = datetime.utcnow() + (expires_delta or timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES))
@@ -41,7 +43,7 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
     return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
 
 
-def verify_token(token: str) -> Optional[dict]:
+def verify_token(token: str) -> dict | None:
     """Verify and decode a JWT token."""
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
@@ -50,22 +52,22 @@ def verify_token(token: str) -> Optional[dict]:
         return None
 
 
-def get_current_user_id(credentials: Optional[HTTPAuthorizationCredentials]) -> Optional[str]:
+def get_current_user_id(credentials: HTTPAuthorizationCredentials | None) -> str | None:
     """Extract user ID from credentials if valid."""
     if not credentials:
         return None
     try:
         payload = verify_token(credentials.credentials)
         return payload.get("sub") if payload else None
-    except:
+    except Exception:
         return None
 
 
-def get_user_api_keys_from_db(user_id: Optional[str]) -> dict:
+def get_user_api_keys_from_db(user_id: str | None) -> dict:
     """Get all API keys for a user from database."""
     if not user_id:
         return {}
-    
+
     keys = {}
     for provider in ["gemini", "openai"]:
         key = get_api_key(user_id, provider)
@@ -74,17 +76,17 @@ def get_user_api_keys_from_db(user_id: Optional[str]) -> dict:
     return keys
 
 
-def get_current_user_optional(request: Request) -> Optional[dict]:
+def get_current_user_optional(request: Request) -> dict | None:
     """Get current user from token (optional - returns None if not authenticated)."""
     auth_header = request.headers.get("Authorization")
     if not auth_header or not auth_header.startswith("Bearer "):
         return None
-    
+
     token = auth_header.split(" ")[1]
     payload = verify_token(token)
     if not payload:
         return None
-    
+
     user = get_user(payload.get("sub"))
     return user
 
@@ -92,11 +94,12 @@ def get_current_user_optional(request: Request) -> Optional[dict]:
 def get_current_user_required(request: Request) -> dict:
     """Get current user from token (required - raises 401 if not authenticated)."""
     from fastapi import HTTPException
+
     user = get_current_user_optional(request)
     if not user:
         raise HTTPException(status_code=401, detail="Not authenticated")
     return user
 
+
 # Alias for backward compatibility
 get_current_user = get_current_user_required
-

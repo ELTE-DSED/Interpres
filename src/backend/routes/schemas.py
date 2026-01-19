@@ -1,8 +1,8 @@
 """
 Pydantic schemas for API request/response models.
 """
+
 from pydantic import BaseModel
-from typing import Optional, List
 
 
 class PipelineResponse(BaseModel):
@@ -11,7 +11,7 @@ class PipelineResponse(BaseModel):
     rag_context: list[str]
     llm_response: str
     final_prompt: str  # Complete prompt sent to LLM (markdown formatted)
-    translation_id: Optional[int] = None  # ID of saved translation
+    translation_id: int | None = None  # ID of saved translation
 
 
 class ModelsResponse(BaseModel):
@@ -23,22 +23,22 @@ class ModelsResponse(BaseModel):
 
 class TranslationResponse(BaseModel):
     id: int
-    image_name: Optional[str]
-    image_path: Optional[str]
-    ocr_model: Optional[str]
-    correction_model: Optional[str]
-    llm_model: Optional[str]
-    ocr_text: Optional[str]
-    corrected_text: Optional[str]
-    rag_context: List[str]
-    llm_response: Optional[str]
-    prompt: Optional[str]
-    final_prompt: Optional[str]  # Complete prompt with RAG context
+    image_name: str | None
+    image_path: str | None
+    ocr_model: str | None
+    correction_model: str | None
+    llm_model: str | None
+    ocr_text: str | None
+    corrected_text: str | None
+    rag_context: list[str]
+    llm_response: str | None
+    prompt: str | None
+    final_prompt: str | None  # Complete prompt with RAG context
     created_at: str
 
 
 class TranslationsListResponse(BaseModel):
-    translations: List[TranslationResponse]
+    translations: list[TranslationResponse]
     total: int
     limit: int
     offset: int
@@ -57,4 +57,4 @@ class PromptResponse(BaseModel):
 
 
 class PromptsListResponse(BaseModel):
-    prompts: List[PromptResponse]
+    prompts: list[PromptResponse]

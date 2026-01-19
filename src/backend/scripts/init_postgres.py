@@ -1,14 +1,14 @@
 import sys
-import os
 from pathlib import Path
 
 # Add backend to path
 sys.path.append(str(Path(__file__).parent.parent))
 
 from dotenv import load_dotenv
+
 load_dotenv()
 
-from db.base import init_db, DATABASE_URL
+from db.base import DATABASE_URL, init_db  # noqa: E402
 
 if __name__ == "__main__":
     print(f"Initializing Postgres Database with URL: {DATABASE_URL}")

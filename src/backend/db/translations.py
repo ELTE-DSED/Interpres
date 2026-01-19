@@ -1,14 +1,18 @@
 """
 Translation history and image storage operations.
 """
-import os
+
 import json
+import os
 import uuid
 from pathlib import Path
-from typing import Optional, Dict, Any, List
+from typing import Any
+
 from sqlalchemy import desc, func
-from .base import get_session, UPLOADS_DIR
+
+from .base import UPLOADS_DIR, get_session
 from .models import Translation
+
 
 def save_image_file(image_data: bytes, original_name: str, user_id: str) -> str:
     """Save image to uploads directory and return the relative path."""
@@ -16,36 +20,37 @@ def save_image_file(image_data: bytes, original_name: str, user_id: str) -> str:
     ext = Path(original_name).suffix.lower() or ".png"
     filename = f"{user_id}_{uuid.uuid4().hex}{ext}"
     filepath = UPLOADS_DIR / filename
-    
+
     with open(filepath, "wb") as f:
         f.write(image_data)
-    
+
     return filename  # Return just filename, not full path
+
 
 def save_translation(
     user_id: str,
     image_name: str,
-    image_data: Optional[bytes],
+    image_data: bytes | None,
     ocr_model: str,
     correction_model: str,
     rag_model: str,
     llm_model: str,
     ocr_text: str,
     corrected_text: str,
-    rag_context: List[str],
+    rag_context: list[str],
     llm_response: str,
     prompt: str,
-    final_prompt: Optional[str] = None
+    final_prompt: str | None = None,
 ) -> int:
     """Save a translation to history and return the ID."""
     # Save image file if provided
     image_path = None
     if image_data:
         image_path = save_image_file(image_data, image_name, user_id)
-    
+
     # Store rag_context as JSON string
     rag_context_json = json.dumps(rag_context) if rag_context else "[]"
-    
+
     with get_session() as session:
         translation = Translation(
             user_id=user_id,
@@ -60,20 +65,25 @@ def save_translation(
             rag_context=rag_context_json,
             llm_response=llm_response,
             prompt=prompt,
-            final_prompt=final_prompt
+            final_prompt=final_prompt,
         )
         session.add(translation)
         session.flush()
         return translation.id
 
-def get_user_translations(user_id: str, limit: int = 50, offset: int = 0) -> List[Dict[str, Any]]:
+
+def get_user_translations(user_id: str, limit: int = 50, offset: int = 0) -> list[dict[str, Any]]:
     """Get user's translation history, ordered by most recent first."""
     with get_session() as session:
-        translations = session.query(Translation)\
-            .filter(Translation.user_id == user_id)\
-            .order_by(desc(Translation.created_at))\
-            .limit(limit).offset(offset).all()
-        
+        translations = (
+            session.query(Translation)
+            .filter(Translation.user_id == user_id)
+            .order_by(desc(Translation.created_at))
+            .limit(limit)
+            .offset(offset)
+            .all()
+        )
+
         result = []
         for t in translations:
             t_dict = {
@@ -90,26 +100,24 @@ def get_user_translations(user_id: str, limit: int = 50, offset: int = 0) -> Lis
                 "llm_response": t.llm_response,
                 "prompt": t.prompt,
                 "final_prompt": t.final_prompt,
-                "created_at": t.created_at.isoformat() if t.created_at else None
+                "created_at": t.created_at.isoformat() if t.created_at else None,
             }
-            
+
             # Parse rag_context from JSON
             try:
                 t_dict["rag_context"] = json.loads(t.rag_context) if t.rag_context else []
-            except:
+            except Exception:
                 t_dict["rag_context"] = []
-                
+
             result.append(t_dict)
         return result
 
-def get_translation(translation_id: int, user_id: str) -> Optional[Dict[str, Any]]:
+
+def get_translation(translation_id: int, user_id: str) -> dict[str, Any] | None:
     """Get a specific translation by ID (with user verification)."""
     with get_session() as session:
-        t = session.query(Translation).filter(
-            Translation.id == translation_id,
-            Translation.user_id == user_id
-        ).first()
-        
+        t = session.query(Translation).filter(Translation.id == translation_id, Translation.user_id == user_id).first()
+
         if t:
             t_dict = {
                 "id": t.id,
@@ -125,29 +133,27 @@ def get_translation(translation_id: int, user_id: str) -> Optional[Dict[str, Any
                 "llm_response": t.llm_response,
                 "prompt": t.prompt,
                 "final_prompt": t.final_prompt,
-                "created_at": t.created_at.isoformat() if t.created_at else None
+                "created_at": t.created_at.isoformat() if t.created_at else None,
             }
             try:
                 t_dict["rag_context"] = json.loads(t.rag_context) if t.rag_context else []
-            except:
+            except Exception:
                 t_dict["rag_context"] = []
             return t_dict
         return None
 
+
 def delete_translation(translation_id: int, user_id: str) -> bool:
     """Delete a translation and its image file (with user verification)."""
     with get_session() as session:
-        t = session.query(Translation).filter(
-            Translation.id == translation_id,
-            Translation.user_id == user_id
-        ).first()
-        
+        t = session.query(Translation).filter(Translation.id == translation_id, Translation.user_id == user_id).first()
+
         if not t:
             return False
-            
+
         image_path = t.image_path
         session.delete(t)
-        
+
         # After successful DB delete (committed by context manager), delete file
         session.flush()
 
@@ -159,8 +165,9 @@ def delete_translation(translation_id: int, user_id: str) -> bool:
                 os.remove(image_file)
             except Exception as e:
                 print(f"[DB] Warning: Could not delete image file {image_path}: {e}")
-                
+
     return True
+
 
 def delete_all_translations(user_id: str) -> int:
     """Delete all translations and their image files for a user."""
@@ -168,10 +175,10 @@ def delete_all_translations(user_id: str) -> int:
         # Get all image paths first
         translations = session.query(Translation).filter(Translation.user_id == user_id).all()
         image_paths = [t.image_path for t in translations if t.image_path]
-        
+
         # Delete records
         count = session.query(Translation).filter(Translation.user_id == user_id).delete()
-        
+
     # Delete all image files
     for image_path in image_paths:
         image_file = UPLOADS_DIR / image_path
@@ -180,8 +187,9 @@ def delete_all_translations(user_id: str) -> int:
                 os.remove(image_file)
             except Exception as e:
                 print(f"[DB] Warning: Could not delete image file {image_path}: {e}")
-                
+
     return count
+
 
 def get_user_translation_count(user_id: str) -> int:
     """Get total count of user's translations."""
