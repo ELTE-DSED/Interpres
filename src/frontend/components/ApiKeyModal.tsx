@@ -10,7 +10,7 @@ interface ApiKeyModalProps {
     onKeysUpdated: () => void;
 }
 
-const API_URL = "http://localhost:8001";
+const API_URL = "http://localhost:8000";
 
 const PROVIDERS = [
     { id: "gemini", name: "Google Gemini", placeholder: "AIza..." },

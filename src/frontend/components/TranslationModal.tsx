@@ -24,7 +24,7 @@ interface TranslationModalProps {
     onClose: () => void;
 }
 
-const API_URL = "http://localhost:8001";
+const API_URL = "http://localhost:8000";
 
 export default function TranslationModal({ translation, onClose }: TranslationModalProps) {
     // Close on escape key

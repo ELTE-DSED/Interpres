@@ -6,8 +6,8 @@ import { toast } from "sonner";
 interface ImageUploadProps {
     file: File | null;
     setFile: (file: File | null) => void;
-    files?: File[] | null;
-    setFiles?: React.Dispatch<React.SetStateAction<File[] | null>>;
+    files?: File[];
+    setFiles?: React.Dispatch<React.SetStateAction<File[]>>;
     multiple?: boolean;
     imageUrl: string;
     setImageUrl: (url: string) => void;
@@ -56,7 +56,7 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
 
         if (multiple && setFiles) {
             const newFiles = Array.from(fileList).filter(f => f.type.startsWith('image/'));
-            setFiles((prev: File[] | null) => [...(prev || []), ...newFiles]);
+            setFiles((prev: File[]) => [...(prev || []), ...newFiles]);
         } else {
             const picked = fileList[0];
             if (picked && picked.type.startsWith('image/')) {

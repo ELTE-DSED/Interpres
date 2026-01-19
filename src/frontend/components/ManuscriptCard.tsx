@@ -14,7 +14,7 @@ interface ManuscriptCardProps {
     onDelete: (id: number) => void;
 }
 
-const API_URL = "http://localhost:8001";
+const API_URL = "http://localhost:8000";
 
 export default function ManuscriptCard({
     id,

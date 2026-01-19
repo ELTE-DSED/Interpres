@@ -11,7 +11,7 @@ interface Prompt {
     created_at: string;
 }
 
-const API_URL = "http://localhost:8001";
+const API_URL = "http://localhost:8000";
 
 export default function PromptsPage() {
     const [prompts, setPrompts] = useState<Prompt[]>([]);
