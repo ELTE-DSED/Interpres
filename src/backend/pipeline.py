@@ -2,7 +2,7 @@ from typing import Dict, Any, List, Optional
 import asyncio
 from interfaces import OCRInterface, CorrectionInterface, RAGInterface, LLMInterface
 from services import (
-    ModalPaddleOCRService, SkipCorrectionService, HybridRAGService, GeminiLLMService,
+    ModalPaddleOCRService, SkipCorrectionService, RAGService, GeminiLLMService,
     get_ocr_service, get_correction_service, get_rag_service, get_llm_service
 )
 
@@ -16,7 +16,7 @@ class Pipeline:
     ):
         self.ocr = ocr or ModalPaddleOCRService()
         self.correction = correction or SkipCorrectionService()
-        self.rag = rag or HybridRAGService()
+        self.rag = rag or RAGService()
         self.llm = llm or GeminiLLMService()
 
     @classmethod

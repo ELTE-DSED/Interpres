@@ -5,25 +5,16 @@ import os
 from typing import List, Dict, Any, Optional
 from interfaces import RAGInterface
 
-
-
-
-
-
-
 _rag_service_instance = None
 
-
-
-class HybridRAGService(RAGInterface):
+class RAGService(RAGInterface):
     """
     RAG Service that uses Modal for remote retrieval (embedding + search).
     No local chromadb dependency required.
     """
     DEFAULT_COLLECTIONS = ["latin_texts", "latin_dictionary"]
 
-    def __init__(self, persistence_path: str = "./data/chroma_db", api_keys: Dict[str, str] = None):
-        # persistence_path is ignored as we use Modal Volume
+    def __init__(self, api_keys: Dict[str, str] = None):
         # api_keys might be used if we need to pass them to Modal, but Modal handles secrets mostly.
         pass
         
@@ -66,14 +57,7 @@ def get_rag_service(model_id: str = "chromadb", api_keys: Dict[str, str] = None)
     global _rag_service_instance
     
     if model_id == "chromadb":
-        os.makedirs("./data/chroma_db", exist_ok=True)
-        # Use Hybrid service if we are in "hybrid" mode?
-        # For now, since user wants "Everything in local must be GPU-free",
-        # we ALWAYS use HybridRAGService for 'chromadb' model because it uses Modal for embedding.
-        # Unless we want to support Gemini Embedding API locally?
-        # User said "We only expose RAG to Modal" (implying remote embedding).
-        # So using HybridRAGService is the correct default for "chromadb" now.
-        return HybridRAGService(api_keys=api_keys)
+        return RAGService(api_keys=api_keys)
     
     raise ValueError(f"RAG model '{model_id}' not supported")
 

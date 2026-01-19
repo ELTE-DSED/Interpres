@@ -17,7 +17,7 @@ from .correction_services import (
 )
 
 from .rag_services import (
-    HybridRAGService,
+    RAGService,
     get_rag_service,
 )
 
@@ -40,7 +40,7 @@ __all__ = [
     "SkipCorrectionService",
     "get_correction_service",
     # RAG
-    "HybridRAGService",
+    "RAGService",
     "get_rag_service",
     # LLM
     "GeminiLLMService",
