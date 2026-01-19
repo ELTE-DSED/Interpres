@@ -1,9 +1,12 @@
 """
 Utility endpoints (health check, file serving).
 """
+
+from pathlib import Path
+
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
-from pathlib import Path
+
 from db import UPLOADS_DIR
 
 router = APIRouter()
@@ -21,8 +24,8 @@ async def serve_uploaded_image(filename: str):
     # Sanitize filename to prevent directory traversal
     safe_filename = Path(filename).name
     filepath = UPLOADS_DIR / safe_filename
-    
+
     if not filepath.exists():
         raise HTTPException(status_code=404, detail="Image not found")
-    
+
     return FileResponse(filepath)

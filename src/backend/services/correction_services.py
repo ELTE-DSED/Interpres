@@ -1,11 +1,13 @@
 """
 Correction Service implementations.
 """
+
 from interfaces import CorrectionInterface
 
 
 class SkipCorrectionService(CorrectionInterface):
     """Skip correction - pass through text unchanged."""
+
     async def correct_text(self, text_input: str) -> str:
         return text_input
 

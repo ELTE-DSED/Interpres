@@ -1,5 +1,6 @@
-import modal
 import sys
+
+import modal
 
 # Define a persistent volume for ChromaDB data
 # This ensures data persists across redeploys and executions
@@ -13,9 +14,7 @@ image = (
     .apt_install("libgl1", "libglib2.0-0", "git", "poppler-utils")
     # Install PyTorch with CUDA 11.8 (must match PaddlePaddle's CUDA version)
     .uv_pip_install(
-        "torch==2.0.1+cu118",
-        "torchvision==0.15.2+cu118",
-        index_url="https://download.pytorch.org/whl/cu118"
+        "torch==2.0.1+cu118", "torchvision==0.15.2+cu118", index_url="https://download.pytorch.org/whl/cu118"
     )
     # Install PaddlePaddle GPU with CUDA 11.8
     .uv_pip_install("paddlepaddle-gpu==3.2.0", index_url="https://www.paddlepaddle.org.cn/packages/stable/cu118/")
@@ -33,9 +32,9 @@ image = (
     )
     # Add local code files (mounted at runtime, fast rebuilds)
     .add_local_dir(
-        "src/backend", 
+        "src/backend",
         remote_path="/root/src/backend",
-        ignore=["**/.venv", "**__pycache__", "**/.egg-info", "**/uv.lock"]
+        ignore=["**/.venv", "**__pycache__", "**/.egg-info", "**/uv.lock"],
     )
     # No need to mount local data dir anymore, we use Volume
 )
@@ -50,55 +49,55 @@ app = modal.App("interpres-backend", image=image)
     scaledown_window=300,  # Keep container warm for 5 minutes
 )
 class PaddleOCRService:
-
     @modal.enter()
     def setup(self):
         """Pre-load PaddleOCR model."""
-        import sys
         if "/root/src/backend" not in sys.path:
             sys.path.insert(0, "/root/src/backend")
-        
+
         print("🚀 Pre-loading PaddleOCR...")
         from paddleocr import PaddleOCR
+
         self.paddle_ocr = PaddleOCR(
-            ocr_version="PP-OCRv5", 
-            lang='la',
-            device='gpu',
+            ocr_version="PP-OCRv5",
+            lang="la",
+            device="gpu",
             # Disable extra preprocessing for single-line manuscript images
             use_doc_orientation_classify=False,
             use_doc_unwarping=False,
             use_textline_orientation=False,
         )
         print("PaddleOCR loaded and ready!")
-    
+
     @modal.method()
     def ocr(self, image_data: bytes) -> str:
         """
         Run PaddleOCR on an image.
         Returns extracted text only.
         """
-        from PIL import Image
         import io
+
         import numpy as np
-        
+        from PIL import Image
+
         # Assume input is bytes
         try:
             image = Image.open(io.BytesIO(image_data)).convert("RGB")
             img_array = np.array(image)
         except Exception:
             return "[PaddleOCR] Invalid image input"
-        
+
         try:
             # Run OCR with numpy array
             result = self.paddle_ocr.predict(img_array)
             all_text = []
-            
+
             for res in result:
-                all_text.extend(res.get('rec_texts', ''))
-                    
+                all_text.extend(res.get("rec_texts", ""))
+
             # Join all detected text lines
             return " ".join(all_text)
-            
+
         except Exception as e:
             print(f"[PaddleOCR] Error: {e}")
             return ""
@@ -116,59 +115,50 @@ class EmbeddingProcessor:
     Class-based Modal function with SentenceTransformer pre-loading.
     Model is loaded once when container starts via @modal.enter().
     """
-    
+
     MODEL_NAME = "all-MiniLM-L6-v2"
     # Other choice: https://huggingface.co/silencesys/paraphrase-xlm-r-multilingual-v1-fine-tuned-for-medieval-latin/discussions
-    
+
     @modal.enter()
     def setup(self):
         """Pre-load SentenceTransformer model."""
-        import sys
         if "/root/src/backend" not in sys.path:
             sys.path.insert(0, "/root/src/backend")
-        
+
         print("🚀 Pre-loading SentenceTransformer...")
         from sentence_transformers import SentenceTransformer
+
         self.model = SentenceTransformer(self.MODEL_NAME)
         print("SentenceTransformer loaded!")
-    
+
     @modal.method()
-    def embed_document(
-        self,
-        document_text: str,
-        document_id: str,
-        chunk_size: int = 500,
-        metadata: dict = None
-    ):
+    def embed_document(self, document_text: str, document_id: str, chunk_size: int = 500, metadata: dict = None):
         """Embed a document and save to ChromaDB volume."""
-        import sys
         if "/root/src/backend" not in sys.path:
             sys.path.insert(0, "/root/src/backend")
-            
-        from utils.text_processing import chunk_text
+
         import chromadb
-        
+
+        from utils.text_processing import chunk_text
+
         print(f"Embedding document {document_id}...")
-        
+
         chunks = chunk_text(document_text, chunk_size=chunk_size)
         if not chunks:
             return {"status": "complete", "chunk_count": 0}
-        
+
         chunk_texts = [c["text"] for c in chunks]
         embeddings = self.model.encode(chunk_texts).tolist()
-        
+
         persistence_path = "/data/chroma_db"
         client = chromadb.PersistentClient(path=persistence_path)
-        
+
         if not metadata or "chroma_collection_name" not in metadata:
             raise ValueError("Missing chroma_collection_name in metadata")
-            
+
         collection_name = metadata["chroma_collection_name"]
-        collection = client.get_or_create_collection(
-            name=collection_name,
-            metadata={"hnsw:space": "cosine"}
-        )
-        
+        collection = client.get_or_create_collection(name=collection_name, metadata={"hnsw:space": "cosine"})
+
         ids = [f"{document_id}_{i}" for i in range(len(chunks))]
         metadatas = []
         for i in range(len(chunks)):
@@ -176,28 +166,19 @@ class EmbeddingProcessor:
                 "document_id": document_id,
                 "chunk_index": i,
                 "start_char": chunks[i]["start_char"],
-                "embedding_model": self.MODEL_NAME
+                "embedding_model": self.MODEL_NAME,
             }
             if metadata:
                 meta.update({k: v for k, v in metadata.items() if k != "chroma_collection_name"})
             metadatas.append(meta)
-            
-        collection.add(
-            ids=ids,
-            embeddings=embeddings,
-            documents=chunk_texts,
-            metadatas=metadatas
-        )
-        
+
+        collection.add(ids=ids, embeddings=embeddings, documents=chunk_texts, metadatas=metadatas)
+
         volume.commit()
         print("Document embedded and saved!")
-        
-        return {
-            "status": "complete",
-            "chunk_count": len(chunks),
-            "model": self.MODEL_NAME
-        }
-    
+
+        return {"status": "complete", "chunk_count": len(chunks), "model": self.MODEL_NAME}
+
     @modal.method()
     def embed_text(self, text: str) -> list:
         """
@@ -205,43 +186,36 @@ class EmbeddingProcessor:
         Returns embedding vector for use by local pipeline.
         """
         return self.model.encode([text]).tolist()[0]
-    
+
     @modal.method()
-    def retrieve_context(
-        self,
-        query: str,
-        collection_names: list,
-        limit: int = 5
-    ):
+    def retrieve_context(self, query: str, collection_names: list, limit: int = 5):
         """Retrieve context from ChromaDB using pre-loaded model."""
         import chromadb
-        
+
         query_embedding = self.model.encode([query]).tolist()[0]
         client = chromadb.PersistentClient(path="/data/chroma_db")
-        
+
         all_results = []
         for col_name in collection_names:
             try:
                 collection = client.get_collection(col_name)
                 results = collection.query(
-                    query_embeddings=[query_embedding],
-                    n_results=limit,
-                    include=["documents", "metadatas", "distances"]
+                    query_embeddings=[query_embedding], n_results=limit, include=["documents", "metadatas", "distances"]
                 )
-                
-                if results and results['documents']:
-                    docs = results['documents'][0]
-                    metadatas = results['metadatas'][0]
+
+                if results and results["documents"]:
+                    docs = results["documents"][0]
+                    metadatas = results["metadatas"][0]
                     for i, doc in enumerate(docs):
                         source = metadatas[i].get("source", "Unknown") if metadatas[i] else "Unknown"
-                        if col_name == "latin_dictionary": 
-                            formatted = f"**[Dictionary]** {doc}" 
-                        else: 
+                        if col_name == "latin_dictionary":
+                            formatted = f"**[Dictionary]** {doc}"
+                        else:
                             formatted = f"**[Source: {source}]** {doc}"
                         all_results.append(formatted)
             except Exception:
                 continue
-                
+
         return all_results
 
 
@@ -252,7 +226,7 @@ def segment_image_with_kraken(image):
     Returns list of cropped line images or [image] on failure.
     """
     try:
-        from kraken import pageseg, binarization
+        from kraken import binarization, pageseg
 
         # 1. Grayscale
         gray = image.convert("L")
@@ -294,38 +268,39 @@ def segment_image_with_kraken(image):
 )
 class TrOCRTridisService:
     """TrOCR Tridis Service."""
-    
+
     @modal.enter()
     def setup(self):
-        import sys
         if "/root/src/backend" not in sys.path:
             sys.path.insert(0, "/root/src/backend")
-            
+
         import torch
-        from transformers import TrOCRProcessor, VisionEncoderDecoderModel
-        from safetensors.torch import load_file
-        from huggingface_hub import hf_hub_download
         import torch.nn as nn
-        
+        from huggingface_hub import hf_hub_download
+        from safetensors.torch import load_file
+        from transformers import TrOCRProcessor, VisionEncoderDecoderModel
+
         self.device = "cuda" if torch.cuda.is_available() else "cpu"
         self.processor = TrOCRProcessor.from_pretrained("magistermilitum/tridis_v2_HTR_historical_manuscripts")
         self.model = VisionEncoderDecoderModel.from_pretrained("microsoft/trocr-large-handwritten")
-        
+
         try:
-            safetensors_path = hf_hub_download(repo_id="magistermilitum/tridis_v2_HTR_historical_manuscripts", filename="model.safetensors")
+            safetensors_path = hf_hub_download(
+                repo_id="magistermilitum/tridis_v2_HTR_historical_manuscripts", filename="model.safetensors"
+            )
             state_dict = load_file(safetensors_path)
-            
+
             # Configure vocab
             vocab_size = self.processor.tokenizer.vocab_size
             self.model.config.decoder.vocab_size = vocab_size
             self.model.config.vocab_size = vocab_size
             self.model.decoder.output_projection = nn.Linear(1024, vocab_size)
             self.model.decoder.embed_tokens = nn.Embedding(vocab_size, 1024, padding_idx=1)
-            
+
             self.model.config.decoder_start_token_id = self.processor.tokenizer.cls_token_id
             self.model.config.pad_token_id = self.processor.tokenizer.pad_token_id
             self.model.config.eos_token_id = self.processor.tokenizer.sep_token_id
-            
+
             self.model.load_state_dict(state_dict)
             self.model.to(self.device).eval()
             print("Tridis model loaded!")
@@ -334,13 +309,14 @@ class TrOCRTridisService:
 
     @modal.method()
     def ocr(self, image_data: bytes) -> str:
-        from PIL import Image
         import io
+
         import torch
-        
+        from PIL import Image
+
         image = Image.open(io.BytesIO(image_data)).convert("RGB")
         lines = segment_image_with_kraken(image)
-        
+
         results = []
         for line in lines:
             pixel_values = self.processor(images=line, return_tensors="pt").pixel_values.to(self.device)
@@ -349,7 +325,7 @@ class TrOCRTridisService:
             text = self.processor.batch_decode(generated_ids, skip_special_tokens=True)[0]
             if text.strip():
                 results.append(text.strip())
-                
+
         return " ".join(results)
 
 
@@ -360,19 +336,17 @@ class TrOCRTridisService:
 )
 class TrOCRMedievalService:
     """TrOCR Medieval Service."""
-    
+
     @modal.enter()
     def setup(self):
-        import sys
         if "/root/src/backend" not in sys.path:
             sys.path.insert(0, "/root/src/backend")
-            
+
         import torch
-        from transformers import TrOCRProcessor, VisionEncoderDecoderModel
-        
+
         self.device = "cuda" if torch.cuda.is_available() else "cpu"
         print(f"Setting up TrOCRMedievalService on {self.device}...")
-        
+
         # Initial load (default to base)
         self.loaded_model_id = "trocr-medieval-base"
         self._load_model(self.loaded_model_id)
@@ -380,6 +354,7 @@ class TrOCRMedievalService:
     def _load_model(self, model_id: str):
         """Helper to load/swap text model."""
         from transformers import TrOCRProcessor, VisionEncoderDecoderModel
+
         print(f"Loading model: {model_id}...")
         repo_id = f"medieval-data/{model_id}"
         try:
@@ -397,18 +372,19 @@ class TrOCRMedievalService:
 
     @modal.method()
     def ocr(self, image_data: bytes, model_id: str = "trocr-medieval-base") -> str:
-        from PIL import Image
         import io
+
         import torch
-        
+        from PIL import Image
+
         # Check if we need to swap models
         if model_id != self.loaded_model_id:
             print(f"Swapping model from {self.loaded_model_id} to {model_id}")
             self._load_model(model_id)
-        
+
         image = Image.open(io.BytesIO(image_data)).convert("RGB")
         lines = segment_image_with_kraken(image)
-        
+
         results = []
         for line in lines:
             pixel_values = self.processor(images=line, return_tensors="pt").pixel_values.to(self.device)
@@ -417,7 +393,7 @@ class TrOCRMedievalService:
             text = self.processor.batch_decode(generated_ids, skip_special_tokens=True)[0]
             if text.strip():
                 results.append(text.strip())
-                
+
         return " ".join(results)
 
 
@@ -428,50 +404,60 @@ class TrOCRMedievalService:
 )
 class Qwen2VLService:
     """Qwen2-VL Service."""
-    
+
     @modal.enter()
     def setup(self):
         import torch
-        from transformers import Qwen2VLForConditionalGeneration, AutoProcessor
-        
+        from transformers import AutoProcessor, Qwen2VLForConditionalGeneration
+
         self.model = Qwen2VLForConditionalGeneration.from_pretrained(
-            "medieval-data/qwen2-vl-2b-catmus",
-            torch_dtype=torch.float16,
-            device_map="auto"
+            "medieval-data/qwen2-vl-2b-catmus", torch_dtype=torch.float16, device_map="auto"
         )
         self.processor = AutoProcessor.from_pretrained("Qwen/Qwen2-VL-2B-Instruct")
         print("Qwen2-VL loaded!")
 
     @modal.method()
     def ocr(self, image_data: bytes) -> str:
-        from PIL import Image
-        import io
         import base64
-        from qwen_vl_utils import process_vision_info
+        import io
+
         import torch
-        
+        from PIL import Image
+        from qwen_vl_utils import process_vision_info
+
         # Convert to base64 via PIL to ensure clean JPEG format
         image = Image.open(io.BytesIO(image_data)).convert("RGB")
         buffered = io.BytesIO()
         image.save(buffered, format="JPEG")
         img_str = base64.b64encode(buffered.getvalue()).decode("utf-8")
         image_url = f"data:image/jpeg;base64,{img_str}"
-        
-        messages = [{
-            "role": "user", 
-            "content": [{"type": "image", "image": image_url}, {"type": "text", "text": "Convert this image to text."}]
-        }]
-        
+
+        messages = [
+            {
+                "role": "user",
+                "content": [
+                    {"type": "image", "image": image_url},
+                    {"type": "text", "text": "Convert this image to text."},
+                ],
+            }
+        ]
+
         text = self.processor.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
         image_inputs, video_inputs = process_vision_info(messages)
-        
-        inputs = self.processor(text=[text], images=image_inputs, videos=video_inputs, padding=True, return_tensors="pt")
+
+        inputs = self.processor(
+            text=[text], images=image_inputs, videos=video_inputs, padding=True, return_tensors="pt"
+        )
         inputs = inputs.to(self.model.device)
-        
+
         with torch.no_grad():
             generated_ids = self.model.generate(**inputs, max_new_tokens=512, do_sample=False)
-            
-        generated_ids_trimmed = [out_ids[len(in_ids):] for in_ids, out_ids in zip(inputs.input_ids, generated_ids)]
-        output = self.processor.batch_decode(generated_ids_trimmed, skip_special_tokens=True, clean_up_tokenization_spaces=False)
-        
+
+        generated_ids_trimmed = [
+            out_ids[len(in_ids) :] for in_ids, out_ids in zip(inputs.input_ids, generated_ids, strict=False)
+        ]
+        output = self.processor.batch_decode(
+            generated_ids_trimmed, skip_special_tokens=True, clean_up_tokenization_spaces=False
+        )
+
         return output[0] if output else ""
