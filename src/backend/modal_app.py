@@ -23,12 +23,12 @@ image = (
     # Install remaining Python packages
     .uv_pip_install(
         "transformers>=4.35.0",
-        "safetensors>=0.4.0",
-        "huggingface-hub>=0.19.0",
-        "qwen-vl-utils>=0.0.2",
-        "kraken>=5.0.0",
-        "chromadb>=1.4.0",
-        "sentence-transformers>=5.2.0",
+        "accelerate",
+        "huggingface-hub",
+        "qwen-vl-utils",
+        "chromadb",
+        "sentence-transformers",
+        "kraken",
         "google-genai",
     )
     # Add local code files (mounted at runtime, fast rebuilds)
@@ -49,15 +49,8 @@ app = modal.App("interpres-backend", image=image)
     timeout=600,
     scaledown_window=300,  # Keep container warm for 5 minutes
 )
-class OCRService:
-    """
-    OCR service with model pre-loading.
-    Exposes individual OCR methods for remote execution.
-    Pipeline orchestration stays local.
-    """
+class PaddleOCRService:
 
-    from typing import Any
-    
     @modal.enter()
     def setup(self):
         """Pre-load PaddleOCR model."""
@@ -76,7 +69,7 @@ class OCRService:
             use_doc_unwarping=False,
             use_textline_orientation=False,
         )
-        print("✅ PaddleOCR loaded and ready!")
+        print("PaddleOCR loaded and ready!")
     
     @modal.method()
     def ocr(self, image_data: bytes) -> str:
@@ -88,13 +81,12 @@ class OCRService:
         import io
         import numpy as np
         
-        
         # Assume input is bytes
         try:
             image = Image.open(io.BytesIO(image_data)).convert("RGB")
             img_array = np.array(image)
         except Exception:
-             return "[PaddleOCR] Invalid image input"
+            return "[PaddleOCR] Invalid image input"
         
         try:
             # Run OCR with numpy array
@@ -126,6 +118,7 @@ class EmbeddingProcessor:
     """
     
     MODEL_NAME = "all-MiniLM-L6-v2"
+    # Other choice: https://huggingface.co/silencesys/paraphrase-xlm-r-multilingual-v1-fine-tuned-for-medieval-latin/discussions
     
     @modal.enter()
     def setup(self):
@@ -137,7 +130,7 @@ class EmbeddingProcessor:
         print("🚀 Pre-loading SentenceTransformer...")
         from sentence_transformers import SentenceTransformer
         self.model = SentenceTransformer(self.MODEL_NAME)
-        print("✅ SentenceTransformer loaded!")
+        print("SentenceTransformer loaded!")
     
     @modal.method()
     def embed_document(
@@ -197,7 +190,7 @@ class EmbeddingProcessor:
         )
         
         volume.commit()
-        print("✅ Document embedded and saved!")
+        print("Document embedded and saved!")
         
         return {
             "status": "complete",
@@ -252,54 +245,49 @@ class EmbeddingProcessor:
         return all_results
 
 
-
 def segment_image_with_kraken(image):
-    """Segment image using Kraken (subprocess). Helper for TrOCR services."""
-    import tempfile
-    import subprocess
-    import json
-    import os
-    
+    """
+    Segment image using Kraken 6.x (Python API).
+    Helper for TrOCR services.
+    Returns list of cropped line images or [image] on failure.
+    """
     try:
-        with tempfile.TemporaryDirectory() as temp_dir:
-            temp_image_path = os.path.join(temp_dir, "input.png")
-            image.save(temp_image_path)
-            
-            segmentation_path = os.path.join(temp_dir, "segmentation.json")
-            # Ensure kraken is in path
-            result = subprocess.run(
-                ["kraken", "-i", temp_image_path, segmentation_path, "segment", "-bl"],
-                capture_output=True,
-                text=True,
-                timeout=60
-            )
-            
-            if result.returncode != 0:
-                print(f"[Kraken] Segmentation warning: {result.stderr}")
-                return [image]
-            
-            with open(segmentation_path, "r", encoding="utf-8") as f:
-                data = json.load(f)
-            
-            lines = data.get("lines", [])
-            if not lines: return [image]
-            
-            line_images = []
-            for line in lines:
-                coords = line.get("boundary", [])
-                if not coords: continue
-                x_c = [p[0] for p in coords]
-                y_c = [p[1] for p in coords]
-                line_images.append(image.crop((min(x_c), min(y_c), max(x_c), max(y_c))))
-            
-            return line_images if line_images else [image]
+        from kraken import pageseg, binarization
+
+        # 1. Grayscale
+        gray = image.convert("L")
+        # 2. Binarize
+        binary = binarization.nlbin(gray)
+        # 3. Segment
+        seg = pageseg.segment(binary)
+
+        if not seg.lines:
+            return [image]
+
+        line_images = []
+        for line in seg.lines:
+            # Case 1: BBoxLine (most common in Kraken 6.x)
+            if hasattr(line, "bbox") and line.bbox:
+                x0, y0, x1, y1 = line.bbox
+            # Case 2: Polygon Line
+            elif hasattr(line, "boundary") and line.boundary:
+                x_coords = [p[0] for p in line.boundary]
+                y_coords = [p[1] for p in line.boundary]
+                x0, y0, x1, y1 = min(x_coords), min(y_coords), max(x_coords), max(y_coords)
+            else:
+                continue
+
+            cropped = image.crop((int(x0), int(y0), int(x1), int(y1)))
+            line_images.append(cropped)
+
+        return line_images if line_images else [image]
+
     except Exception as e:
         print(f"[Kraken] Error: {e}")
         return [image]
 
 
 @app.cls(
-    secrets=[modal.Secret.from_dotenv(path="src/backend/.env")],
     gpu="T4",
     timeout=600,
     scaledown_window=300,
@@ -320,8 +308,6 @@ class TrOCRTridisService:
         import torch.nn as nn
         
         self.device = "cuda" if torch.cuda.is_available() else "cpu"
-        print(f"🚀 Setting up TrOCRTridisService on {self.device}...")
-        
         self.processor = TrOCRProcessor.from_pretrained("magistermilitum/tridis_v2_HTR_historical_manuscripts")
         self.model = VisionEncoderDecoderModel.from_pretrained("microsoft/trocr-large-handwritten")
         
@@ -342,9 +328,9 @@ class TrOCRTridisService:
             
             self.model.load_state_dict(state_dict)
             self.model.to(self.device).eval()
-            print("✅ Tridis model loaded!")
+            print("Tridis model loaded!")
         except Exception as e:
-            print(f"❌ Failed to load Tridis weights: {e}")
+            print(f"Failed to load Tridis weights: {e}")
 
     @modal.method()
     def ocr(self, image_data: bytes) -> str:
@@ -364,11 +350,10 @@ class TrOCRTridisService:
             if text.strip():
                 results.append(text.strip())
                 
-        return "\\n".join(results)
+        return " ".join(results)
 
 
 @app.cls(
-    secrets=[modal.Secret.from_dotenv(path="src/backend/.env")],
     gpu="T4",
     timeout=600,
     scaledown_window=300,
@@ -386,18 +371,40 @@ class TrOCRMedievalService:
         from transformers import TrOCRProcessor, VisionEncoderDecoderModel
         
         self.device = "cuda" if torch.cuda.is_available() else "cpu"
-        print(f"🚀 Setting up TrOCRMedievalService on {self.device}...")
+        print(f"Setting up TrOCRMedievalService on {self.device}...")
         
-        self.processor = TrOCRProcessor.from_pretrained("medieval-data/trocr-medieval-base")
-        self.model = VisionEncoderDecoderModel.from_pretrained("medieval-data/trocr-medieval-base")
-        self.model.to(self.device).eval()
-        print("✅ Medieval model loaded!")
+        # Initial load (default to base)
+        self.loaded_model_id = "trocr-medieval-base"
+        self._load_model(self.loaded_model_id)
+
+    def _load_model(self, model_id: str):
+        """Helper to load/swap text model."""
+        from transformers import TrOCRProcessor, VisionEncoderDecoderModel
+        print(f"Loading model: {model_id}...")
+        repo_id = f"medieval-data/{model_id}"
+        try:
+            self.processor = TrOCRProcessor.from_pretrained(repo_id)
+            self.model = VisionEncoderDecoderModel.from_pretrained(repo_id)
+            self.model.to(self.device).eval()
+            self.loaded_model_id = model_id
+            print(f"Loaded {model_id}")
+        except Exception as e:
+            print(f"Failed to load {model_id}: {e}")
+            # Fallback to base if failed and not already base
+            if model_id != "trocr-medieval-base":
+                print("Falling back to base model...")
+                self._load_model("trocr-medieval-base")
 
     @modal.method()
-    def ocr(self, image_data: bytes) -> str:
+    def ocr(self, image_data: bytes, model_id: str = "trocr-medieval-base") -> str:
         from PIL import Image
         import io
         import torch
+        
+        # Check if we need to swap models
+        if model_id != self.loaded_model_id:
+            print(f"Swapping model from {self.loaded_model_id} to {model_id}")
+            self._load_model(model_id)
         
         image = Image.open(io.BytesIO(image_data)).convert("RGB")
         lines = segment_image_with_kraken(image)
@@ -411,13 +418,13 @@ class TrOCRMedievalService:
             if text.strip():
                 results.append(text.strip())
                 
-        return "\\n".join(results)
+        return " ".join(results)
 
 
 @app.cls(
-    secrets=[modal.Secret.from_dotenv(path="src/backend/.env")],
-    gpu="T4", # Qwen2-VL 2B runs on T4
+    gpu="T4",
     timeout=600,
+    scaledown_window=300,
 )
 class Qwen2VLService:
     """Qwen2-VL Service."""
@@ -427,29 +434,32 @@ class Qwen2VLService:
         import torch
         from transformers import Qwen2VLForConditionalGeneration, AutoProcessor
         
-        self.device = "cuda"
-        print(f"🚀 Setting up Qwen2VLService on {self.device}...")
-        
         self.model = Qwen2VLForConditionalGeneration.from_pretrained(
             "medieval-data/qwen2-vl-2b-catmus",
             torch_dtype=torch.float16,
             device_map="auto"
         )
         self.processor = AutoProcessor.from_pretrained("Qwen/Qwen2-VL-2B-Instruct")
-        print("✅ Qwen2-VL loaded!")
+        print("Qwen2-VL loaded!")
 
     @modal.method()
     def ocr(self, image_data: bytes) -> str:
         from PIL import Image
         import io
+        import base64
         from qwen_vl_utils import process_vision_info
         import torch
         
+        # Convert to base64 via PIL to ensure clean JPEG format
         image = Image.open(io.BytesIO(image_data)).convert("RGB")
+        buffered = io.BytesIO()
+        image.save(buffered, format="JPEG")
+        img_str = base64.b64encode(buffered.getvalue()).decode("utf-8")
+        image_url = f"data:image/jpeg;base64,{img_str}"
         
         messages = [{
             "role": "user", 
-            "content": [{"type": "image", "image": image}, {"type": "text", "text": "Convert this image to text."}]
+            "content": [{"type": "image", "image": image_url}, {"type": "text", "text": "Convert this image to text."}]
         }]
         
         text = self.processor.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
