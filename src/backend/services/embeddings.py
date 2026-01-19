@@ -1,25 +1,16 @@
 import os
 import time
 from typing import List, Optional
+from google import genai
 from .gemini_base import BaseGeminiService
 
-# Try importing new client
-try:
-    from google import genai
-except ImportError:
-    genai = None
-
-import google.generativeai as genai_old
 
 class EmbeddingService(BaseGeminiService):
+    """Embedding service using new google-genai SDK."""
+    
     def __init__(self, api_key: Optional[str] = None, model_name: str = "models/gemini-embedding-001"):
         super().__init__(api_key)
         self.model_name = model_name
-        # We can initialize a client here if desired
-        if self.api_key and genai:
-             self.client = genai.Client(api_key=self.api_key)
-        else:
-             self.client = None
 
     def embed_documents(self, texts: List[str]) -> List[List[float]]:
         """
@@ -28,37 +19,25 @@ class EmbeddingService(BaseGeminiService):
         if not texts:
             return []
         
+        if not self.client:
+            raise ValueError("GOOGLE_API_KEY/GEMINI_API_KEY not set")
+        
         embeddings = []
         for text in texts:
             try:
-                # Use new client if available and key set
-                if self.client:
-                    result = self.client.models.embed_content(
-                        model=self.model_name,
-                        contents=text,
-                    )
-                    
-                    # Based on Vertex AI docs / new SDK:
-                    # result.embeddings[0].values
-                    if hasattr(result, 'embeddings') and result.embeddings:
-                         embeddings.append(result.embeddings[0].values)
-                    elif hasattr(result, 'embedding'):
-                         embeddings.append(result.embedding)
-                    else:
-                         embeddings.append([])
-                else:
-                    # Fallback to configuring global (Not thread safe but fallback)
-                    if self.api_key:
-                        genai_old.configure(api_key=self.api_key)
-                    
-                    result = genai_old.embed_content(
-                        model=self.model_name,
-                        content=text,
-                        task_type="retrieval_document"
-                    )
-                    embeddings.append(result['embedding'])
+                result = self.client.models.embed_content(
+                    model=self.model_name,
+                    contents=text,
+                )
                 
-                time.sleep(0.05) 
+                if hasattr(result, 'embeddings') and result.embeddings:
+                    embeddings.append(result.embeddings[0].values)
+                elif hasattr(result, 'embedding'):
+                    embeddings.append(result.embedding)
+                else:
+                    embeddings.append([])
+                
+                time.sleep(0.05)  # Rate limiting
             except Exception as e:
                 print(f"Error embedding document: {e}")
                 if embeddings:
@@ -70,33 +49,23 @@ class EmbeddingService(BaseGeminiService):
 
     def embed_query(self, query: str) -> List[float]:
         """Embed a single query."""
-        if not self.api_key:
-             raise ValueError("GOOGLE_API_KEY/GEMINI_API_KEY not set")
+        if not self.client:
+            raise ValueError("GOOGLE_API_KEY/GEMINI_API_KEY not set")
             
         try:
-            if self.client:
-                result = self.client.models.embed_content(
-                    model=self.model_name,
-                    contents=query,
-                )
-                if hasattr(result, 'embeddings') and result.embeddings:
-                     return result.embeddings[0].values
-                elif hasattr(result, 'embedding'):
-                     return result.embedding
-                return []
-            else:
-                if self.api_key:
-                    genai_old.configure(api_key=self.api_key)
-                
-                result = genai_old.embed_content(
-                    model=self.model_name,
-                    content=query,
-                    task_type="retrieval_query"
-                )
-                return result['embedding']
+            result = self.client.models.embed_content(
+                model=self.model_name,
+                contents=query,
+            )
+            if hasattr(result, 'embeddings') and result.embeddings:
+                return result.embeddings[0].values
+            elif hasattr(result, 'embedding'):
+                return result.embedding
+            return []
         except Exception as e:
             print(f"Error embedding query: {e}")
             return []
+
 
 def get_embedding_service(api_key: Optional[str] = None, model_name: str = "models/gemini-embedding-001") -> EmbeddingService:
     """Factory returns new instance to support per-request keys and models."""

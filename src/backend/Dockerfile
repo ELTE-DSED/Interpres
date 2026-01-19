@@ -20,11 +20,18 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Install uv for fast package management
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /bin/uv
 
-# Copy project definition
-COPY pyproject.toml uv.lock ./
+# Copy workspace definition and lock file
+# Expecting build context to be project root (.)
+COPY pyproject.toml uv.lock .
+COPY src/backend/pyproject.toml src/backend/
+COPY src/backend/uv.lock src/backend/
 
 # Install dependencies using uv
 # Sync the environment to the lock file
+# Install dependencies using uv
+# Install into system python to avoid venv being overwritten by volume mount
+ENV UV_PROJECT_ENVIRONMENT="/usr/local"
+WORKDIR /app/src/backend
 RUN uv sync --frozen
 
 # Copy the rest of the application
@@ -34,4 +41,4 @@ COPY . .
 EXPOSE 8000
 
 # Default command (overridden by docker-compose)
-CMD ["/app/.venv/bin/uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]

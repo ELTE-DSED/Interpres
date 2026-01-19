@@ -4,7 +4,7 @@ Prompt gallery management endpoints.
 from fastapi import APIRouter, HTTPException, Depends
 from db import save_prompt, get_user_prompts, delete_prompt, get_prompt, update_prompt
 from .schemas import PromptCreate, PromptResponse, PromptsListResponse
-from .dependencies import verify_token, security
+from .dependencies import security, get_current_user_id
 
 router = APIRouter()
 
@@ -12,12 +12,7 @@ router = APIRouter()
 @router.get("/prompts", response_model=PromptsListResponse)
 async def list_prompts(credentials = Depends(security)):
     """Get all prompts for the authenticated user."""
-    user_id = None
-    if credentials:
-        user_data = verify_token(credentials.credentials)
-        if user_data:
-            user_id = user_data.get("sub")
-    
+    user_id = get_current_user_id(credentials)
     if not user_id:
         raise HTTPException(status_code=401, detail="Authentication required")
     
@@ -41,12 +36,7 @@ async def get_single_prompt(
     credentials = Depends(security)
 ):
     """Get a single prompt by ID."""
-    user_id = None
-    if credentials:
-        user_data = verify_token(credentials.credentials)
-        if user_data:
-            user_id = user_data.get("sub")
-    
+    user_id = get_current_user_id(credentials)
     if not user_id:
         raise HTTPException(status_code=401, detail="Authentication required")
     
@@ -68,12 +58,7 @@ async def create_prompt(
     credentials = Depends(security)
 ):
     """Create a new prompt in the user's gallery."""
-    user_id = None
-    if credentials:
-        user_data = verify_token(credentials.credentials)
-        if user_data:
-            user_id = user_data.get("sub")
-    
+    user_id = get_current_user_id(credentials)
     if not user_id:
         raise HTTPException(status_code=401, detail="Authentication required")
     
@@ -94,12 +79,7 @@ async def remove_prompt(
     credentials = Depends(security)
 ):
     """Delete a prompt from the user's gallery."""
-    user_id = None
-    if credentials:
-        user_data = verify_token(credentials.credentials)
-        if user_data:
-            user_id = user_data.get("sub")
-    
+    user_id = get_current_user_id(credentials)
     if not user_id:
         raise HTTPException(status_code=401, detail="Authentication required")
     
@@ -117,12 +97,7 @@ async def edit_prompt(
     credentials = Depends(security)
 ):
     """Update a prompt in the user's gallery."""
-    user_id = None
-    if credentials:
-        user_data = verify_token(credentials.credentials)
-        if user_data:
-            user_id = user_data.get("sub")
-    
+    user_id = get_current_user_id(credentials)
     if not user_id:
         raise HTTPException(status_code=401, detail="Authentication required")
     
