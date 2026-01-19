@@ -50,7 +50,7 @@ export default function Home() {
   const [ocrModel, setOcrModel] = useState("paddleocr");
   const [correctionModel, setCorrectionModel] = useState("skip");
   const [ragModel, setRagModel] = useState("chromadb");
-  const [llmModel, setLlmModel] = useState("local-llm");
+  const [llmModel, setLlmModel] = useState("gemini");
 
   // Model variant inputs for API models and sub-models
   const [ocrModelVariant, setOcrModelVariant] = useState("");
@@ -235,7 +235,7 @@ export default function Home() {
 
     const formData = new FormData();
     files.forEach(f => formData.append("files", f));
-    formData.append("prompt", llmModel === "skip" ? "" : prompt);
+    formData.append("prompt", prompt);
     formData.append("ocr_model", ocrModel);
     formData.append("correction_model", correctionModel);
     formData.append("rag_model", ragModel);
@@ -281,7 +281,7 @@ export default function Home() {
       return;
     }
 
-    if (llmModel !== "skip" && !prompt) {
+    if (!prompt) {
       toast.warning("Please provide a prompt for translation.");
       return;
     }
@@ -298,7 +298,7 @@ export default function Home() {
 
     const formData = new FormData();
     formData.append("image", files[0]); // Use first file
-    formData.append("prompt", llmModel === "skip" ? "" : prompt);
+    formData.append("prompt", prompt);
     formData.append("ocr_model", ocrModel);
     formData.append("correction_model", correctionModel);
     formData.append("rag_model", ragModel);
@@ -319,7 +319,7 @@ export default function Home() {
       }
 
       // Use streaming endpoint
-      const res = await fetch(`${API_URL}/pipeline/run/stream`, {
+      const res = await fetch(`${API_URL}/pipeline/run`, {
         method: "POST",
         body: formData,
         headers,
@@ -357,7 +357,7 @@ export default function Home() {
 
               // Update pipeline status and partial results based on stage
               if (event.stage === 'ocr') {
-                setPipelineStatus(prev => ({ ...prev, ocr: event.status }));
+                setPipelineStatus(prev => ({ ...prev, ocr: event.status === 'failed' ? 'error' : event.status }));
                 if (event.status === 'completed') {
                   setPartialResults(prev => ({ ...prev, ocr_text: event.result }));
                 }
@@ -368,7 +368,7 @@ export default function Home() {
                   ocr_text: (prev.ocr_text || '') + event.chunk
                 }));
               } else if (event.stage === 'correction') {
-                setPipelineStatus(prev => ({ ...prev, correction: event.status }));
+                setPipelineStatus(prev => ({ ...prev, correction: event.status === 'failed' ? 'error' : event.status }));
                 if (event.status === 'completed') {
                   setPartialResults(prev => ({ ...prev, corrected_text: event.result }));
                 }
@@ -379,7 +379,7 @@ export default function Home() {
                   corrected_text: (prev.corrected_text || '') + event.chunk
                 }));
               } else if (event.stage === 'rag') {
-                setPipelineStatus(prev => ({ ...prev, rag: event.status }));
+                setPipelineStatus(prev => ({ ...prev, rag: event.status === 'failed' ? 'error' : event.status }));
                 if (event.status === 'completed') {
                   setPartialResults(prev => ({ ...prev, rag_context: event.result }));
                 }
@@ -390,7 +390,7 @@ export default function Home() {
                   rag_context: [(prev.rag_context?.[0] || '') + event.chunk]
                 }));
               } else if (event.stage === 'llm') {
-                setPipelineStatus(prev => ({ ...prev, llm: event.status }));
+                setPipelineStatus(prev => ({ ...prev, llm: event.status === 'failed' ? 'error' : event.status }));
                 if (event.status === 'completed') {
                   setPartialResults(prev => ({ ...prev, llm_response: event.result }));
                 }
@@ -409,6 +409,17 @@ export default function Home() {
               } else if (event.stage === 'saved') {
                 // Translation saved, update result with ID
                 setResult(prev => prev ? { ...prev, translation_id: event.translation_id } : prev);
+              } else if (event.stage === 'error' || event.status === 'failed') {
+                // Handle explicit error event
+                const errorMsg = event.message || event.result || "Pipeline processing failed";
+                console.error("Pipeline error:", errorMsg);
+                toast.error(`Error: ${errorMsg}`);
+                // Update status to failed for the current stage if possible, or all remaining?
+                if (event.stage && event.stage !== 'error') {
+                  setPipelineStatus(prev => ({ ...prev, [event.stage]: 'error' }));
+                }
+                // Set loading false happens in finally block. We can break loop?
+                // But we want to consume stream to end usually. But if error, likely end of stream.
               }
             } catch (e) {
               console.error('Failed to parse SSE event:', e);
@@ -716,7 +727,7 @@ export default function Home() {
                     file={null} // Deprecated
                     setFile={() => { }} // Deprecated
                     files={files}
-                    setFiles={setFiles as any}
+                    setFiles={setFiles}
                     multiple={true} // ALWAYS TRUE
                     imageUrl={imageUrl}
                     setImageUrl={setImageUrl}
@@ -730,7 +741,7 @@ export default function Home() {
                   {/* Run Button */}
                   <button
                     onClick={token ? handleRunPipeline : handleLogin}
-                    disabled={loading || files.length === 0 || (!!token && llmModel !== "skip" && !prompt)}
+                    disabled={loading || files.length === 0 || (!!token && !prompt)}
                     className="w-full py-4 rounded-lg font-semibold transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                     style={{
                       fontFamily: 'Cinzel, serif',
@@ -819,7 +830,7 @@ export default function Home() {
                   title="RAG Retrieval"
                   stepNumber={3}
                   status={pipelineStatus.rag}
-                  output={ragModel === "skip" && (partialResults.rag_context || result) ? "(Skipped)" : (Array.isArray(partialResults.rag_context) ? partialResults.rag_context.join('\n\n') : (partialResults.rag_context || (pipelineStatus.rag === 'running' ? '...' : (Array.isArray(result?.rag_context) ? result?.rag_context.join('\n\n') : result?.rag_context))))}
+                  output={Array.isArray(partialResults.rag_context) ? partialResults.rag_context.join('\n\n') : (partialResults.rag_context || (pipelineStatus.rag === 'running' ? '...' : (Array.isArray(result?.rag_context) ? result?.rag_context.join('\n\n') : result?.rag_context)))}
                 />
                 <PipelineStage
                   title="LLM Translation"

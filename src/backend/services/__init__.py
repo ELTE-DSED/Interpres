@@ -5,7 +5,7 @@ from .ocr_services import (
     TrOCRTridisService,
     TrOCRMedievalService,
     Qwen2VLCATMuSService,
-    PaddleOCRService,
+    ModalPaddleOCRService,
     GeminiService,
     GPTService,
     get_ocr_service,
@@ -13,22 +13,17 @@ from .ocr_services import (
 
 from .correction_services import (
     SkipCorrectionService,
-    LocalCorrectionService,
-    RemoteCorrectionService,
     get_correction_service,
 )
 
 from .rag_services import (
-    PlaceholderRAGService,
-    ChromaDBRAGService,
+    HybridRAGService,
     get_rag_service,
 )
 
 from .llm_services import (
-    SkipLLMService,
     GeminiLLMService,
     OpenAILLMService,
-    LocalLLMService,
     get_llm_service,
 )
 
@@ -37,23 +32,18 @@ __all__ = [
     "TrOCRTridisService",
     "TrOCRMedievalService",
     "Qwen2VLCATMuSService",
-    "PaddleOCRService",
+    "ModalPaddleOCRService",
     "GeminiService",
     "GPTService",
     "get_ocr_service",
     # Correction
     "SkipCorrectionService",
-    "LocalCorrectionService",
-    "RemoteCorrectionService",
     "get_correction_service",
     # RAG
-    "PlaceholderRAGService",
-    "ChromaDBRAGService",
+    "HybridRAGService",
     "get_rag_service",
     # LLM
-    "SkipLLMService",
     "GeminiLLMService",
     "OpenAILLMService",
-    "LocalLLMService",
     "get_llm_service",
 ]

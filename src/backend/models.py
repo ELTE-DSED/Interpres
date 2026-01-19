@@ -98,28 +98,10 @@ CORRECTION_MODELS: Dict[str, ModelConfig] = {
         provider="local",
         description="Skip text correction step entirely"
     ),
-    "byt5-local": ModelConfig(
-        id="byt5-local",
-        name="ByT5 (Local)",
-        provider="local",
-        description="ByT5 correction model running locally"
-    ),
-    "byt5-api": ModelConfig(
-        id="byt5-api",
-        name="ByT5 (API)",
-        provider="api",
-        description="ByT5 via remote API endpoint"
-    ),
 }
 
 # Available LLM Models
 LLM_MODELS: Dict[str, ModelConfig] = {
-    "skip": ModelConfig(
-        id="skip",
-        name="Skip Translation",
-        provider="local",
-        description="Skip LLM translation (OCR only)"
-    ),
     "gemini": ModelConfig(
         id="gemini",
         name="Gemini",
@@ -140,28 +122,18 @@ LLM_MODELS: Dict[str, ModelConfig] = {
         accepts_model_input=True,
         default_model="gpt-4o-mini"
     ),
-    "local-llm": ModelConfig(
-        id="local-llm",
-        name="Local LLM",
-        provider="local",
-        description="Local LLM via Ollama or similar"
-    ),
+
 }
 
 # Available RAG Models
 RAG_MODELS: Dict[str, ModelConfig] = {
     "chromadb": ModelConfig(
         id="chromadb",
-        name="ChromaDB (Local)",
+        name="ChromaDB",
         provider="local",
         description="Local vector RAG with BGE-M3"
     ),
-    "skip": ModelConfig(
-        id="skip",
-        name="Skip RAG",
-        provider="local",
-        description="Skip context retrieval"
-    ),
+
 }
 
 def get_available_models() -> Dict[str, List[dict]]:
