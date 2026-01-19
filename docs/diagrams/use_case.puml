@@ -54,12 +54,8 @@ rectangle "Interpres System" {
 }
 
 ' Guest capabilities
-Guest --> UC12
-Guest --> UC13
-Guest --> UC8
-Guest --> UC9
-Guest --> UC10
-Guest --> UC11
+' Guest capabilities
+Guest --> UC1
 Guest --> UC25
 Guest --> UC26
 
@@ -103,7 +99,7 @@ UC24 ..> UC22 : <<uses>>
 
 note right of UC12
   Core functionality available
-  to all users (guest and auth)
+  to Authenticated Users only
 end note
 
 note right of UC15

@@ -3,11 +3,9 @@
 [*] --> GuestMode
 
 state "Guest Mode" as GuestMode {
-  state "Limited Features" as Limited
-  Limited : Can process images
-  Limited : Cannot save results
-  Limited : No API keys
-  Limited : No history
+  state "Restricted Access" as Restricted
+  Restricted : Must Login to access features
+  Restricted : Landing Page & Pipeline Preview Page only
 }
 
 state "Authenticating" as Authenticating
@@ -35,14 +33,14 @@ Authenticated --> GuestMode : Logout
 Authenticated --> GuestMode : Token expired
 Authenticated --> Authenticated : Using features
 
-note right of TokenGeneration
+note bottom of TokenGeneration
   JWT token created with:
   - user_id
   - email
   - 7-day expiry
 end note
 
-note right of Authenticated
+note bottom of Authenticated
   Protected routes require
   valid JWT in Authorization
   header
