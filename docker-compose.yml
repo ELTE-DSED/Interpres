@@ -1,15 +1,6 @@
 version: "3.8"
 
 services:
-  redis:
-    image: redis:7-alpine
-    ports:
-      - "6379:6379"
-    volumes:
-      - redis_data:/data
-    networks:
-      - interpres-network
-
   postgres:
     image: postgres:15-alpine
     environment:
@@ -38,37 +29,38 @@ services:
       - postgres
 
   backend:
+    platform: linux/amd64
     build:
-      context: ./src/backend
+      context: .
+      dockerfile: ./src/backend/Dockerfile
     ports:
       - "8000:8000"
     volumes:
       - ./src/backend:/app
       - ./data:/app/data # Shared ChromaDB volume
+    env_file:
+      - ./src/backend/.env
     environment:
       - DATABASE_URL=postgresql://interpres:interpres_secret@postgres:5432/interpres
-      - REDIS_URL=redis://redis:6379/0
+
       - CHROMA_DB_PATH=/app/data/chroma_db
     depends_on:
       - postgres
-      - redis
+
     networks:
       - interpres-network
 
-  worker:
+  frontend:
     build:
-      context: ./src/backend
-    command: celery -A tasks worker --loglevel=info
-    volumes:
-      - ./src/backend:/app
-      - ./data:/app/data # Shared ChromaDB volume
+      context: ./src/frontend
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
     environment:
-      - DATABASE_URL=postgresql://interpres:interpres_secret@postgres:5432/interpres
-      - REDIS_URL=redis://redis:6379/0
-      - CHROMA_DB_PATH=/app/data/chroma_db
+      # Browser usually accesses via localhost:8000
+      - NEXT_PUBLIC_API_URL=http://localhost:8000
     depends_on:
-      - postgres
-      - redis
+      - backend
     networks:
       - interpres-network
 
@@ -77,5 +69,4 @@ networks:
     driver: bridge
 
 volumes:
-  redis_data:
   postgres_data:
