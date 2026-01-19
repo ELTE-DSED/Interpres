@@ -11,7 +11,7 @@ interface ApiKeyItem {
     created_at: string;
 }
 
-const API_URL = "http://localhost:8001";
+const API_URL = "http://localhost:8000";
 
 const PROVIDERS = [
     { id: "gemini", name: "Google Gemini", description: "For LLM and OCR" },

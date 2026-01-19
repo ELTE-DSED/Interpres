@@ -16,7 +16,7 @@ interface Collection {
     chroma_collection_name: string;
 }
 
-const API_URL = "http://localhost:8001";
+const API_URL = "http://localhost:8000";
 
 export default function LibraryPage() {
     const router = useRouter();
@@ -28,7 +28,7 @@ export default function LibraryPage() {
     // New Collection Form State
     const [newCollectionName, setNewCollectionName] = useState("");
     const [newCollectionDescription, setNewCollectionDescription] = useState("");
-    const [newCollectionModel, setNewCollectionModel] = useState("models/gemini-embedding-001");
+
     const [isCreating, setIsCreating] = useState(false);
 
     // ...
@@ -80,7 +80,7 @@ export default function LibraryPage() {
                 body: JSON.stringify({
                     name: newCollectionName,
                     description: newCollectionDescription,
-                    embedding_model: newCollectionModel,
+
                 }),
             });
 
@@ -89,7 +89,7 @@ export default function LibraryPage() {
             // Reset form
             setNewCollectionName("");
             setNewCollectionDescription("");
-            setNewCollectionModel("models/gemini-embedding-001");
+
             setIsCreateModalOpen(false);
             fetchCollections();
             toast.success("Collection created successfully");
@@ -238,23 +238,7 @@ export default function LibraryPage() {
                                     />
                                 </div>
 
-                                <div className="mb-4">
-                                    <label className="block text-sm text-[var(--parchment-dark)] mb-1">
-                                        Embedding Model
-                                    </label>
-                                    <select
-                                        value={newCollectionModel}
-                                        onChange={(e) => setNewCollectionModel(e.target.value)}
-                                        className="w-full bg-[#0d0a07] border border-[var(--border-ornate)] rounded p-2 text-[var(--parchment)] focus:border-[var(--gold)] outline-none"
-                                    >
-                                        <option value="models/gemini-embedding-001">Gemini Embedding 001 (Recommended)</option>
-                                        <option value="models/text-embedding-004">Gemini Text Embedding 004</option>
-                                        <option value="models/gemini-embedding-exp-03-07">Gemini Embedding Exp 03-07</option>
-                                    </select>
-                                    <p className="text-xs text-[var(--parchment-dark)] mt-1">
-                                        Select the model used to index documents.
-                                    </p>
-                                </div>
+
 
                                 <div className="mb-4">
                                     <label className="block text-sm text-[var(--parchment-dark)] mb-1">

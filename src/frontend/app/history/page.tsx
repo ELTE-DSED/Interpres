@@ -29,7 +29,7 @@ interface TranslationsResponse {
     offset: number;
 }
 
-const API_URL = "http://localhost:8001";
+const API_URL = "http://localhost:8000";
 
 export default function HistoryPage() {
     const [translations, setTranslations] = useState<Translation[]>([]);

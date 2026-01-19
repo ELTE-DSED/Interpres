@@ -23,7 +23,7 @@ interface Document {
     created_at: string;
 }
 
-const API_URL = "http://localhost:8001";
+const API_URL = "http://localhost:8000";
 
 export default function CollectionDetailPage() {
     const params = useParams();
