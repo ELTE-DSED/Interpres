@@ -3,6 +3,7 @@ Services module - exports all service classes and factory functions.
 """
 
 from .correction_services import (
+    ByT5CorrectionService,
     SkipCorrectionService,
     get_correction_service,
 )
@@ -36,6 +37,7 @@ __all__ = [
     "get_ocr_service",
     # Correction
     "SkipCorrectionService",
+    "ByT5CorrectionService",
     "get_correction_service",
     # RAG
     "RAGService",

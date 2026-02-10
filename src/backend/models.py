@@ -103,6 +103,17 @@ CORRECTION_MODELS: dict[str, ModelConfig] = {
     "skip": ModelConfig(
         id="skip", name="Skip Correction", provider="local", description="Skip text correction step entirely"
     ),
+    "byt5": ModelConfig(
+        id="byt5",
+        name="ByT5 OCR Correction",
+        provider="local",
+        description="Fine-tuned ByT5 for medieval OCR error correction",
+        default_model="byt5-wnkh",
+        sub_models=[
+            {"id": "byt5-yayamomt", "name": "Yayamomt"},
+            {"id": "byt5-wnkh", "name": "Wnkh"},
+        ],
+    ),
 }
 
 # Available LLM Models
@@ -135,6 +146,9 @@ LLM_MODELS: dict[str, ModelConfig] = {
 RAG_MODELS: dict[str, ModelConfig] = {
     "chromadb": ModelConfig(
         id="chromadb", name="ChromaDB", provider="local", description="Local vector RAG with BGE-M3"
+    ),
+    "skip": ModelConfig(
+        id="skip", name="Skip RAG", provider="local", description="Skip retrieval-augmented generation"
     ),
 }
 
