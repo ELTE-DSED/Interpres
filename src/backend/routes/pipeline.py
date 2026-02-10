@@ -35,6 +35,7 @@ async def run_pipeline(
     rag_model: str = Form("chromadb"),
     llm_model: str = Form("local-llm"),
     ocr_model_variant: str | None = Form(None),
+    correction_model_variant: str | None = Form(None),
     llm_model_variant: str | None = Form(None),
     credentials=Depends(security),
 ):
@@ -61,6 +62,7 @@ async def run_pipeline(
             llm_model=llm_model,
             api_keys=api_keys,
             ocr_model_variant=ocr_model_variant,
+            correction_model_variant=correction_model_variant,
             llm_model_variant=llm_model_variant,
         )
 

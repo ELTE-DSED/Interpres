@@ -53,6 +53,7 @@ async def process_batch_background(
     rag_model = pipeline_config.get("rag_model", "chromadb")
     llm_model = pipeline_config.get("llm_model", "local-llm")
     ocr_variant = pipeline_config.get("ocr_model_variant")
+    correction_variant = pipeline_config.get("correction_model_variant")
     llm_variant = pipeline_config.get("llm_model_variant")
 
     # Helper to check cancellation
@@ -105,6 +106,7 @@ async def process_batch_background(
                         llm_model=llm_model,
                         api_keys=pipeline_config.get("api_keys", {}),
                         ocr_model_variant=ocr_variant,
+                        correction_model_variant=correction_variant,
                         llm_model_variant=llm_variant,
                     )
 
@@ -178,6 +180,7 @@ async def create_batch_job(
     rag_model: str = Form("chromadb"),
     llm_model: str = Form("local-llm"),
     ocr_model_variant: str | None = Form(None),
+    correction_model_variant: str | None = Form(None),
     llm_model_variant: str | None = Form(None),
     background_tasks: BackgroundTasks = None,  # Inject background tasks
     credentials=Depends(security),
@@ -222,6 +225,7 @@ async def create_batch_job(
         "llm_model": llm_model,
         "api_keys": api_keys,
         "ocr_model_variant": ocr_model_variant,
+        "correction_model_variant": correction_model_variant,
         "llm_model_variant": llm_model_variant,
     }
 
