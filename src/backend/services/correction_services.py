@@ -39,20 +39,24 @@ class ByT5CorrectionService(CorrectionInterface):
             return []
 
         try:
-            logger.info(f"Calling Modal ByT5CorrectionService.correct ({self.repo_id}) for {len(lines)} lines...")
+            non_empty = [line for line in lines if line.strip()]
+            if not non_empty:
+                return lines
+
+            logger.info(
+                f"Calling Modal ByT5CorrectionService.correct ({self.repo_id}) "
+                f"for {len(non_empty)} non-empty lines..."
+            )
             ServiceCls = modal.Cls.from_name(self.APP_NAME, self.SERVICE_NAME)
             service = ServiceCls()
+            corrected_batch = await service.correct.remote.aio(non_empty, self.repo_id)
 
-            corrected = []
-            for line in lines:
-                if not line.strip():
-                    corrected.append(line)
-                    continue
-                result = await service.correct.remote.aio(line, self.repo_id)
-                corrected.append(result)
+            # Reconstruct full list preserving empty lines
+            it = iter(corrected_batch)
+            result = [next(it) if line.strip() else line for line in lines]
 
             logger.info("Modal ByT5 correction completed")
-            return corrected
+            return result
         except Exception as e:
             logger.error(f"Modal ByT5 correction failed: {e}")
             return [f"[Error] ByT5 correction failed: {str(e)}"]

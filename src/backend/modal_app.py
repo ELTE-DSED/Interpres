@@ -502,21 +502,21 @@ class ByT5CorrectionService:
         print(f"ByT5 model loaded: {repo_id}")
 
     @modal.method()
-    def correct(self, text: str, model_id: str = "") -> str:
-        """Correct OCR errors in the given text."""
+    def correct(self, texts: list[str], model_id: str = "") -> list[str]:
+        """Batch-correct OCR errors in the given texts."""
         import torch
 
-        if not text or not text.strip():
-            return ""
+        if not texts:
+            return []
 
         # Swap model if needed
         target = model_id or self.DEFAULT_MODEL
         if target != self.loaded_model_id:
             self._load_model(target)
 
-        input_text = f"correct: {text}"
+        input_texts = [f"correct: {t}" for t in texts]
         inputs = self.tokenizer(
-            input_text,
+            input_texts,
             return_tensors="pt",
             padding=True,
             truncation=True,
@@ -527,10 +527,14 @@ class ByT5CorrectionService:
         with torch.no_grad():
             generated_ids = self.model.generate(
                 inputs["input_ids"],
+                attention_mask=inputs["attention_mask"],
                 max_length=self.MAX_LENGTH,
                 num_beams=self.NUM_BEAMS,
                 early_stopping=True,
                 do_sample=False,
             )
 
-        return self.tokenizer.decode(generated_ids[0], skip_special_tokens=True).strip()
+        return [
+            self.tokenizer.decode(ids, skip_special_tokens=True).strip()
+            for ids in generated_ids
+        ]
