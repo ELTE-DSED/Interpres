@@ -5,15 +5,15 @@ from typing import Any
 
 class OCRInterface(ABC):
     @abstractmethod
-    async def process_image(self, image_input: Any) -> str:
-        """Process an image and return the recognized text."""
+    async def process_image(self, image_input: Any) -> list[str]:
+        """Process an image and return list of recognized text lines."""
         pass
 
 
 class CorrectionInterface(ABC):
     @abstractmethod
-    async def correct_text(self, text_input: str) -> str:
-        """Correct the input text."""
+    async def correct_text(self, lines: list[str]) -> list[str]:
+        """Correct OCR errors in a list of text lines."""
         pass
 
 

@@ -46,7 +46,7 @@ app = modal.App("interpres-backend", image=image)
     secrets=[modal.Secret.from_dotenv(path="src/backend/.env")],
     gpu="T4",
     timeout=600,
-    scaledown_window=300,  # Keep container warm for 5 minutes
+    scaledown_window=90,  # Keep container warm for 5 minutes
 )
 class PaddleOCRService:
     @modal.enter()
@@ -70,10 +70,10 @@ class PaddleOCRService:
         print("PaddleOCR loaded and ready!")
 
     @modal.method()
-    def ocr(self, image_data: bytes) -> str:
+    def ocr(self, image_data: bytes) -> list[str]:
         """
         Run PaddleOCR on an image.
-        Returns extracted text only.
+        Returns list of detected text lines.
         """
         import io
 
@@ -85,7 +85,7 @@ class PaddleOCRService:
             image = Image.open(io.BytesIO(image_data)).convert("RGB")
             img_array = np.array(image)
         except Exception:
-            return "[PaddleOCR] Invalid image input"
+            return ["[PaddleOCR] Invalid image input"]
 
         try:
             # Run OCR with numpy array
@@ -93,14 +93,13 @@ class PaddleOCRService:
             all_text = []
 
             for res in result:
-                all_text.extend(res.get("rec_texts", ""))
+                all_text.extend(res.get("rec_texts", []))
 
-            # Join all detected text lines
-            return " ".join(all_text)
+            return [t for t in all_text if t.strip()]
 
         except Exception as e:
             print(f"[PaddleOCR] Error: {e}")
-            return ""
+            return []
 
 
 @app.cls(
@@ -108,7 +107,7 @@ class PaddleOCRService:
     secrets=[modal.Secret.from_dotenv(path="src/backend/.env")],
     gpu="T4",
     timeout=600,
-    scaledown_window=300,  # Keep container warm for 5 minutes
+    scaledown_window=90,  # Keep container warm for 5 minutes
 )
 class EmbeddingProcessor:
     """
@@ -264,7 +263,7 @@ def segment_image_with_kraken(image):
 @app.cls(
     gpu="T4",
     timeout=600,
-    scaledown_window=300,
+    scaledown_window=90,
 )
 class TrOCRTridisService:
     """TrOCR Tridis Service."""
@@ -308,7 +307,7 @@ class TrOCRTridisService:
             print(f"Failed to load Tridis weights: {e}")
 
     @modal.method()
-    def ocr(self, image_data: bytes) -> str:
+    def ocr(self, image_data: bytes) -> list[str]:
         import io
 
         import torch
@@ -326,13 +325,13 @@ class TrOCRTridisService:
             if text.strip():
                 results.append(text.strip())
 
-        return " ".join(results)
+        return results
 
 
 @app.cls(
     gpu="T4",
     timeout=600,
-    scaledown_window=300,
+    scaledown_window=90,
 )
 class TrOCRMedievalService:
     """TrOCR Medieval Service."""
@@ -371,7 +370,7 @@ class TrOCRMedievalService:
                 self._load_model("trocr-medieval-base")
 
     @modal.method()
-    def ocr(self, image_data: bytes, model_id: str = "trocr-medieval-base") -> str:
+    def ocr(self, image_data: bytes, model_id: str = "trocr-medieval-base") -> list[str]:
         import io
 
         import torch
@@ -394,13 +393,13 @@ class TrOCRMedievalService:
             if text.strip():
                 results.append(text.strip())
 
-        return " ".join(results)
+        return results
 
 
 @app.cls(
     gpu="T4",
     timeout=600,
-    scaledown_window=300,
+    scaledown_window=90,
 )
 class Qwen2VLService:
     """Qwen2-VL Service."""
@@ -417,7 +416,7 @@ class Qwen2VLService:
         print("Qwen2-VL loaded!")
 
     @modal.method()
-    def ocr(self, image_data: bytes) -> str:
+    def ocr(self, image_data: bytes) -> list[str]:
         import base64
         import io
 
@@ -425,39 +424,113 @@ class Qwen2VLService:
         from PIL import Image
         from qwen_vl_utils import process_vision_info
 
-        # Convert to base64 via PIL to ensure clean JPEG format
         image = Image.open(io.BytesIO(image_data)).convert("RGB")
-        buffered = io.BytesIO()
-        image.save(buffered, format="JPEG")
-        img_str = base64.b64encode(buffered.getvalue()).decode("utf-8")
-        image_url = f"data:image/jpeg;base64,{img_str}"
+        lines = segment_image_with_kraken(image)
 
-        messages = [
-            {
-                "role": "user",
-                "content": [
-                    {"type": "image", "image": image_url},
-                    {"type": "text", "text": "Convert this image to text."},
-                ],
-            }
-        ]
+        results = []
+        for line_img in lines:
+            buffered = io.BytesIO()
+            line_img.save(buffered, format="JPEG")
+            img_str = base64.b64encode(buffered.getvalue()).decode("utf-8")
+            image_url = f"data:image/jpeg;base64,{img_str}"
 
-        text = self.processor.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
-        image_inputs, video_inputs = process_vision_info(messages)
+            messages = [
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "image", "image": image_url},
+                        {"type": "text", "text": "Convert this image to text."},
+                    ],
+                }
+            ]
 
-        inputs = self.processor(
-            text=[text], images=image_inputs, videos=video_inputs, padding=True, return_tensors="pt"
+            text = self.processor.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
+            image_inputs, video_inputs = process_vision_info(messages)
+
+            inputs = self.processor(
+                text=[text], images=image_inputs, videos=video_inputs, padding=True, return_tensors="pt"
+            )
+            inputs = inputs.to(self.model.device)
+
+            with torch.no_grad():
+                generated_ids = self.model.generate(**inputs, max_new_tokens=512, do_sample=False)
+
+            generated_ids_trimmed = [
+                out_ids[len(in_ids):] for in_ids, out_ids in zip(inputs.input_ids, generated_ids, strict=False)
+            ]
+            output = self.processor.batch_decode(
+                generated_ids_trimmed, skip_special_tokens=True, clean_up_tokenization_spaces=False
+            )
+
+            if output and output[0].strip():
+                results.append(output[0].strip())
+
+        return results
+
+
+@app.cls(
+    secrets=[modal.Secret.from_dotenv(path="src/backend/.env")],
+    gpu="T4",
+    timeout=600,
+    scaledown_window=90,
+)
+class ByT5CorrectionService:
+    """ByT5 OCR Correction Service — fixes OCR errors at character/byte level."""
+
+    DEFAULT_MODEL = "wnkh/byt5-ocr-correction-3-Feb"
+    MAX_LENGTH = 512
+    NUM_BEAMS = 4
+
+    @modal.enter()
+    def setup(self):
+        self.device = "cuda"
+        self.loaded_model_id = None
+        self.tokenizer = None
+        self.model = None
+
+    def _load_model(self, repo_id: str):
+        import os
+
+        from transformers import AutoTokenizer, T5ForConditionalGeneration
+
+        token = os.environ.get("HF_TOKEN")
+        print(f"Loading ByT5 model: {repo_id}...")
+        self.tokenizer = AutoTokenizer.from_pretrained(repo_id, token=token)
+        self.model = T5ForConditionalGeneration.from_pretrained(repo_id, token=token)
+        self.model.to(self.device).eval()
+        self.loaded_model_id = repo_id
+        print(f"ByT5 model loaded: {repo_id}")
+
+    @modal.method()
+    def correct(self, text: str, model_id: str = "") -> str:
+        """Correct OCR errors in the given text."""
+        import torch
+
+        if not text or not text.strip():
+            return ""
+
+        # Swap model if needed
+        target = model_id or self.DEFAULT_MODEL
+        if target != self.loaded_model_id:
+            self._load_model(target)
+
+        input_text = f"correct: {text}"
+        inputs = self.tokenizer(
+            input_text,
+            return_tensors="pt",
+            padding=True,
+            truncation=True,
+            max_length=self.MAX_LENGTH,
         )
-        inputs = inputs.to(self.model.device)
+        inputs = {k: v.to(self.device) for k, v in inputs.items()}
 
         with torch.no_grad():
-            generated_ids = self.model.generate(**inputs, max_new_tokens=512, do_sample=False)
+            generated_ids = self.model.generate(
+                inputs["input_ids"],
+                max_length=self.MAX_LENGTH,
+                num_beams=self.NUM_BEAMS,
+                early_stopping=True,
+                do_sample=False,
+            )
 
-        generated_ids_trimmed = [
-            out_ids[len(in_ids) :] for in_ids, out_ids in zip(inputs.input_ids, generated_ids, strict=False)
-        ]
-        output = self.processor.batch_decode(
-            generated_ids_trimmed, skip_special_tokens=True, clean_up_tokenization_spaces=False
-        )
-
-        return output[0] if output else ""
+        return self.tokenizer.decode(generated_ids[0], skip_special_tokens=True).strip()
