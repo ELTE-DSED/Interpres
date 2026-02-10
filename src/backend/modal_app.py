@@ -107,7 +107,7 @@ class PaddleOCRService:
     secrets=[modal.Secret.from_dotenv(path="src/backend/.env")],
     gpu="T4",
     timeout=600,
-    scaledown_window=90,  # Keep container warm for 5 minutes
+    scaledown_window=90,  # Keep container warm for 90 seconds
 )
 class EmbeddingProcessor:
     """
