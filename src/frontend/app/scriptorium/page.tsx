@@ -712,7 +712,7 @@ export default function Home() {
                       <SelectDropdown label="Correction Model" value={correctionModel} onChange={setCorrectionModel} options={availableModels.correction} icon="✒" disabled={loading} />
 
                       {/* Show sub-model dropdown for correction models with variants (ByT5) */}
-                      {getSelectedCorrectionModel()?.sub_models && getSelectedCorrectionModel()!.sub_models!.length > 0 && (
+                      {(getSelectedCorrectionModel()?.sub_models?.length ?? 0) > 0 && (
                         <SubModelSelect
                           label="Correction Variant"
                           value={correctionModelVariant}
