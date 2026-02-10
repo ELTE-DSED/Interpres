@@ -427,45 +427,54 @@ class Qwen2VLService:
         image = Image.open(io.BytesIO(image_data)).convert("RGB")
         lines = segment_image_with_kraken(image)
 
-        results = []
+        if not lines:
+            return []
+
+        # Prepare all line messages in one batch
+        all_messages = []
         for line_img in lines:
             buffered = io.BytesIO()
             line_img.save(buffered, format="JPEG")
             img_str = base64.b64encode(buffered.getvalue()).decode("utf-8")
             image_url = f"data:image/jpeg;base64,{img_str}"
 
-            messages = [
-                {
-                    "role": "user",
-                    "content": [
-                        {"type": "image", "image": image_url},
-                        {"type": "text", "text": "Convert this image to text."},
-                    ],
-                }
-            ]
-
-            text = self.processor.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
-            image_inputs, video_inputs = process_vision_info(messages)
-
-            inputs = self.processor(
-                text=[text], images=image_inputs, videos=video_inputs, padding=True, return_tensors="pt"
-            )
-            inputs = inputs.to(self.model.device)
-
-            with torch.no_grad():
-                generated_ids = self.model.generate(**inputs, max_new_tokens=512, do_sample=False)
-
-            generated_ids_trimmed = [
-                out_ids[len(in_ids) :] for in_ids, out_ids in zip(inputs.input_ids, generated_ids, strict=False)
-            ]
-            output = self.processor.batch_decode(
-                generated_ids_trimmed, skip_special_tokens=True, clean_up_tokenization_spaces=False
+            all_messages.append(
+                [
+                    {
+                        "role": "user",
+                        "content": [
+                            {"type": "image", "image": image_url},
+                            {"type": "text", "text": "Convert this image to text."},
+                        ],
+                    }
+                ]
             )
 
-            if output and output[0].strip():
-                results.append(output[0].strip())
+        # Batch tokenize
+        texts = [
+            self.processor.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
+            for msgs in all_messages
+        ]
+        all_image_inputs = []
+        for msgs in all_messages:
+            img_inputs, _ = process_vision_info(msgs)
+            all_image_inputs.extend(img_inputs)
 
-        return results
+        inputs = self.processor(text=texts, images=all_image_inputs, padding=True, return_tensors="pt")
+        inputs = inputs.to(self.model.device)
+
+        # Single batch generation
+        with torch.no_grad():
+            generated_ids = self.model.generate(**inputs, max_new_tokens=512, do_sample=False)
+
+        generated_ids_trimmed = [
+            out_ids[len(in_ids) :] for in_ids, out_ids in zip(inputs.input_ids, generated_ids, strict=False)
+        ]
+        outputs = self.processor.batch_decode(
+            generated_ids_trimmed, skip_special_tokens=True, clean_up_tokenization_spaces=False
+        )
+
+        return [text.strip() for text in outputs if text.strip()]
 
 
 @app.cls(
