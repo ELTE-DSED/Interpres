@@ -62,7 +62,7 @@ def get_rag_service(model_id: str = "chromadb", api_keys: dict[str, str] = None)
         return SkipRAGService()
     if model_id == "chromadb":
         return RAGService(api_keys=api_keys)
-    return SkipRAGService()
+    raise ValueError(f"Unsupported RAG model_id: '{model_id}'")
 
 
 def get_user_collection_names(user_id: str) -> list[str]:
