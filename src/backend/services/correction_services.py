@@ -32,7 +32,9 @@ class ByT5CorrectionService(CorrectionInterface):
     SERVICE_NAME = "ByT5CorrectionService"
 
     def __init__(self, variant: str | None = None):
-        self.repo_id = BYT5_VARIANTS.get(variant or "byt5-wnkh", BYT5_VARIANTS["byt5-wnkh"])
+        default_variant = "byt5-wnkh"
+        selected_variant = variant or default_variant
+        self.repo_id = BYT5_VARIANTS.get(selected_variant, BYT5_VARIANTS[default_variant])
 
     async def correct_text(self, lines: list[str]) -> list[str]:
         if not lines:
