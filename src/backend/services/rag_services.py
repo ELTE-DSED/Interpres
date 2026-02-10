@@ -8,6 +8,7 @@ from interfaces import RAGInterface
 
 _rag_service_instance = None
 
+from typing import Any
 
 class SkipRAGService(RAGInterface):
     """Skip RAG - return empty context."""
@@ -55,6 +56,12 @@ class RAGService(RAGInterface):
         # For now, return empty to prevent errors if search endpoint is called.
         return []
 
+    async def retrieve_context_from_collections(
+        self, query: str, collection_names: list[str], limit_per_collection: int = 3
+    ) -> list[dict[str, Any]]:
+        # TODO: Implement structured retrieval in Modal if needed for search UI.
+        # For now, return empty to prevent errors if search endpoint is called.
+        return []
 
 def get_rag_service(model_id: str = "chromadb", api_keys: dict[str, str] = None) -> RAGInterface:
     """Factory to get RAG service by model ID."""
