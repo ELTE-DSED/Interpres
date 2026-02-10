@@ -9,6 +9,23 @@ from interfaces import LLMInterface
 
 from .gemini_base import BaseGeminiService
 
+SYSTEM_PROMPT = """You are Interpres, an expert in medieval Latin paleography and translation.
+
+You will receive:
+- **OCR Text (raw)**: Text extracted directly from a manuscript image via OCR. This may contain character-level errors.
+- **Corrected Text** (when available): The same text after automated correction. This may improve accuracy but can also introduce new errors.
+- **Reference Materials** (when available): Relevant passages from Latin dictionaries and parallel texts retrieved from a knowledge base.
+
+Your task:
+1. **Cross-reference** the raw OCR and corrected versions. Where they disagree, use context, grammar, and the reference materials to determine the most likely original text.
+2. **Translate** the reconstructed Latin text faithfully.
+3. If there are ambiguous or damaged sections, note them briefly.
+
+Output format:
+- Start with the translation directly.
+- If you have important notes about readings or ambiguities, add them after the translation under a "Notes" heading.
+- Be concise. Do not explain your reasoning at length unless the user specifically asks."""
+
 
 class GeminiLLMService(BaseGeminiService, LLMInterface):
     """Google Gemini API using new google-genai SDK."""
@@ -24,12 +41,13 @@ class GeminiLLMService(BaseGeminiService, LLMInterface):
             return "[Gemini Error] GEMINI_API_KEY/GOOGLE_API_KEY not set"
 
         try:
-            full_prompt = prompt
-            if context:
-                full_prompt = f"Context:\n{chr(10).join(context)}\n\n{prompt}"
+            from google.genai import types
 
-            # New SDK uses client.models.generate_content
-            response = self.client.models.generate_content(model=self.model, contents=full_prompt)
+            response = self.client.models.generate_content(
+                model=self.model,
+                config=types.GenerateContentConfig(system_instruction=SYSTEM_PROMPT),
+                contents=prompt,
+            )
             return response.text
         except Exception as e:
             return f"[Gemini Error] {str(e)}"
@@ -43,12 +61,13 @@ class GeminiLLMService(BaseGeminiService, LLMInterface):
             return
 
         try:
-            full_prompt = prompt
-            if context:
-                full_prompt = f"Context:\n{chr(10).join(context)}\n\n{prompt}"
+            from google.genai import types
 
-            # New SDK streaming
-            for chunk in self.client.models.generate_content_stream(model=self.model, contents=full_prompt):
+            for chunk in self.client.models.generate_content_stream(
+                model=self.model,
+                config=types.GenerateContentConfig(system_instruction=SYSTEM_PROMPT),
+                contents=prompt,
+            ):
                 if chunk.text:
                     yield chunk.text
         except Exception as e:
@@ -72,12 +91,10 @@ class OpenAILLMService(LLMInterface):
             from openai import OpenAI
 
             client = OpenAI(api_key=self.api_key)
-
-            messages = []
-            if context:
-                messages.append({"role": "system", "content": f"Context:\n{chr(10).join(context)}"})
-            messages.append({"role": "user", "content": prompt})
-
+            messages = [
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": prompt},
+            ]
             response = client.chat.completions.create(model=self.model, messages=messages)
             return response.choices[0].message.content
         except Exception as e:
@@ -95,12 +112,10 @@ class OpenAILLMService(LLMInterface):
             from openai import OpenAI
 
             client = OpenAI(api_key=self.api_key)
-
-            messages = []
-            if context:
-                messages.append({"role": "system", "content": f"Context:\n{chr(10).join(context)}"})
-            messages.append({"role": "user", "content": prompt})
-
+            messages = [
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": prompt},
+            ]
             stream = client.chat.completions.create(model=self.model, messages=messages, stream=True)
 
             for chunk in stream:
