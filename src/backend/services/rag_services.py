@@ -9,6 +9,13 @@ from interfaces import RAGInterface
 _rag_service_instance = None
 
 
+class SkipRAGService(RAGInterface):
+    """Skip RAG - return empty context."""
+
+    async def retrieve_context(self, query: str, collection_names: list[str] | None = None) -> list[str]:
+        return []
+
+
 class RAGService(RAGInterface):
     """
     RAG Service that uses Modal for remote retrieval (embedding + search).
@@ -51,12 +58,11 @@ class RAGService(RAGInterface):
 
 def get_rag_service(model_id: str = "chromadb", api_keys: dict[str, str] = None) -> RAGInterface:
     """Factory to get RAG service by model ID."""
-    global _rag_service_instance
-
+    if model_id == "skip":
+        return SkipRAGService()
     if model_id == "chromadb":
         return RAGService(api_keys=api_keys)
-
-    raise ValueError(f"RAG model '{model_id}' not supported")
+    return SkipRAGService()
 
 
 def get_user_collection_names(user_id: str) -> list[str]:
