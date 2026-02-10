@@ -44,8 +44,7 @@ class ByT5CorrectionService(CorrectionInterface):
                 return lines
 
             logger.info(
-                f"Calling Modal ByT5CorrectionService.correct ({self.repo_id}) "
-                f"for {len(non_empty)} non-empty lines..."
+                f"Calling Modal ByT5CorrectionService.correct ({self.repo_id}) for {len(non_empty)} non-empty lines..."
             )
             ServiceCls = modal.Cls.from_name(self.APP_NAME, self.SERVICE_NAME)
             service = ServiceCls()

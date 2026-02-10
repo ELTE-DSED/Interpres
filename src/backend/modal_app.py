@@ -456,7 +456,7 @@ class Qwen2VLService:
                 generated_ids = self.model.generate(**inputs, max_new_tokens=512, do_sample=False)
 
             generated_ids_trimmed = [
-                out_ids[len(in_ids):] for in_ids, out_ids in zip(inputs.input_ids, generated_ids, strict=False)
+                out_ids[len(in_ids) :] for in_ids, out_ids in zip(inputs.input_ids, generated_ids, strict=False)
             ]
             output = self.processor.batch_decode(
                 generated_ids_trimmed, skip_special_tokens=True, clean_up_tokenization_spaces=False
@@ -534,7 +534,4 @@ class ByT5CorrectionService:
                 do_sample=False,
             )
 
-        return [
-            self.tokenizer.decode(ids, skip_special_tokens=True).strip()
-            for ids in generated_ids
-        ]
+        return [self.tokenizer.decode(ids, skip_special_tokens=True).strip() for ids in generated_ids]
