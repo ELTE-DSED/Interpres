@@ -54,6 +54,7 @@ export default function Home() {
 
   // Model variant inputs for API models and sub-models
   const [ocrModelVariant, setOcrModelVariant] = useState("");
+  const [correctionModelVariant, setCorrectionModelVariant] = useState("");
   const [llmModelVariant, setLlmModelVariant] = useState("");
 
   // Auth state
@@ -156,6 +157,7 @@ export default function Home() {
           if (settings.ragModel) setRagModel(settings.ragModel);
           if (settings.llmModel) setLlmModel(settings.llmModel);
           if (settings.ocrModelVariant) setOcrModelVariant(settings.ocrModelVariant);
+          if (settings.correctionModelVariant) setCorrectionModelVariant(settings.correctionModelVariant);
           if (settings.llmModelVariant) setLlmModelVariant(settings.llmModelVariant);
 
           if (settings.hasFiles) {
@@ -181,6 +183,7 @@ export default function Home() {
       ragModel,
       llmModel,
       ocrModelVariant,
+      correctionModelVariant,
       llmModelVariant,
       hasFiles: files.length > 0
     };
@@ -196,6 +199,7 @@ export default function Home() {
 
   // Check if selected model accepts model input or has sub-models
   const getSelectedOcrModel = () => availableModels?.ocr.find(m => m.id === ocrModel);
+  const getSelectedCorrectionModel = () => availableModels?.correction.find(m => m.id === correctionModel);
   const getSelectedLlmModel = () => availableModels?.llm.find(m => m.id === llmModel);
 
   // Reset variant when model changes
@@ -209,6 +213,17 @@ export default function Home() {
       setOcrModelVariant("");
     }
   }, [ocrModel, availableModels]);
+
+  useEffect(() => {
+    const selectedCorrection = getSelectedCorrectionModel();
+    if (selectedCorrection?.default_model) {
+      setCorrectionModelVariant(selectedCorrection.default_model);
+    } else if (selectedCorrection?.sub_models?.length) {
+      setCorrectionModelVariant(selectedCorrection.sub_models[0].id);
+    } else {
+      setCorrectionModelVariant("");
+    }
+  }, [correctionModel, availableModels]);
 
   useEffect(() => {
     const selectedLlm = getSelectedLlmModel();
@@ -242,6 +257,7 @@ export default function Home() {
     formData.append("llm_model", llmModel);
 
     if (ocrModelVariant.trim()) formData.append("ocr_model_variant", ocrModelVariant.trim());
+    if (correctionModelVariant.trim()) formData.append("correction_model_variant", correctionModelVariant.trim());
     if (llmModelVariant.trim()) formData.append("llm_model_variant", llmModelVariant.trim());
 
     try {
@@ -307,6 +323,9 @@ export default function Home() {
     // Add model variants if specified
     if (ocrModelVariant.trim()) {
       formData.append("ocr_model_variant", ocrModelVariant.trim());
+    }
+    if (correctionModelVariant.trim()) {
+      formData.append("correction_model_variant", correctionModelVariant.trim());
     }
     if (llmModelVariant.trim()) {
       formData.append("llm_model_variant", llmModelVariant.trim());
@@ -691,6 +710,17 @@ export default function Home() {
                       )}
 
                       <SelectDropdown label="Correction Model" value={correctionModel} onChange={setCorrectionModel} options={availableModels.correction} icon="✒" disabled={loading} />
+
+                      {/* Show sub-model dropdown for correction models with variants (ByT5) */}
+                      {getSelectedCorrectionModel()?.sub_models && getSelectedCorrectionModel()!.sub_models!.length > 0 && (
+                        <SubModelSelect
+                          label="Correction Variant"
+                          value={correctionModelVariant}
+                          onChange={setCorrectionModelVariant}
+                          options={getSelectedCorrectionModel()!.sub_models!}
+                          disabled={loading}
+                        />
+                      )}
 
                       <SelectDropdown label="RAG Retrieval" value={ragModel} onChange={setRagModel} options={availableModels.rag} icon="📚" disabled={loading} />
 
