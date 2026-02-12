@@ -2,9 +2,9 @@ services:
   postgres:
     image: postgres:15-alpine
     environment:
-      POSTGRES_USER: interpres
-      POSTGRES_PASSWORD: interpres_secret
-      POSTGRES_DB: interpres
+      POSTGRES_USER: ${POSTGRES_USER:-interpres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-interpres}
     ports:
       - "5432:5432"
     volumes:
@@ -38,11 +38,10 @@ services:
     env_file:
       - ./src/backend/.env
     environment:
-      - DATABASE_URL=postgresql://interpres:interpres_secret@postgres:5432/interpres
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-interpres}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-interpres}
       - LANCEDB_PATH=/app/lancedb_data
     depends_on:
       - postgres
-
     networks:
       - interpres-network
 

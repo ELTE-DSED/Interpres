@@ -21,6 +21,7 @@ from db import (
     delete_document_record,
     get_collection,
     get_collection_documents,
+    get_document_details,
     get_enabled_collections_for_user,
     get_user_collections,
     update_collection,
@@ -371,7 +372,22 @@ def delete_document(collection_id: uuid.UUID, document_id: uuid.UUID, user: dict
     if col["user_id"] != user["id"]:
         raise HTTPException(status_code=403, detail="Not authorized")
 
-    # Vector cleanup is handled by cascade delete in the DB
+    # Clean up vectors from LanceDB before deleting the DB record
+    doc = get_document_details(document_id)
+    collection_key = col.get("collection_key")
+
+    if doc and doc.get("chunk_ids") and collection_key:
+        try:
+            db = lancedb.connect(LANCEDB_PATH)
+            if collection_key in db.table_names():
+                table = db.open_table(collection_key)
+                id_list_str = ", ".join([f"'{cid}'" for cid in doc["chunk_ids"]])
+                if id_list_str:
+                    table.delete(f"id IN ({id_list_str})")
+                    logger.info(f"Deleted {len(doc['chunk_ids'])} vectors from '{collection_key}'.")
+        except Exception as e:
+            logger.warning(f"Failed to delete vectors for document {document_id}: {e}")
+
     delete_document_record(document_id)
     return {"message": "Document deleted"}
 
