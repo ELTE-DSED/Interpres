@@ -14,10 +14,15 @@ image = (
     .apt_install("libgl1", "libglib2.0-0", "git", "poppler-utils")
     # Install PyTorch with CUDA 11.8 (must match PaddlePaddle's CUDA version)
     .uv_pip_install(
-        "torch==2.0.1+cu118", "torchvision==0.15.2+cu118", index_url="https://download.pytorch.org/whl/cu118"
+        "torch==2.0.1+cu118", 
+        "torchvision==0.15.2+cu118", 
+        index_url="https://download.pytorch.org/whl/cu118"
     )
     # Install PaddlePaddle GPU with CUDA 11.8
-    .uv_pip_install("paddlepaddle-gpu==3.2.0", index_url="https://www.paddlepaddle.org.cn/packages/stable/cu118/")
+    .uv_pip_install(
+        "paddlepaddle-gpu==3.2.0", 
+        index_url="https://www.paddlepaddle.org.cn/packages/stable/cu118/"
+    )
     .uv_pip_install("paddleocr")
     # Install remaining Python packages
     .uv_pip_install(
@@ -35,7 +40,6 @@ image = (
         remote_path="/root/src/backend",
         ignore=["**/.venv", "**__pycache__", "**/.egg-info", "**/uv.lock"],
     )
-    # No need to mount local data dir anymore, we use Volume
 )
 
 app = modal.App("interpres-backend", image=image)
@@ -109,41 +113,48 @@ class PaddleOCRService:
     scaledown_window=60,  # Keep container warm for 60 seconds
 )
 class EmbeddingProcessor:
-    """
-    Class-based Modal function with SentenceTransformer pre-loading.
-    Model is loaded once when container starts via @modal.enter().
-    """
 
     MODEL_NAME = "all-MiniLM-L6-v2"
-    # Other choice: https://huggingface.co/silencesys/paraphrase-xlm-r-multilingual-v1-fine-tuned-for-medieval-latin/discussions
 
     @modal.enter()
     def setup(self):
-        """Pre-load SentenceTransformer model."""
         if "/root/src/backend" not in sys.path:
             sys.path.insert(0, "/root/src/backend")
-
-        print("🚀 Pre-loading SentenceTransformer...")
         from sentence_transformers import SentenceTransformer
-
         self.model = SentenceTransformer(self.MODEL_NAME)
-        print("SentenceTransformer loaded!")
-
-    @modal.method()
-    def embed_text(self, text: str) -> list:
-        """
-        Simple text embedding without storage.
-        Returns embedding vector for use by local pipeline.
-        """
-        return self.model.encode([text]).tolist()[0]
+        print(f"✅ {self.MODEL_NAME} loaded")
 
     @modal.method()
     def generate_embeddings(self, texts: list[str]) -> list[list[float]]:
-        """Generate embeddings for a list of texts."""
         if not texts:
             return []
         return self.model.encode(texts).tolist()
 
+
+@app.cls(
+    volumes={"/data": volume},
+    secrets=[modal.Secret.from_dotenv(path="src/backend/.env")],
+    timeout=300,
+    scaledown_window=60,
+)
+class CrossEncoderReranker:
+    """Cross-encoder for re-ranking retrieved candidates. Runs on CPU."""
+
+    MODEL_NAME = "cross-encoder/ms-marco-MiniLM-L-6-v2"
+
+    @modal.enter()
+    def setup(self):
+        from sentence_transformers import CrossEncoder
+        self.model = CrossEncoder(self.MODEL_NAME)
+
+    @modal.method()
+    def rerank(self, query: str, documents: list[str]) -> list[float]:
+        """Score query-document pairs. Returns relevance scores (higher = better)."""
+        if not documents:
+            return []
+        pairs = [[query, doc] for doc in documents]
+        scores = self.model.predict(pairs)
+        return scores.tolist()
 
 def segment_image_with_kraken(image):
     """
