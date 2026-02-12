@@ -137,7 +137,7 @@ export default function TranslationModal({ translation, onClose }: TranslationMo
                                 <div
                                     className="mt-2 p-3 rounded-lg bg-[var(--ink)]/50 text-[var(--parchment)] text-sm overflow-y-auto"
                                     style={{
-                                        fontFamily: "var(--font-cormorant), serif",
+                                        fontFamily: "var(--font-manuscript), serif",
                                         maxHeight: "300px"
                                     }}
                                 >
@@ -153,7 +153,7 @@ export default function TranslationModal({ translation, onClose }: TranslationMo
                             Translation
                         </h3>
 
-                        <div className="prose prose-invert max-w-none text-[var(--parchment)]" style={{ fontFamily: "var(--font-cormorant), serif" }}>
+                        <div className="prose prose-invert max-w-none text-[var(--parchment)]" style={{ fontFamily: "var(--font-manuscript), serif" }}>
                             <ReactMarkdown>
                                 {translation.llm_response || "No translation available."}
                             </ReactMarkdown>
