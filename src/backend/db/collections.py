@@ -17,7 +17,7 @@ from .models import CollectionDocument, VectorCollection
 
 def create_collection(
     name: str,
-    chroma_collection_name: str,
+    collection_key: str,
     user_id: str | None = None,
     description: str | None = None,
     scope: str = "private",
@@ -29,7 +29,7 @@ def create_collection(
             user_id=user_id,
             name=name,
             description=description,
-            collection_key=collection_key, # TODO: F821 Undefined name `collection_key`
+            collection_key=collection_key,
             scope=scope,
             embedding_model=embedding_model,
             is_enabled=True,

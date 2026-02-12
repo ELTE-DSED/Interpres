@@ -28,9 +28,10 @@ class RAGService(RAGInterface):
     """
     Local LanceDB RAG Service.
     Queries local LanceDB for context, uses Modal only for embedding the query.
+    Searches both the global 'vectors' table and per-collection tables.
     """
 
-    TABLE_NAME = "vectors"
+    GLOBAL_TABLE = "vectors"
     TIMEOUT_SECONDS = 45  # 45 second timeout for cold starts on Modal
 
     def __init__(self):
@@ -40,8 +41,10 @@ class RAGService(RAGInterface):
         )
         self.db = lancedb.connect(db_path)
 
-    async def _retrieve_with_timeout(self, query: str, limit: int) -> list[str]:
-        """Internal method with actual retrieval logic."""
+    async def _retrieve_with_timeout(
+        self, query: str, limit: int, collection_names: list[str] | None = None,
+    ) -> list[str]:
+        """Embed query via Modal and search LanceDB tables."""
         EmbeddingProcessor = modal.Cls.from_name("interpres-backend", "EmbeddingProcessor")
         processor = EmbeddingProcessor()
 
@@ -50,16 +53,37 @@ class RAGService(RAGInterface):
         if not query_vec:
             return []
 
-        table = self.db.open_table("vectors")
-        results = table.search(query_vec[0]).limit(limit).to_list()
+        existing_tables = set(self.db.table_names())
 
-        formatted = []
-        for row in results:
-            source = row.get("source", "Unknown")
-            text = row.get("text", "")
-            formatted.append(f"**[Source: {source}]** {text}")
+        # Determine which tables to search
+        tables_to_search = []
+        if self.GLOBAL_TABLE in existing_tables:
+            tables_to_search.append(self.GLOBAL_TABLE)
+        if collection_names:
+            for name in collection_names:
+                if name in existing_tables and name != self.GLOBAL_TABLE:
+                    tables_to_search.append(name)
 
-        return formatted
+        if not tables_to_search:
+            return []
+
+        # Search each table and merge results
+        all_results = []
+        for table_name in tables_to_search:
+            try:
+                table = self.db.open_table(table_name)
+                rows = table.search(query_vec[0]).limit(limit).to_list()
+                for row in rows:
+                    source = row.get("source", "Unknown")
+                    text = row.get("text", "")
+                    distance = row.get("_distance", float("inf"))
+                    all_results.append((distance, f"**[Source: {source}]** {text}"))
+            except Exception as e:
+                _logger.warning(f"Failed to search table '{table_name}': {e}")
+
+        # Sort by distance and return top results
+        all_results.sort(key=lambda x: x[0])
+        return [text for _, text in all_results[:limit]]
 
     async def retrieve_context(
         self, 
@@ -71,9 +95,8 @@ class RAGService(RAGInterface):
             return []
 
         try:
-            # Add timeout to prevent hanging the entire pipeline
             results = await asyncio.wait_for(
-                self._retrieve_with_timeout(query, limit),
+                self._retrieve_with_timeout(query, limit, collection_names),
                 timeout=self.TIMEOUT_SECONDS
             )
             return results

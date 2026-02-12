@@ -7,7 +7,10 @@ import os
 import shutil
 import uuid
 from datetime import datetime
+from pathlib import Path
 
+import lancedb
+import modal
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel
 
@@ -23,17 +26,18 @@ from db import (
     update_collection,
     update_document_status,
 )
-from db.api_keys import get_active_api_key
 from db.base import UPLOADS_DIR, get_session
 from db.models import CollectionDocument
 from routes.dependencies import get_current_user_required
-from services.rag_services import get_rag_service
-from utils.text_processing import extract_text_from_file
-
-# Modal imports
-
+from utils.text_processing import chunk_text, extract_text_from_file
 
 logger = logging.getLogger(__name__)
+
+BATCH_SIZE = 64
+LANCEDB_PATH = os.environ.get(
+    "LANCEDB_PATH",
+    str(Path(__file__).resolve().parent.parent.parent.parent / "lancedb_data"),
+)
 
 router = APIRouter(prefix="/api/collections", tags=["collections"])
 
@@ -44,70 +48,95 @@ router = APIRouter(prefix="/api/collections", tags=["collections"])
 
 async def embed_document_background(document_id: str, file_path: str):
     """
-    Process a document background task:
-    1. Extract text locally.
-    2. Call Modal to embed it.
-    3. Store results in vector DB.
+    Background task: extract text → chunk → embed via Modal → store in LanceDB.
+    Each collection gets its own LanceDB table (named by collection_key).
     """
-    logger.info(f"Starting document embedding background task for {document_id}")
+    logger.info(f"Starting embedding for document {document_id}")
 
     try:
-        # Get document info
+        # --- 1. Load document metadata from DB ---
         doc_file_type = None
-        doc_collection_name = None
-        user_id = None
+        collection_key = None
+        doc_filename = None
 
         with get_session() as session:
-            doc = session.query(CollectionDocument).filter(CollectionDocument.id == uuid.UUID(document_id)).first()
+            doc = session.query(CollectionDocument).filter(
+                CollectionDocument.id == uuid.UUID(document_id)
+            ).first()
             if not doc:
                 logger.error(f"Document {document_id} not found")
                 return
-
             doc_file_type = doc.file_type
-
+            doc_filename = doc.filename
             if doc.collection:
-                doc_collection_name = doc.collection.collection_key
-                # TODO: F841 Local variable `user_id` is assigned to but never used
-                user_id = str(doc.collection.user_id) if doc.collection.user_id else None
+                collection_key = doc.collection.collection_key
 
-        if not doc_collection_name:
-            logger.error(f"Document {document_id} has no associated collection name")
+        if not collection_key:
             update_document_status(document_id, "failed", error_message="Missing collection info")
             return
 
-        # Extract text locally
+        update_document_status(document_id, "processing")
+
+        # --- 2. Extract text ---
         text = extract_text_from_file(file_path, doc_file_type)
         if not text or not text.strip():
             logger.warning(f"Document {document_id} has no extractable text")
             update_document_status(document_id, "complete", chunk_ids=[], chunk_count=0)
             return
 
-        # Call Modal to embed
-        # This returns chunks and embeddings
-        logger.info(f"Sending {len(text)} chars to Modal for embedding...")
+        # --- 3. Chunk text ---
+        chunks = chunk_text(text, chunk_size=500, overlap=100)
+        if not chunks:
+            update_document_status(document_id, "complete", chunk_ids=[], chunk_count=0)
+            return
 
-        # TODO: Re-implement document embedding with LanceDB
-        chunk_count = 0
+        logger.info(f"Document {document_id}: {len(text)} chars → {len(chunks)} chunks")
 
-        # NOTE: Storage happens remotely on Modal Volume now.
-        # We only need to update the local SQL database status.
+        # --- 4. Embed via Modal in batches ---
+        EmbeddingProcessor = modal.Cls.from_name("interpres-backend", "EmbeddingProcessor")
+        processor = EmbeddingProcessor()
 
+        all_records = []
+        chunk_texts = [c["text"] for c in chunks]
+
+        for batch_start in range(0, len(chunk_texts), BATCH_SIZE):
+            batch = chunk_texts[batch_start : batch_start + BATCH_SIZE]
+            embeddings = await processor.generate_embeddings.remote.aio(batch)
+
+            for j, emb in enumerate(embeddings):
+                idx = batch_start + j
+                all_records.append({
+                    "id": f"{document_id}_{idx}",
+                    "vector": emb,
+                    "text": chunk_texts[idx],
+                    "source": doc_filename or "uploaded",
+                    "document_id": document_id,
+                    "chunk_index": idx,
+                })
+
+        # --- 5. Store in per-collection LanceDB table ---
+        db = lancedb.connect(LANCEDB_PATH)
+
+        if collection_key in db.table_names():
+            db.open_table(collection_key).add(all_records)
+        else:
+            db.create_table(collection_key, data=all_records)
+
+        chunk_ids = [r["id"] for r in all_records]
         update_document_status(
-            document_id,
-            "complete",
-            chunk_ids=[],  # We don't track chunk IDs locally anymore since they are remote
-            chunk_count=chunk_count,
+            document_id, "complete",
+            chunk_ids=chunk_ids,
+            chunk_count=len(all_records),
         )
 
-        # Cleanup
-        if os.path.exists(file_path):
-            os.remove(file_path)
-
-        logger.info(f"Document {document_id} embedded and stored remotely: {chunk_count} chunks")
+        logger.info(f"Document {document_id}: {len(all_records)} chunks embedded and stored")
 
     except Exception as e:
         logger.error(f"Document {document_id} embedding failed: {e}")
+        import traceback
+        traceback.print_exc()
         update_document_status(document_id, "failed", error_message=str(e))
+    finally:
         if os.path.exists(file_path):
             try:
                 os.remove(file_path)
@@ -234,7 +263,7 @@ def update_existing_collection(
 
 @router.delete("/{collection_id}")
 def delete_existing_collection(collection_id: uuid.UUID, user: dict = Depends(get_current_user_required)):
-    """Delete a collection and its contents."""
+    """Delete a collection, its documents, and the LanceDB table."""
     col = get_collection(collection_id)
     if not col:
         raise HTTPException(status_code=404, detail="Collection not found")
@@ -244,6 +273,17 @@ def delete_existing_collection(collection_id: uuid.UUID, user: dict = Depends(ge
 
     if col["user_id"] != user["id"]:
         raise HTTPException(status_code=403, detail="Not authorized")
+
+    # Drop the LanceDB table for this collection
+    collection_key = col.get("collection_key")
+    if collection_key:
+        try:
+            db = lancedb.connect(LANCEDB_PATH)
+            if collection_key in db.table_names():
+                db.drop_table(collection_key)
+                logger.info(f"Dropped LanceDB table '{collection_key}'")
+        except Exception as e:
+            logger.warning(f"Failed to drop LanceDB table '{collection_key}': {e}")
 
     delete_collection(collection_id)
 
@@ -343,46 +383,61 @@ def delete_document(collection_id: uuid.UUID, document_id: uuid.UUID, user: dict
 
 @router.post("/search", response_model=list[SearchResult])
 async def search_collections(payload: SearchRequest, user: dict = Depends(get_current_user_required)):
-    """Search enabled collections via RAG service."""
-    # Logic remains same, assuming RAG service is updated/compatible
-    target_names = []
+    """Search enabled collections by embedding query and searching per-collection LanceDB tables."""
+    # --- 1. Resolve target collection keys ---
+    target_collections = []  # list of {key, name}
 
     if payload.collection_ids:
         for cid in payload.collection_ids:
             try:
                 col = get_collection(uuid.UUID(cid))
-                if col:
-                    if (col["user_id"] == user["id"] or col["scope"] == "global") and col["is_enabled"]:
-                        target_names.append(col["collection_key"])
+                if col and (col["user_id"] == user["id"] or col["scope"] == "global") and col["is_enabled"]:
+                    target_collections.append({"key": col["collection_key"], "name": col["name"]})
             except ValueError:
                 pass
     else:
         cols = get_enabled_collections_for_user(user["id"])
-        target_names = [c["collection_key"] for c in cols]
+        target_collections = [{"key": c["collection_key"], "name": c.get("name", c["collection_key"])} for c in cols]
 
-    if not target_names:
+    if not target_collections:
         return []
 
-    # Try getting user key
-    gemini_key = None
+    # --- 2. Embed query via Modal ---
     try:
-        key_record = get_active_api_key(user["id"], "gemini")
-        if key_record:
-            gemini_key = key_record.get("api_key")
-    except Exception:
-        pass
+        EmbeddingProcessor = modal.Cls.from_name("interpres-backend", "EmbeddingProcessor")
+        processor = EmbeddingProcessor()
+        query_vecs = await processor.generate_embeddings.remote.aio([payload.query])
+        if not query_vecs:
+            return []
+        query_vec = query_vecs[0]
+    except Exception as e:
+        logger.error(f"Failed to embed search query: {e}")
+        raise HTTPException(status_code=503, detail="Embedding service unavailable") from e
 
-    rag = get_rag_service(api_keys={"gemini": gemini_key} if gemini_key else None)
+    # --- 3. Search each collection table ---
+    db = lancedb.connect(LANCEDB_PATH)
+    existing_tables = set(db.table_names())
+    results = []
 
-    try:
-        results = await rag.retrieve_context(query=payload.query, collection_names=target_names)
-    except TypeError:
-        results = await rag.retrieve_context(payload.query)
+    for col_info in target_collections:
+        key = col_info["key"]
+        if key not in existing_tables:
+            continue
 
-    parsed = []
-    for r in results:
-        parsed.append(
-            {"content": r, "source": "Unknown", "collection_name": "Unknown", "chunk_index": 0, "distance": 0.0}
-        )
+        try:
+            table = db.open_table(key)
+            rows = table.search(query_vec).limit(payload.limit).to_list()
+            for row in rows:
+                results.append(SearchResult(
+                    content=row.get("text", ""),
+                    source=row.get("source", "Unknown"),
+                    collection_name=col_info["name"],
+                    chunk_index=row.get("chunk_index", 0),
+                    distance=row.get("_distance", 0.0),
+                ))
+        except Exception as e:
+            logger.warning(f"Search failed for collection '{key}': {e}")
 
-    return parsed
+    # Sort by distance (ascending = most relevant)
+    results.sort(key=lambda r: r.distance)
+    return results[: payload.limit]
