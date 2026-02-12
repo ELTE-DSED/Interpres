@@ -4,9 +4,9 @@ LLM Service implementations.
 
 import os
 from collections.abc import AsyncGenerator
-
-from interfaces import LLMInterface
-
+from google.genai import types
+from openai import OpenAI
+from .interfaces import LLMInterface
 from .gemini_base import BaseGeminiService
 
 SYSTEM_PROMPT = """\
@@ -15,13 +15,14 @@ You are Interpres, an expert in medieval Latin paleography and translation.
 You will receive:
 - **OCR Text (raw)**: Text extracted directly from a manuscript image via OCR. \
 This may contain character-level errors.
-- **Corrected Text** (when available): The same text after automated correction. \
-This may improve accuracy but can also introduce new errors.
+- **Suggested Corrected Text** (when available): The same text after automated correction by a ByT5 model. \
+This may improve accuracy but can also introduce new errors. \
+Especially if the text is too long or the OCR already contains some error.
 - **Reference Materials** (when available): Relevant passages from Latin dictionaries \
 and parallel texts retrieved from a knowledge base.
 
 Your task:
-1. **Cross-reference** the raw OCR and corrected versions. Where they disagree, \
+1. **Cross-reference** the raw OCR and suggested corrected versions. Where they disagree, \
 use context, grammar, and the reference materials to determine the most likely original text.
 2. **Translate** the reconstructed Latin text faithfully.
 3. If there are ambiguous or damaged sections, note them briefly.
@@ -34,21 +35,16 @@ add them after the translation under a "Notes" heading.
 
 
 class GeminiLLMService(BaseGeminiService, LLMInterface):
-    """Google Gemini API using new google-genai SDK."""
-
-    DEFAULT_MODEL = "gemini-2.5-flash"
 
     def __init__(self, api_key: str | None = None, model: str | None = None):
         super().__init__(api_key)
-        self.model = model if model else self.DEFAULT_MODEL
+        self.model = model
 
     async def generate_response(self, prompt: str, context: list[str] | None = None) -> str:
         if not self.client:
             return "[Gemini Error] GEMINI_API_KEY/GOOGLE_API_KEY not set"
 
         try:
-            from google.genai import types
-
             response = self.client.models.generate_content(
                 model=self.model,
                 config=types.GenerateContentConfig(system_instruction=SYSTEM_PROMPT),
@@ -61,14 +57,11 @@ class GeminiLLMService(BaseGeminiService, LLMInterface):
     async def generate_response_streaming(
         self, prompt: str, context: list[str] | None = None
     ) -> AsyncGenerator[str, None]:
-        """Gemini streaming with new SDK."""
         if not self.client:
             yield "[Gemini Error] GEMINI_API_KEY/GOOGLE_API_KEY not set"
             return
 
         try:
-            from google.genai import types
-
             for chunk in self.client.models.generate_content_stream(
                 model=self.model,
                 config=types.GenerateContentConfig(system_instruction=SYSTEM_PROMPT),
@@ -81,21 +74,16 @@ class GeminiLLMService(BaseGeminiService, LLMInterface):
 
 
 class OpenAILLMService(LLMInterface):
-    """OpenAI API - supports user-specified model."""
-
-    DEFAULT_MODEL = "gpt-4o-mini"
 
     def __init__(self, api_key: str | None = None, model: str | None = None):
         self.api_key = api_key or os.getenv("OPENAI_API_KEY", "")
-        self.model = model if model else self.DEFAULT_MODEL
+        self.model = model
 
     async def generate_response(self, prompt: str, context: list[str] | None = None) -> str:
         if not self.api_key:
             return "[OpenAI Error] OPENAI_API_KEY not set"
 
         try:
-            from openai import OpenAI
-
             client = OpenAI(api_key=self.api_key)
             messages = [
                 {"role": "system", "content": SYSTEM_PROMPT},
@@ -139,10 +127,5 @@ def get_llm_service(model_id: str, api_keys: dict | None = None, model_variant: 
         return GeminiLLMService(api_key=api_keys.get("gemini"), model=model_variant)
     elif model_id == "openai":
         return OpenAILLMService(api_key=api_keys.get("openai"), model=model_variant)
-    elif model_id == "local-llm":
-        raise ValueError("Local LLM not supported")
     else:
-        # Default to Gemini if available
-        if api_keys.get("gemini"):
-            return GeminiLLMService(api_key=api_keys.get("gemini"), model=model_variant)
         raise ValueError("No valid LLM service found")

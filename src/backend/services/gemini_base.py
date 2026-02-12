@@ -4,12 +4,10 @@ Handles API key configuration and client initialization.
 """
 
 import os
-
-from dotenv import load_dotenv
+import logging
 from google import genai
 
-load_dotenv()
-
+_logger = logging.getLogger(__name__)
 
 class BaseGeminiService:
     """
@@ -19,7 +17,7 @@ class BaseGeminiService:
 
     _client: genai.Client | None = None
 
-    def __init__(self, api_key: str | None = None):
+    def __init__(self, api_key: str):
         """
         Initialize Gemini client.
 
@@ -27,16 +25,16 @@ class BaseGeminiService:
             api_key: Optional API key. If not provided, checks GOOGLE_API_KEY
                      and GEMINI_API_KEY environment variables.
         """
-        self.api_key = api_key or os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")
+        self.api_key = api_key
 
         if not self.api_key:
-            print("WARNING: GOOGLE_API_KEY/GEMINI_API_KEY not found. Gemini services will fail.")
+            _logger.warning("WARNING: GOOGLE_API_KEY/GEMINI_API_KEY not found. Gemini services will fail.")
             self._client = None
         else:
             try:
                 self._client = genai.Client(api_key=self.api_key)
             except Exception as e:
-                print(f"Error initializing Gemini Client: {e}")
+                _logger.error(f"Error initializing Gemini Client: {e}")
                 self._client = None
 
     @property

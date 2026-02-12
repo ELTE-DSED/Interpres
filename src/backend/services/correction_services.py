@@ -4,10 +4,8 @@ All ByT5 services route to Modal for remote GPU execution.
 """
 
 import logging
-
 import modal
-
-from interfaces import CorrectionInterface
+from .interfaces import CorrectionInterface
 
 logger = logging.getLogger(__name__)
 
@@ -28,13 +26,8 @@ class SkipCorrectionService(CorrectionInterface):
 class ByT5CorrectionService(CorrectionInterface):
     """ByT5 OCR correction via Modal GPU."""
 
-    APP_NAME = "interpres-backend"
-    SERVICE_NAME = "ByT5CorrectionService"
-
-    def __init__(self, variant: str | None = None):
-        default_variant = "byt5-wnkh"
-        selected_variant = variant or default_variant
-        self.repo_id = BYT5_VARIANTS.get(selected_variant, BYT5_VARIANTS[default_variant])
+    def __init__(self, variant: str):
+        self.repo_id = BYT5_VARIANTS.get(variant)
 
     async def correct_text(self, lines: list[str]) -> list[str]:
         if not lines:
@@ -48,7 +41,7 @@ class ByT5CorrectionService(CorrectionInterface):
             logger.info(
                 f"Calling Modal ByT5CorrectionService.correct ({self.repo_id}) for {len(non_empty)} non-empty lines..."
             )
-            ServiceCls = modal.Cls.from_name(self.APP_NAME, self.SERVICE_NAME)
+            ServiceCls = modal.Cls.from_name("interpres-backend", "ByT5CorrectionService")
             service = ServiceCls()
             corrected_batch = await service.correct.remote.aio(non_empty, self.repo_id)
 

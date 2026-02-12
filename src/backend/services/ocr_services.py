@@ -5,13 +5,10 @@ All services now route to Modal for remote execution on GPU.
 
 import io
 import logging
-from typing import Any
-
 import modal
+from typing import Any
 from PIL import Image
-
-from interfaces import OCRInterface
-
+from .interfaces import OCRInterface
 from .gemini_base import BaseGeminiService
 
 logger = logging.getLogger(__name__)
