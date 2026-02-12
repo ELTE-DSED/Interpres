@@ -55,12 +55,12 @@ class RAGService(RAGInterface):
     def _get_tables_to_search(self, collection_names: list[str] | None) -> list[str]:
         existing = set(self.db.table_names())
         tables = []
-        
+
         # Always include default tables if they exist
         for name in self.DEFAULT_TABLES:
             if name in existing:
                 tables.append(name)
-                
+
         # Include requested user collections
         if collection_names:
             for name in collection_names:
