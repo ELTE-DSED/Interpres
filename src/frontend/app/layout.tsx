@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Cinzel, Cormorant_Garamond } from "next/font/google";
+import { Cinzel, Cormorant_Garamond, Cardo } from "next/font/google";
 import "./globals.css";
 import DashboardLayout from "@/components/DashboardLayout";
 import { Toaster } from "sonner";
@@ -14,6 +14,13 @@ const cormorant = Cormorant_Garamond({
   variable: "--font-cormorant",
   subsets: ["latin"],
   weight: ["400", "500", "600"],
+  style: ["normal", "italic"],
+});
+
+const cardo = Cardo({
+  variable: "--font-manuscript",
+  subsets: ["latin", "latin-ext"],
+  weight: ["400", "700"],
   style: ["normal", "italic"],
 });
 
@@ -33,7 +40,7 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <body
-        className={`${cinzel.variable} ${cormorant.variable} antialiased`}
+        className={`${cinzel.variable} ${cormorant.variable} ${cardo.variable} antialiased`}
       >
         <DashboardLayout>
           {children}

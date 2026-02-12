@@ -116,7 +116,7 @@ export default function PipelineStage({ title, status, output, stepNumber }: Pip
             return (
                 <ul className="space-y-2">
                     {output.map((item, idx) => (
-                        <li key={idx} className="flex items-start gap-2 text-sm" style={{ color: '#d4c5a9', fontFamily: 'Cormorant Garamond, serif' }}>
+                        <li key={idx} className="flex items-start gap-2 text-sm" style={{ color: '#d4c5a9', fontFamily: 'var(--font-manuscript)' }}>
                             <span style={{ color: '#c9a227' }}>❧</span>
                             <span>{item}</span>
                         </li>
@@ -126,7 +126,7 @@ export default function PipelineStage({ title, status, output, stepNumber }: Pip
         }
         // Render as markdown
         return (
-            <div className="prose prose-sm prose-invert max-w-none" style={{ color: '#d4c5a9', fontFamily: 'Cormorant Garamond, serif' }}>
+            <div className="prose prose-sm prose-invert max-w-none" style={{ color: '#d4c5a9', fontFamily: 'var(--font-manuscript)' }}>
                 <ReactMarkdown>{output}</ReactMarkdown>
             </div>
         );

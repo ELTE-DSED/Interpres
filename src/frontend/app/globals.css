@@ -1,5 +1,5 @@
 /* Medieval Theme Fonts - must be first */
-@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Cardo:ital,wght@0,400;0,700;1,400&family=Cinzel:wght@400;500;600;700&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&display=swap');
 
 @import "tailwindcss";
 
@@ -21,6 +21,7 @@
   /* Font variables */
   --font-cinzel: 'Cinzel', serif;
   --font-cormorant: 'Cormorant Garamond', Georgia, serif;
+  --font-manuscript: 'Cardo', 'Cormorant Garamond', Georgia, serif;
 }
 
 html,
@@ -225,4 +226,11 @@ h1, h2, h3, h4, h5, h6 {
 /* Sepia image filter */
 .img-sepia {
   filter: sepia(15%) contrast(1.05);
+}
+
+/* Manuscript text — for OCR output, Latin text, and translations */
+.font-manuscript {
+  font-family: var(--font-manuscript);
+  font-feature-settings: 'liga' 1, 'calt' 1;
+  line-height: 1.6;
 }
