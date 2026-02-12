@@ -277,8 +277,8 @@ def delete_existing_collection(collection_id: uuid.UUID, user: dict = Depends(ge
     if col["user_id"] != user["id"]:
         raise HTTPException(status_code=403, detail="Not authorized")
 
-    # Drop the LanceDB table for this collection
-    collection_key = col.get("collection_key")
+    # Delete from Postgres first, then clean up LanceDB
+    collection_key = delete_collection(collection_id)
     if collection_key:
         try:
             db = lancedb.connect(LANCEDB_PATH)
@@ -287,8 +287,6 @@ def delete_existing_collection(collection_id: uuid.UUID, user: dict = Depends(ge
                 logger.info(f"Dropped LanceDB table '{collection_key}'")
         except Exception as e:
             logger.warning(f"Failed to drop LanceDB table '{collection_key}': {e}")
-
-    delete_collection(collection_id)
 
     return {"message": "Collection deleted"}
 
@@ -374,10 +372,14 @@ def delete_document(collection_id: uuid.UUID, document_id: uuid.UUID, user: dict
     if col["user_id"] != user["id"]:
         raise HTTPException(status_code=403, detail="Not authorized")
 
-    # Clean up vectors from LanceDB before deleting the DB record
+    # Fetch metadata while record still exists
     doc = get_document_details(document_id)
     collection_key = col.get("collection_key")
 
+    # Delete from Postgres first
+    delete_document_record(document_id)
+
+    # Clean up vectors from LanceDB
     if doc and doc.get("chunk_ids") and collection_key:
         try:
             db = lancedb.connect(LANCEDB_PATH)
@@ -389,8 +391,6 @@ def delete_document(collection_id: uuid.UUID, document_id: uuid.UUID, user: dict
                     logger.info(f"Deleted {len(doc['chunk_ids'])} vectors from '{collection_key}'.")
         except Exception as e:
             logger.warning(f"Failed to delete vectors for document {document_id}: {e}")
-
-    delete_document_record(document_id)
     return {"message": "Document deleted"}
 
 
