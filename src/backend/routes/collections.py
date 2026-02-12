@@ -372,23 +372,24 @@ def delete_document(collection_id: uuid.UUID, document_id: uuid.UUID, user: dict
     if col["user_id"] != user["id"]:
         raise HTTPException(status_code=403, detail="Not authorized")
 
-    # Fetch metadata while record still exists
+    # Get chunk IDs before deleting the DB record
     doc = get_document_details(document_id)
     collection_key = col.get("collection_key")
+    chunk_ids_to_delete = doc.get("chunk_ids") if doc else None
 
-    # Delete from Postgres first
+    # Delete from DB first
     delete_document_record(document_id)
 
-    # Clean up vectors from LanceDB
-    if doc and doc.get("chunk_ids") and collection_key:
+    # Then, clean up vectors from LanceDB
+    if chunk_ids_to_delete and collection_key:
         try:
             db = lancedb.connect(LANCEDB_PATH)
             if collection_key in db.table_names():
                 table = db.open_table(collection_key)
-                id_list_str = ", ".join([f"'{cid}'" for cid in doc["chunk_ids"]])
+                id_list_str = ", ".join([f"'{cid}'" for cid in chunk_ids_to_delete])
                 if id_list_str:
                     table.delete(f"id IN ({id_list_str})")
-                    logger.info(f"Deleted {len(doc['chunk_ids'])} vectors from '{collection_key}'.")
+                    logger.info(f"Deleted {len(chunk_ids_to_delete)} vectors from '{collection_key}'.")
         except Exception as e:
             logger.warning(f"Failed to delete vectors for document {document_id}: {e}")
     return {"message": "Document deleted"}
