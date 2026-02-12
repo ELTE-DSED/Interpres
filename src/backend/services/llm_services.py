@@ -50,7 +50,6 @@ GEMINI_JSON_CONFIG = types.GenerateContentConfig(
 
 
 class GeminiLLMService(BaseGeminiService, LLMInterface):
-
     def __init__(self, api_key: str | None = None, model: str | None = None):
         super().__init__(api_key)
         self.model = model
@@ -89,7 +88,6 @@ class GeminiLLMService(BaseGeminiService, LLMInterface):
 
 
 class OpenAILLMService(LLMInterface):
-
     def __init__(self, api_key: str | None = None, model: str | None = None):
         self.api_key = api_key or os.getenv("OPENAI_API_KEY", "")
         self.model = model

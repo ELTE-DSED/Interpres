@@ -9,6 +9,7 @@ from google import genai
 
 _logger = logging.getLogger(__name__)
 
+
 class BaseGeminiService:
     """
     Base class for all Gemini-based services (LLM, Embeddings, OCR).

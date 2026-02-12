@@ -61,9 +61,7 @@ async def embed_document_background(document_id: str, file_path: str):
         doc_filename = None
 
         with get_session() as session:
-            doc = session.query(CollectionDocument).filter(
-                CollectionDocument.id == uuid.UUID(document_id)
-            ).first()
+            doc = session.query(CollectionDocument).filter(CollectionDocument.id == uuid.UUID(document_id)).first()
             if not doc:
                 logger.error(f"Document {document_id} not found")
                 return
@@ -106,14 +104,16 @@ async def embed_document_background(document_id: str, file_path: str):
 
             for j, emb in enumerate(embeddings):
                 idx = batch_start + j
-                all_records.append({
-                    "id": f"{document_id}_{idx}",
-                    "vector": emb,
-                    "text": chunk_texts[idx],
-                    "source": doc_filename or "uploaded",
-                    "document_id": document_id,
-                    "chunk_index": idx,
-                })
+                all_records.append(
+                    {
+                        "id": f"{document_id}_{idx}",
+                        "vector": emb,
+                        "text": chunk_texts[idx],
+                        "source": doc_filename or "uploaded",
+                        "document_id": document_id,
+                        "chunk_index": idx,
+                    }
+                )
 
         # --- 5. Store in per-collection LanceDB table ---
         db = lancedb.connect(LANCEDB_PATH)
@@ -125,7 +125,8 @@ async def embed_document_background(document_id: str, file_path: str):
 
         chunk_ids = [r["id"] for r in all_records]
         update_document_status(
-            document_id, "complete",
+            document_id,
+            "complete",
             chunk_ids=chunk_ids,
             chunk_count=len(all_records),
         )
@@ -135,6 +136,7 @@ async def embed_document_background(document_id: str, file_path: str):
     except Exception as e:
         logger.error(f"Document {document_id} embedding failed: {e}")
         import traceback
+
         traceback.print_exc()
         update_document_status(document_id, "failed", error_message=str(e))
     finally:
@@ -444,13 +446,15 @@ async def search_collections(payload: SearchRequest, user: dict = Depends(get_cu
             table = db.open_table(key)
             rows = table.search(query_vec).limit(payload.limit).to_list()
             for row in rows:
-                results.append(SearchResult(
-                    content=row.get("text", ""),
-                    source=row.get("source", "Unknown"),
-                    collection_name=col_info["name"],
-                    chunk_index=row.get("chunk_index", 0),
-                    distance=row.get("_distance", 0.0),
-                ))
+                results.append(
+                    SearchResult(
+                        content=row.get("text", ""),
+                        source=row.get("source", "Unknown"),
+                        collection_name=col_info["name"],
+                        chunk_index=row.get("chunk_index", 0),
+                        distance=row.get("_distance", 0.0),
+                    )
+                )
         except Exception as e:
             logger.warning(f"Search failed for collection '{key}': {e}")
 

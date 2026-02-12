@@ -43,7 +43,7 @@ class RAGService(RAGInterface):
     GLOBAL_TABLE = "vectors"
     TIMEOUT_SECONDS = 60
     OVERFETCH_LIMIT = 15  # candidates per table before re-ranking
-    FINAL_LIMIT = 5       # results per table type after re-ranking
+    FINAL_LIMIT = 5  # results per table type after re-ranking
 
     def __init__(self):
         db_path = os.environ.get(
@@ -70,12 +70,14 @@ class RAGService(RAGInterface):
                 table = self.db.open_table(table_name)
                 rows = table.search(query_vec).limit(self.OVERFETCH_LIMIT).to_list()
                 for row in rows:
-                    results.append({
-                        "table": table_name,
-                        "source": row.get("source", "Unknown"),
-                        "text": row.get("text", ""),
-                        "distance": row.get("_distance", float("inf")),
-                    })
+                    results.append(
+                        {
+                            "table": table_name,
+                            "source": row.get("source", "Unknown"),
+                            "text": row.get("text", ""),
+                            "distance": row.get("_distance", float("inf")),
+                        }
+                    )
             except Exception as e:
                 _logger.warning(f"Failed to search table '{table_name}': {e}")
         return results
@@ -177,16 +179,14 @@ class RAGService(RAGInterface):
                 self.retrieve_structured([query], collection_names),
                 timeout=self.TIMEOUT_SECONDS,
             )
-            return [
-                f"**[Source: {r['source']}]** {r['text']}"
-                for r in results
-            ]
+            return [f"**[Source: {r['source']}]** {r['text']}" for r in results]
         except TimeoutError:
             _logger.error(f"Retrieval timed out after {self.TIMEOUT_SECONDS}s")
             return []
         except Exception as e:
             _logger.error(f"[RAG ERROR] {e}")
             import traceback
+
             traceback.print_exc()
             return []
 
