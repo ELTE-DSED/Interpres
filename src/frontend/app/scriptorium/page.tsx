@@ -411,13 +411,16 @@ export default function Home() {
               } else if (event.stage === 'llm') {
                 setPipelineStatus(prev => ({ ...prev, llm: event.status === 'failed' ? 'error' : event.status }));
                 if (event.status === 'completed') {
-                  setPartialResults(prev => ({ ...prev, llm_response: event.result }));
+                  // Backend sends { translation, note } object
+                  const translation = typeof event.result === 'object' ? event.result.translation : event.result;
+                  const note = typeof event.result === 'object' ? event.result.note : '';
+                  setPartialResults(prev => ({ ...prev, translation, note }));
                 }
               } else if (event.stage === 'llm_chunk') {
-                // Stream LLM text
+                // Stream parsed translation text (not raw JSON)
                 setPartialResults(prev => ({
                   ...prev,
-                  llm_response: (prev.llm_response || '') + event.chunk
+                  translation: (prev.translation || '') + event.chunk
                 }));
               } else if (event.stage === 'done') {
                 setResult(event.result);
@@ -877,7 +880,7 @@ export default function Home() {
                   title="LLM Translation"
                   stepNumber={4}
                   status={pipelineStatus.llm}
-                  output={partialResults.llm_response || (pipelineStatus.llm === 'running' ? '...' : result?.llm_response)}
+                  output={partialResults.translation || (pipelineStatus.llm === 'running' ? '...' : result?.translation)}
                 />
 
                 {/* Final Prompt Display - Show complete prompt with RAG context */}

@@ -116,6 +116,7 @@ class Pipeline:
                 yield {"stage": "ocr_chunk", "chunk": chunk}
                 await asyncio.sleep(0.015)
             yield {"stage": "ocr", "status": "completed", "result": ocr_text}
+            _logger.info("[OCR] %s", ocr_text[:300])
 
             # Step 2: Correction → list[str] (per-line)
             if isinstance(self.correction, SkipCorrectionService):
@@ -138,50 +139,109 @@ class Pipeline:
                     yield {"stage": "correction_chunk", "chunk": chunk}
                     await asyncio.sleep(0.015)
                 yield {"stage": "correction", "status": "completed", "result": corrected_text}
+                _logger.info("[CORRECTION] %s", corrected_text[:300])
 
-            # Step 3: RAG
+            # Step 3: Multi-query RAG (OCR + corrected text to maximize recall)
             yield {"stage": "rag", "status": "running"}
-            context_docs = await self.rag.retrieve_context(corrected_text, collection_names=collection_names)
 
-            # Stream RAG context (join documents and stream) with delay
+            rag_queries = [ocr_text]
+            if corrected_text != ocr_text:
+                rag_queries.append(corrected_text)
+
+            # Use structured retrieval if available (multi-query + table-tagged)
+            rag_results = []
+            context_docs = []
+            if hasattr(self.rag, "retrieve_structured"):
+                rag_results = await asyncio.wait_for(
+                    self.rag.retrieve_structured(rag_queries, collection_names=collection_names),
+                    timeout=60,
+                )
+                context_docs = [
+                    f"**[Source: {r['source']}]** {r['text']}"
+                    for r in rag_results
+                ]
+            else:
+                context_docs = await self.rag.retrieve_context(ocr_text, collection_names=collection_names)
+
+            # Stream RAG context with delay
             if context_docs:
                 rag_text = "\n\n".join(context_docs)
                 for chunk in chunk_text(rag_text):
                     yield {"stage": "rag_chunk", "chunk": chunk}
                     await asyncio.sleep(0.015)
             yield {"stage": "rag", "status": "completed", "result": context_docs}
+            _logger.info("[RAG] %d sources retrieved", len(context_docs))
+            for i, doc in enumerate(context_docs[:3]):
+                _logger.info("[RAG]   %d: %s", i + 1, doc[:150])
 
-            # Step 4: LLM with streaming
+            # Step 4: LLM with structured prompt
             yield {"stage": "llm", "status": "running"}
 
-            # Build structured prompt: User Prompt → Context → OCR + Correction
             prompt_parts = [prompt]
 
-            if context_docs:
+            # Build structured context from tagged results
+            if rag_results:
+                dict_hits = [r for r in rag_results if r["table"] == "latin_dictionary"]
+                text_hits = [r for r in rag_results if r["table"] != "latin_dictionary"]
+
+                if dict_hits:
+                    entries = "\n".join(
+                        f"- {r['text']}" for r in dict_hits
+                    )
+                    prompt_parts.append(f"## Dictionary Matches (high reliability)\n{entries}")
+
+                if text_hits:
+                    entries = "\n".join(
+                        f"- [{r['source']}] {r['text']}" for r in text_hits
+                    )
+                    prompt_parts.append(f"## Parallel Text Matches (reference only)\n{entries}")
+            elif context_docs:
                 context_text = "\n\n".join([f"{i}. {doc}" for i, doc in enumerate(context_docs, 1)])
-                prompt_parts.append(f"**Reference Materials**:\n{context_text}")
+                prompt_parts.append(f"## Reference Materials\n{context_text}")
 
             # Always include raw OCR output
-            prompt_parts.append(f"**OCR Text (raw)**:\n{ocr_text}")
+            prompt_parts.append(f"## OCR Text (raw, may contain errors)\n{ocr_text}")
 
             # Include corrected text separately if correction was applied
             if corrected_text != ocr_text:
-                prompt_parts.append(f"**Corrected Text**:\n{corrected_text}")
+                prompt_parts.append(f"## Corrected Text (model-generated, may hallucinate)\n{corrected_text}")
 
             full_prompt = "\n\n".join(prompt_parts)
 
-            # Stream LLM response chunks (context already in prompt)
+            # Collect full LLM response silently (it's JSON, not user-facing)
             llm_response = ""
             async for chunk in self.llm.generate_response_streaming(full_prompt, context=None):
                 if chunk.startswith("[") and ("Error]" in chunk or "Error:" in chunk):
                     yield {"stage": "llm", "status": "failed", "result": chunk}
                     return
                 llm_response += chunk
+
+            # Parse structured JSON response
+            import json
+            try:
+                parsed = json.loads(llm_response)
+                translation = parsed.get("translation", llm_response)
+                note = parsed.get("note", "")
+            except (json.JSONDecodeError, TypeError):
+                # Fallback: treat entire response as translation
+                translation = llm_response
+                note = ""
+
+            _logger.info("[LLM] raw json: %s", llm_response[:500])
+            _logger.info("[LLM] translation: %s", translation[:300])
+            _logger.info("[LLM] note: %s", note[:200] if note else "(none)")
+
+            # Fake-stream the parsed translation text to frontend
+            for chunk in chunk_text(translation):
                 yield {"stage": "llm_chunk", "chunk": chunk}
+                await asyncio.sleep(0.015)
 
-            yield {"stage": "llm", "status": "completed", "result": llm_response}
+            yield {"stage": "llm", "status": "completed", "result": {
+                "translation": translation,
+                "note": note,
+            }}
 
-            # Done event with final prompt
+            # Done event with full pipeline output
             yield {
                 "stage": "done",
                 "status": "completed",
@@ -189,8 +249,10 @@ class Pipeline:
                     "ocr_text": ocr_text,
                     "corrected_text": corrected_text,
                     "rag_context": context_docs,
-                    "llm_response": llm_response,
-                    "final_prompt": full_prompt,  # Show exact prompt sent to LLM
+                    "translation": translation,
+                    "note": note,
+                    "llm_response_raw": llm_response,
+                    "final_prompt": full_prompt,
                 },
             }
 
@@ -218,7 +280,7 @@ def save_pipeline_result(
         image_name: Original filename.
         image_data: Bytes of the image.
         pipeline_result: Dictionary containing 'ocr_text', 'corrected_text',
-                         'rag_context', 'llm_response', 'final_prompt'.
+                         'rag_context', 'translation', 'note', 'final_prompt'.
         prompt: User's original prompt.
         ocr_model: Name of OCR model used.
         correction_model: Name of correction model used.
@@ -240,7 +302,7 @@ def save_pipeline_result(
             ocr_text=pipeline_result.get("ocr_text", ""),
             corrected_text=pipeline_result.get("corrected_text", ""),
             rag_context=pipeline_result.get("rag_context", []),
-            llm_response=pipeline_result.get("llm_response", ""),
+            llm_response=pipeline_result.get("translation", ""),
             prompt=prompt,
             final_prompt=pipeline_result.get("final_prompt"),
         )

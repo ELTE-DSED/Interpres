@@ -4,7 +4,10 @@ export interface PipelineResult {
     ocr_text: string;
     corrected_text: string;
     rag_context: string[];
-    llm_response: string;
+    translation: string;
+    note: string;
+    llm_response_raw?: string;
+    final_prompt?: string;
     translation_id?: number;
 }
 
@@ -54,7 +57,9 @@ export interface PartialResults {
     ocr_text?: string;
     corrected_text?: string;
     rag_context?: string[];
-    llm_response?: string;
+    llm_response?: string;  // raw streamed JSON chunks during streaming
+    translation?: string;   // parsed translation after completion
+    note?: string;           // parsed note after completion
 }
 
 export interface JobResult {
