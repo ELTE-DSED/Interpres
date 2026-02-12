@@ -190,10 +190,7 @@ class RAGService(RAGInterface):
             _logger.error(f"Retrieval timed out after {self.TIMEOUT_SECONDS}s")
             return []
         except Exception as e:
-            _logger.error(f"[RAG ERROR] {e}")
-            import traceback
-
-            traceback.print_exc()
+            _logger.error(f"[RAG ERROR] {e}", exc_info=True)
             return []
 
 
