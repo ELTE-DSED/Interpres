@@ -106,7 +106,7 @@ class VectorCollection(Base):
     description: Mapped[str | None] = mapped_column(Text)
     scope: Mapped[str] = mapped_column(String(50), default="private")  # 'global', 'private' (future: 'shared')
     embedding_model: Mapped[str] = mapped_column(String(100), default="models/gemini-embedding-001")
-    chroma_collection_name: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
+    collection_key: Mapped[str] = mapped_column("chroma_collection_name", String(255), unique=True, nullable=False)
     is_enabled: Mapped[bool] = mapped_column(Boolean, default=True)  # User can toggle collections on/off
     document_count: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(TIMESTAMP, server_default=func.now())
@@ -131,7 +131,7 @@ class CollectionDocument(Base):
     file_type: Mapped[str] = mapped_column(String(50))  # 'pdf', 'txt', 'md'
     file_size_bytes: Mapped[int] = mapped_column(Integer, default=0)
     chunk_count: Mapped[int] = mapped_column(Integer, default=0)
-    chunk_ids: Mapped[list | None] = mapped_column(JSONB, default=list)  # ChromaDB chunk IDs for deletion
+    chunk_ids: Mapped[list | None] = mapped_column(JSONB, default=list)  # Vector chunk IDs for deletion
     status: Mapped[str] = mapped_column(String(50), default="pending")  # 'pending', 'processing', 'complete', 'failed'
     error_message: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(TIMESTAMP, server_default=func.now())

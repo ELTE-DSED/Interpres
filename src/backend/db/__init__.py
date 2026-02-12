@@ -1,7 +1,7 @@
 """
 Database module for user storage, encrypted API keys, and translation history.
 
-This package provides a modular interface to SQLite database operations.
+This package provides a modular interface to PostgreSQL database operations.
 All functions are exported from submodules for backward compatibility.
 """
 
