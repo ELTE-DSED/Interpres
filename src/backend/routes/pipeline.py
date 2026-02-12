@@ -2,14 +2,16 @@
 Pipeline execution endpoints.
 """
 
+import asyncio
 import json
 import logging
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
 
-from models import get_available_models
-from pipeline import Pipeline
+from services.models import get_available_models
+from services.pipeline import Pipeline, save_pipeline_result
+from services.rag_services import get_user_collection_names
 
 from .dependencies import get_current_user_id, get_user_api_keys_from_db, security
 from .schemas import ModelsResponse
@@ -32,15 +34,14 @@ async def run_pipeline(
     image: UploadFile = File(...),
     ocr_model: str = Form("paddleocr"),
     correction_model: str = Form("skip"),
-    rag_model: str = Form("chromadb"),
-    llm_model: str = Form("local-llm"),
+    rag_model: str = Form("lancedb"),
+    llm_model: str = Form("gemini"),
     ocr_model_variant: str | None = Form(None),
     correction_model_variant: str | None = Form(None),
     llm_model_variant: str | None = Form(None),
     credentials=Depends(security),
 ):
     """Run the pipeline with streaming. Pipeline runs locally with Modal for OCR/embeddings."""
-    import asyncio
 
     user_id = get_current_user_id(credentials)
     if not user_id:
@@ -67,9 +68,7 @@ async def run_pipeline(
         )
 
         collection_names = None
-        if user_id and rag_model == "chromadb":
-            from services.rag_services import get_user_collection_names
-
+        if user_id and rag_model == "lancedb":
             collection_names = get_user_collection_names(user_id)
 
         async for event in pipeline.run_streaming(
@@ -82,8 +81,6 @@ async def run_pipeline(
 
         # Save translation
         if user_id and final_result:
-            from services.results import save_pipeline_result
-
             translation_id = save_pipeline_result(
                 user_id=user_id,
                 image_name=image_name,

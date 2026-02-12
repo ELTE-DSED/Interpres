@@ -23,8 +23,11 @@ from .ocr_services import (
 )
 from .rag_services import (
     RAGService,
+    SkipRAGService,
     get_rag_service,
 )
+from .pipeline import Pipeline, save_pipeline_result
+from .models import get_available_models
 
 __all__ = [
     # OCR
@@ -41,9 +44,15 @@ __all__ = [
     "get_correction_service",
     # RAG
     "RAGService",
+    "SkipRAGService",
     "get_rag_service",
     # LLM
     "GeminiLLMService",
     "OpenAILLMService",
     "get_llm_service",
+    # Pipeline
+    "Pipeline",
+    "save_pipeline_result",
+    # Models
+    "get_available_models",
 ]

@@ -8,17 +8,13 @@ import logging
 import uuid
 from datetime import datetime
 from typing import Any
-
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, UploadFile
 from sqlalchemy.orm import Session
-
 from db.base import get_db, get_session
 from db.models import Job
-from services.results import save_pipeline_result
-
+from services.rag_services import get_user_collection_names
+from services.pipeline import save_pipeline_result
 from .dependencies import get_current_user_id, get_user_api_keys_from_db, security
-
-# Modal imports
 
 
 logger = logging.getLogger(__name__)
@@ -50,8 +46,8 @@ async def process_batch_background(
     # Extract config
     ocr_model = pipeline_config.get("ocr_model", "paddleocr")
     correction_model = pipeline_config.get("correction_model", "skip")
-    rag_model = pipeline_config.get("rag_model", "chromadb")
-    llm_model = pipeline_config.get("llm_model", "local-llm")
+    rag_model = pipeline_config.get("rag_model", "lancedb")
+    llm_model = pipeline_config.get("llm_model", "gemini")
     ocr_variant = pipeline_config.get("ocr_model_variant")
     correction_variant = pipeline_config.get("correction_model_variant")
     llm_variant = pipeline_config.get("llm_model_variant")
@@ -97,7 +93,7 @@ async def process_batch_background(
 
                     # Pipeline always runs locally - individual services (OCR, RAG) call Modal internally
                     logger.info(f"Processing {filename} with local pipeline...")
-                    from pipeline import Pipeline
+                    from services.pipeline import Pipeline
 
                     pipe = Pipeline.from_model_ids(
                         ocr_model=ocr_model,
@@ -109,8 +105,6 @@ async def process_batch_background(
                         correction_model_variant=correction_variant,
                         llm_model_variant=llm_variant,
                     )
-
-                    from services.rag_services import get_user_collection_names
 
                     user_cols = get_user_collection_names(user_id)
 
@@ -177,8 +171,8 @@ async def create_batch_job(
     prompt: str = Form(""),
     ocr_model: str = Form("paddleocr"),
     correction_model: str = Form("skip"),
-    rag_model: str = Form("chromadb"),
-    llm_model: str = Form("local-llm"),
+    rag_model: str = Form("lancedb"),
+    llm_model: str = Form("gemini"),
     ocr_model_variant: str | None = Form(None),
     correction_model_variant: str | None = Form(None),
     llm_model_variant: str | None = Form(None),
@@ -189,7 +183,6 @@ async def create_batch_job(
     """
     Create a batch processing job.
     Accepts multiple files and starts a background task (orchestrated locally, executed on Modal) to process them.
-    Reference: Task 5.1 in PLAN-scaling-queue-arch.md
     """
     user_id = get_current_user_id(credentials)
     if not user_id:
@@ -247,7 +240,6 @@ async def create_batch_job(
 async def get_job_status(job_id: str, credentials=Depends(security), db: Session = Depends(get_db)):
     """
     Get the status of a specific job.
-    Reference: Task 5.2 in PLAN-scaling-queue-arch.md
     """
     user_id = get_current_user_id(credentials)
 
