@@ -134,10 +134,7 @@ async def embed_document_background(document_id: str, file_path: str):
         logger.info(f"Document {document_id}: {len(all_records)} chunks embedded and stored")
 
     except Exception as e:
-        logger.error(f"Document {document_id} embedding failed: {e}")
-        import traceback
-
-        traceback.print_exc()
+        logger.error(f"Document {document_id} embedding failed: {e}", exc_info=True)
         update_document_status(document_id, "failed", error_message=str(e))
     finally:
         if os.path.exists(file_path):
