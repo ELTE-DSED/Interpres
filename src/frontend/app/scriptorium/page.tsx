@@ -49,7 +49,7 @@ export default function Home() {
   const [availableModels, setAvailableModels] = useState<AvailableModels | null>(null);
   const [ocrModel, setOcrModel] = useState("paddleocr");
   const [correctionModel, setCorrectionModel] = useState("skip");
-  const [ragModel, setRagModel] = useState("chromadb");
+  const [ragModel, setRagModel] = useState("lancedb");
   const [llmModel, setLlmModel] = useState("gemini");
 
   // Model variant inputs for API models and sub-models
