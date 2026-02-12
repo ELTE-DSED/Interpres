@@ -1,17 +1,20 @@
+"""
+Pipeline service — orchestrates OCR → Correction → RAG → LLM
+and persists results to the database.
+"""
+
 import asyncio
+import logging
 from typing import Any
 
-from interfaces import CorrectionInterface, LLMInterface, OCRInterface, RAGInterface
-from services import (
-    GeminiLLMService,
-    ModalPaddleOCRService,
-    RAGService,
-    SkipCorrectionService,
-    get_correction_service,
-    get_llm_service,
-    get_ocr_service,
-    get_rag_service,
-)
+from db.translations import save_translation
+from .interfaces import CorrectionInterface, LLMInterface, OCRInterface, RAGInterface
+from .correction_services import SkipCorrectionService, get_correction_service
+from .ocr_services import ModalPaddleOCRService, get_ocr_service
+from .rag_services import RAGService, get_rag_service
+from .llm_services import GeminiLLMService, get_llm_service
+
+_logger = logging.getLogger(__name__)
 
 
 class Pipeline:
@@ -32,8 +35,8 @@ class Pipeline:
         cls,
         ocr_model: str = "paddleocr",
         correction_model: str = "skip",
-        rag_model: str = "chromadb",
-        llm_model: str = "local-llm",
+        rag_model: str = "lancedb",
+        llm_model: str = "gemini",
         api_keys: dict[str, str] | None = None,
         ocr_model_variant: str | None = None,
         correction_model_variant: str | None = None,
@@ -43,7 +46,7 @@ class Pipeline:
         return cls(
             ocr=get_ocr_service(ocr_model, api_keys=api_keys, model_variant=ocr_model_variant),
             correction=get_correction_service(correction_model, model_variant=correction_model_variant),
-            rag=get_rag_service(rag_model, api_keys=api_keys),
+            rag=get_rag_service(rag_model),
             llm=get_llm_service(llm_model, api_keys=api_keys, model_variant=llm_model_variant),
         )
 
@@ -193,3 +196,54 @@ class Pipeline:
         except Exception as e:
             yield {"stage": "error", "status": "failed", "message": str(e)}
             return
+
+
+def save_pipeline_result(
+    user_id: str,
+    image_name: str,
+    image_data: bytes,
+    pipeline_result: dict[str, Any],
+    prompt: str,
+    ocr_model: str,
+    correction_model: str,
+    llm_model: str,
+    rag_model: str = "lancedb",
+) -> str | None:
+    """
+    Save pipeline result to database using a unified schema.
+
+    Args:
+        user_id: The ID of the user.
+        image_name: Original filename.
+        image_data: Bytes of the image.
+        pipeline_result: Dictionary containing 'ocr_text', 'corrected_text',
+                         'rag_context', 'llm_response', 'final_prompt'.
+        prompt: User's original prompt.
+        ocr_model: Name of OCR model used.
+        correction_model: Name of correction model used.
+        llm_model: Name of LLM model used.
+        rag_model: Name of RAG model used.
+
+    Returns:
+        The ID of the saved translation, or None if failed.
+    """
+    try:
+        translation_id = save_translation(
+            user_id=user_id,
+            image_name=image_name,
+            image_data=image_data,
+            ocr_model=ocr_model,
+            correction_model=correction_model,
+            rag_model=rag_model,
+            llm_model=llm_model,
+            ocr_text=pipeline_result.get("ocr_text", ""),
+            corrected_text=pipeline_result.get("corrected_text", ""),
+            rag_context=pipeline_result.get("rag_context", []),
+            llm_response=pipeline_result.get("llm_response", ""),
+            prompt=prompt,
+            final_prompt=pipeline_result.get("final_prompt"),
+        )
+        return translation_id
+    except Exception as e:
+        _logger.error(f"Error saving translation: {e}")
+        return None

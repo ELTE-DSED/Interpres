@@ -144,8 +144,8 @@ LLM_MODELS: dict[str, ModelConfig] = {
 
 # Available RAG Models
 RAG_MODELS: dict[str, ModelConfig] = {
-    "chromadb": ModelConfig(
-        id="chromadb", name="ChromaDB", provider="local", description="Local vector RAG with BGE-M3"
+    "lancedb": ModelConfig(
+        id="lancedb", name="LanceDB", provider="local", description="Local vector RAG with all-MiniLM-L6-v2"
     ),
     "skip": ModelConfig(
         id="skip", name="Skip RAG", provider="local", description="Skip retrieval-augmented generation"
