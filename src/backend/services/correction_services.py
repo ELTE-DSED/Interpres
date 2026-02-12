@@ -29,7 +29,9 @@ class ByT5CorrectionService(CorrectionInterface):
     """ByT5 OCR correction via Modal GPU."""
 
     def __init__(self, variant: str):
-        self.repo_id = BYT5_VARIANTS.get(variant)
+        if variant not in BYT5_VARIANTS:
+            raise ValueError(f"Invalid ByT5 variant: '{variant}'. Available: {list(BYT5_VARIANTS.keys())}")
+        self.repo_id = BYT5_VARIANTS[variant]
 
     async def correct_text(self, lines: list[str]) -> list[str]:
         if not lines:
