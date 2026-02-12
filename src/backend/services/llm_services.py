@@ -7,6 +7,7 @@ from collections.abc import AsyncGenerator
 
 from google.genai import types
 from openai import OpenAI
+from pydantic import BaseModel
 
 from .gemini_base import BaseGeminiService
 from .interfaces import LLMInterface
@@ -20,8 +21,8 @@ This may contain character-level errors.
 - **Suggested Corrected Text** (when available): The same text after automated correction by a ByT5 model. \
 This may improve accuracy but can also introduce new errors. \
 Especially if the text is too long or the OCR already contains some error.
-- **Reference Materials** (when available): Relevant passages from Latin dictionaries \
-and parallel texts retrieved from a knowledge base.
+- **Dictionary Matches** (when available): Relevant entries from Latin dictionaries (high reliability).
+- **Parallel Text Matches** (when available): Similar passages from Latin-English parallel corpora (reference only).
 
 Your task:
 1. **Cross-reference** the raw OCR and suggested corrected versions. Where they disagree, \
@@ -29,11 +30,23 @@ use context, grammar, and the reference materials to determine the most likely o
 2. **Translate** the reconstructed Latin text faithfully.
 3. If there are ambiguous or damaged sections, note them briefly.
 
-Output format:
-- Start with the translation directly.
-- If you have important notes about readings or ambiguities, \
-add them after the translation under a "Notes" heading.
-- Be concise. Do not explain your reasoning at length unless the user specifically asks."""
+You MUST respond with a JSON object containing exactly two keys:
+- "translation": The English translation of the Latin text.
+- "note": Brief notes about ambiguous readings, damaged sections, or translation choices. \
+Use an empty string if there are no notes."""
+
+
+class TranslationResponse(BaseModel):
+    translation: str
+    note: str
+
+
+# Gemini JSON config
+GEMINI_JSON_CONFIG = types.GenerateContentConfig(
+    system_instruction=SYSTEM_PROMPT,
+    response_mime_type="application/json",
+    response_schema=TranslationResponse,
+)
 
 
 class GeminiLLMService(BaseGeminiService, LLMInterface):
@@ -49,7 +62,7 @@ class GeminiLLMService(BaseGeminiService, LLMInterface):
         try:
             response = self.client.models.generate_content(
                 model=self.model,
-                config=types.GenerateContentConfig(system_instruction=SYSTEM_PROMPT),
+                config=GEMINI_JSON_CONFIG,
                 contents=prompt,
             )
             return response.text
@@ -66,7 +79,7 @@ class GeminiLLMService(BaseGeminiService, LLMInterface):
         try:
             for chunk in self.client.models.generate_content_stream(
                 model=self.model,
-                config=types.GenerateContentConfig(system_instruction=SYSTEM_PROMPT),
+                config=GEMINI_JSON_CONFIG,
                 contents=prompt,
             ):
                 if chunk.text:
@@ -88,10 +101,14 @@ class OpenAILLMService(LLMInterface):
         try:
             client = OpenAI(api_key=self.api_key)
             messages = [
-                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "system", "content": SYSTEM_PROMPT + "\n\nRespond with valid JSON only."},
                 {"role": "user", "content": prompt},
             ]
-            response = client.chat.completions.create(model=self.model, messages=messages)
+            response = client.chat.completions.create(
+                model=self.model,
+                messages=messages,
+                response_format={"type": "json_object"},
+            )
             return response.choices[0].message.content
         except Exception as e:
             return f"[OpenAI Error] {str(e)}"
@@ -99,21 +116,22 @@ class OpenAILLMService(LLMInterface):
     async def generate_response_streaming(
         self, prompt: str, context: list[str] | None = None
     ) -> AsyncGenerator[str, None]:
-        """OpenAI streaming with stream=True."""
         if not self.api_key:
             yield "[OpenAI Error] OPENAI_API_KEY not set"
             return
 
         try:
-            from openai import OpenAI
-
             client = OpenAI(api_key=self.api_key)
             messages = [
-                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "system", "content": SYSTEM_PROMPT + "\n\nRespond with valid JSON only."},
                 {"role": "user", "content": prompt},
             ]
-            stream = client.chat.completions.create(model=self.model, messages=messages, stream=True)
-
+            stream = client.chat.completions.create(
+                model=self.model,
+                messages=messages,
+                response_format={"type": "json_object"},
+                stream=True,
+            )
             for chunk in stream:
                 if chunk.choices[0].delta.content:
                     yield chunk.choices[0].delta.content

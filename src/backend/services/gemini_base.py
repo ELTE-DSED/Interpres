@@ -22,8 +22,7 @@ class BaseGeminiService:
         Initialize Gemini client.
 
         Args:
-            api_key: Optional API key. If not provided, checks GOOGLE_API_KEY
-                     and GEMINI_API_KEY environment variables.
+            api_key: The Google API key to use for authentication.
         """
         self.api_key = api_key
 
