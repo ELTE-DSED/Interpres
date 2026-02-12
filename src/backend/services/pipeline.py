@@ -156,10 +156,7 @@ class Pipeline:
                     self.rag.retrieve_structured(rag_queries, collection_names=collection_names),
                     timeout=60,
                 )
-                context_docs = [
-                    f"**[Source: {r['source']}]** {r['text']}"
-                    for r in rag_results
-                ]
+                context_docs = [f"**[Source: {r['source']}]** {r['text']}" for r in rag_results]
             else:
                 context_docs = await self.rag.retrieve_context(ocr_text, collection_names=collection_names)
 
@@ -185,15 +182,11 @@ class Pipeline:
                 text_hits = [r for r in rag_results if r["table"] != "latin_dictionary"]
 
                 if dict_hits:
-                    entries = "\n".join(
-                        f"- {r['text']}" for r in dict_hits
-                    )
+                    entries = "\n".join(f"- {r['text']}" for r in dict_hits)
                     prompt_parts.append(f"## Dictionary Matches (high reliability)\n{entries}")
 
                 if text_hits:
-                    entries = "\n".join(
-                        f"- [{r['source']}] {r['text']}" for r in text_hits
-                    )
+                    entries = "\n".join(f"- [{r['source']}] {r['text']}" for r in text_hits)
                     prompt_parts.append(f"## Parallel Text Matches (reference only)\n{entries}")
             elif context_docs:
                 context_text = "\n\n".join([f"{i}. {doc}" for i, doc in enumerate(context_docs, 1)])
@@ -218,6 +211,7 @@ class Pipeline:
 
             # Parse structured JSON response
             import json
+
             try:
                 parsed = json.loads(llm_response)
                 translation = parsed.get("translation", llm_response)
@@ -236,10 +230,14 @@ class Pipeline:
                 yield {"stage": "llm_chunk", "chunk": chunk}
                 await asyncio.sleep(0.015)
 
-            yield {"stage": "llm", "status": "completed", "result": {
-                "translation": translation,
-                "note": note,
-            }}
+            yield {
+                "stage": "llm",
+                "status": "completed",
+                "result": {
+                    "translation": translation,
+                    "note": note,
+                },
+            }
 
             # Done event with full pipeline output
             yield {

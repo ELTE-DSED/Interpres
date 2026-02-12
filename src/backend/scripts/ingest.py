@@ -7,6 +7,7 @@ Unified Ingestion Script — builds the two default LanceDB collections:
 Embeddings are generated via Modal (EmbeddingProcessor).
 Vectors are stored locally in LanceDB.
 """
+
 import asyncio
 
 import lancedb
@@ -81,11 +82,13 @@ def load_text_data(limit=None):
             latin, english = _extract_parallel(row)
             if not latin:
                 continue
-            items.append({
-                "id": f"{dataset_name.split('/')[-1]}_{i}",
-                "text": f"Latin: {latin}\nEnglish: {english}",
-                "metadata": {"source": dataset_name, "index": i},
-            })
+            items.append(
+                {
+                    "id": f"{dataset_name.split('/')[-1]}_{i}",
+                    "text": f"Latin: {latin}\nEnglish: {english}",
+                    "metadata": {"source": dataset_name, "index": i},
+                }
+            )
 
     return items
 
@@ -121,13 +124,15 @@ async def _embed_window(service, db, table_name: str, batches: list, batch_texts
         for j, item in enumerate(batches[idx]):
             meta = item.get("metadata", {})
             source = meta.get("source", "unknown") if isinstance(meta, dict) else "unknown"
-            records.append({
-                "id": item["id"],
-                "vector": embeddings[j],
-                "text": item["text"],
-                "source": source,
-                "metadata": str(meta),
-            })
+            records.append(
+                {
+                    "id": item["id"],
+                    "vector": embeddings[j],
+                    "text": item["text"],
+                    "source": source,
+                    "metadata": str(meta),
+                }
+            )
 
         df = pd.DataFrame(records)
         if table_name in db.table_names():
