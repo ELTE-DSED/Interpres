@@ -27,21 +27,19 @@ services:
       - postgres
 
   backend:
-    platform: linux/amd64
     build:
       context: .
       dockerfile: ./src/backend/Dockerfile
     ports:
       - "8000:8000"
     volumes:
-      - ./src/backend:/app
-      - ./data:/app/data # Shared ChromaDB volume
+      - ./src/backend:/app/src/backend
+      - ./lancedb_data:/app/lancedb_data
     env_file:
       - ./src/backend/.env
     environment:
       - DATABASE_URL=postgresql://interpres:interpres_secret@postgres:5432/interpres
-
-      - CHROMA_DB_PATH=/app/data/chroma_db
+      - LANCEDB_PATH=/app/lancedb_data
     depends_on:
       - postgres
 

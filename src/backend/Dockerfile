@@ -4,7 +4,7 @@ FROM python:3.12-slim
 # Set environment variables
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
-ENV PYTHONPATH=/app
+ENV PYTHONPATH=/app/src/backend
 
 # Set work directory
 WORKDIR /app
@@ -34,8 +34,8 @@ ENV UV_PROJECT_ENVIRONMENT="/usr/local"
 WORKDIR /app/src/backend
 RUN uv sync --frozen
 
-# Copy the rest of the application
-COPY . .
+# Copy the rest of the backend application
+COPY src/backend/ /app/src/backend/
 
 # Expose port
 EXPOSE 8000
