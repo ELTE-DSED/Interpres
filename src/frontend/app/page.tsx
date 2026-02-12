@@ -191,7 +191,7 @@ export default function LandingPage() {
                   </svg>
                 ),
                 title: "RAG Context",
-                description: "Retrieval-Augmented Generation using ChromaDB to provide historical context and improve translation accuracy.",
+                description: "Retrieval-Augmented Generation using LanceDB to provide historical context and improve translation accuracy.",
               },
               {
                 icon: (
