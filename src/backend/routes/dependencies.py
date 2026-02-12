@@ -99,7 +99,3 @@ def get_current_user_required(request: Request) -> dict:
     if not user:
         raise HTTPException(status_code=401, detail="Not authenticated")
     return user
-
-
-# Alias for backward compatibility
-get_current_user = get_current_user_required

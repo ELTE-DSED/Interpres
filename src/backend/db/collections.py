@@ -29,7 +29,7 @@ def create_collection(
             user_id=user_id,
             name=name,
             description=description,
-            chroma_collection_name=chroma_collection_name,
+            collection_key=collection_key,
             scope=scope,
             embedding_model=embedding_model,
             is_enabled=True,
@@ -63,7 +63,7 @@ def get_user_collections(user_id: str, include_global: bool = True) -> list[dict
                 "description": c.description,
                 "scope": c.scope,
                 "embedding_model": c.embedding_model,
-                "chroma_collection_name": c.chroma_collection_name,
+                "collection_key": c.collection_key,
                 "is_enabled": c.is_enabled,
                 "document_count": c.document_count,
                 "created_at": c.created_at.isoformat() if c.created_at else None,
@@ -87,7 +87,7 @@ def get_enabled_collections_for_user(user_id: str) -> list[dict[str, Any]]:
         return [
             {
                 "id": str(c.id),
-                "chroma_collection_name": c.chroma_collection_name,
+                "collection_key": c.collection_key,
                 "embedding_model": c.embedding_model,
                 "scope": c.scope,
                 "user_id": c.user_id,
@@ -108,7 +108,7 @@ def get_collection(collection_id: uuid.UUID) -> dict[str, Any] | None:
                 "description": c.description,
                 "scope": c.scope,
                 "embedding_model": c.embedding_model,
-                "chroma_collection_name": c.chroma_collection_name,
+                "collection_key": c.collection_key,
                 "is_enabled": c.is_enabled,
                 "document_count": c.document_count,
                 "created_at": c.created_at.isoformat() if c.created_at else None,
@@ -135,15 +135,15 @@ def update_collection(collection_id: uuid.UUID, **kwargs) -> bool:
 
 
 def delete_collection(collection_id: uuid.UUID) -> str | None:
-    """Delete a collection and return its chroma_collection_name for cleanup."""
+    """Delete a collection and return its collection_key for cleanup."""
     with get_session() as session:
         c = session.query(VectorCollection).filter(VectorCollection.id == collection_id).first()
         if not c:
             return None
 
-        chroma_name = c.chroma_collection_name
+        key = c.collection_key
         session.delete(c)
-        return chroma_name
+        return key
 
 
 # -----------------------------------------------------------------------------
@@ -257,13 +257,13 @@ def seed_global_collections():
         {
             "name": "Latin Texts",
             "description": "Classical and medieval Latin text corpus",
-            "chroma_collection_name": "latin_texts",
+            "collection_key": "latin_texts",
             "scope": "global",
         },
         {
             "name": "Latin Dictionary",
             "description": "Latin vocabulary and definitions",
-            "chroma_collection_name": "latin_dictionary",
+            "collection_key": "latin_dictionary",
             "scope": "global",
         },
     ]
@@ -272,7 +272,7 @@ def seed_global_collections():
         for col_data in GLOBAL_COLLECTIONS:
             exists = (
                 session.query(VectorCollection)
-                .filter(VectorCollection.chroma_collection_name == col_data["chroma_collection_name"])
+                .filter(VectorCollection.collection_key == col_data["collection_key"])
                 .first()
             )
 
@@ -281,7 +281,7 @@ def seed_global_collections():
                 create_collection(
                     name=col_data["name"],
                     description=col_data["description"],
-                    chroma_collection_name=col_data["chroma_collection_name"],
+                    collection_key=col_data["collection_key"],
                     scope=col_data["scope"],
                     user_id=None,
                 )

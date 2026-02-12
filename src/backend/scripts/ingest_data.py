@@ -54,7 +54,7 @@ async def ingest_hf_dataset(dataset_name: str, split: str = "train", limit: int 
 
         content = f"Latin: {latin_text}\nEnglish: {english_text}"
 
-        metadata = {"source": dataset_name, "original_index": i, "chroma_collection_name": "latin_texts"}
+        metadata = {"source": dataset_name, "original_index": i, "collection_key": "latin_texts"}
 
         tasks.append(
             processor.embed_document.remote.aio(

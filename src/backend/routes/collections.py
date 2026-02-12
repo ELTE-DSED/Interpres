@@ -11,7 +11,7 @@ from datetime import datetime
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel
 
-from auth import get_current_user_required
+from routes.dependencies import get_current_user_required
 from db import (
     create_collection,
     create_document,
@@ -19,7 +19,6 @@ from db import (
     delete_document_record,
     get_collection,
     get_collection_documents,
-    get_document_details,
     get_enabled_collections_for_user,
     get_user_collections,
     update_collection,
@@ -48,15 +47,14 @@ async def embed_document_background(document_id: str, file_path: str):
     Process a document background task:
     1. Extract text locally.
     2. Call Modal to embed it.
-    3. Store results in ChromaDB locally.
+    3. Store results in vector DB.
     """
     logger.info(f"Starting document embedding background task for {document_id}")
 
     try:
         # Get document info
         doc_file_type = None
-        doc_filename = None
-        doc_chroma_col = None
+        doc_collection_name = None
         user_id = None
 
         with get_session() as session:
@@ -66,34 +64,15 @@ async def embed_document_background(document_id: str, file_path: str):
                 return
 
             doc_file_type = doc.file_type
-            doc_filename = doc.filename
 
             if doc.collection:
-                doc_chroma_col = doc.collection.chroma_collection_name
-                if doc.collection.embedding_model:
-                    pass
+                doc_collection_name = doc.collection.collection_key
                 user_id = str(doc.collection.user_id) if doc.collection.user_id else None
 
-        if not doc_chroma_col:
-            logger.error(f"Document {document_id} has no associated collection or chroma name")
+        if not doc_collection_name:
+            logger.error(f"Document {document_id} has no associated collection name")
             update_document_status(document_id, "failed", error_message="Missing collection info")
             return
-
-        # Get API key
-        # Get API key
-        if user_id:
-            try:
-                # We need to fetch the key locally to pass to Modal?
-                # Actually Modal app uses generic key or we pass it?
-                # embed_document_remote takes api_key via env var usually, or we should pass it.
-                # Currently modal_app.py uses os.getenv("GEMINI_API_KEY").
-                # Ideally we should pass it as argument to be safe for multi-tenant.
-                # BUT modal_app.embed_document_remote signature: (document_text, document_id, chunk_size=500).
-                # It does NOT take api_key. I should update modal_app.py later to accept api_key.
-                # For now, it relies on Modal environment secrets.
-                pass
-            except Exception as e:
-                logger.warning(f"Could not get user API key: {e}")
 
         # Extract text locally
         text = extract_text_from_file(file_path, doc_file_type)
@@ -106,30 +85,8 @@ async def embed_document_background(document_id: str, file_path: str):
         # This returns chunks and embeddings
         logger.info(f"Sending {len(text)} chars to Modal for embedding...")
 
-        # Call Modal to embed
-        # This returns chunks and saves to Volume
-        logger.info(f"Sending {len(text)} chars to Modal for embedding...")
-
-        # We assume standard chunk size
-        # Call Modal Class Method
-        import modal
-
-        EmbeddingProcessor = modal.Cls.from_name("interpres-backend", "EmbeddingProcessor")
-        processor = EmbeddingProcessor()
-        modal_result = await processor.embed_document.remote.aio(
-            document_text=text,
-            document_id=document_id,
-            metadata={
-                "chroma_collection_name": doc_chroma_col or "default",
-                "filename": doc_filename,
-                "file_type": doc_file_type,
-            },
-        )
-
-        if not modal_result or "status" not in modal_result:
-            raise ValueError("Modal embedding failed or returned invalid result")
-
-        chunk_count = modal_result.get("chunk_count", 0)
+        # TODO: Re-implement document embedding with LanceDB
+        chunk_count = 0
 
         # NOTE: Storage happens remotely on Modal Volume now.
         # We only need to update the local SQL database status.
@@ -225,12 +182,12 @@ def create_new_collection(payload: CollectionCreate, user: dict = Depends(get_cu
     user_short = user["id"][:8]
     safe_name = "".join(c for c in payload.name if c.isalnum()).lower()[:10]
     uid_short = str(uuid.uuid4())[:8]
-    chroma_name = f"user_{user_short}_{safe_name}_{uid_short}"
+    collection_key = f"user_{user_short}_{safe_name}_{uid_short}"
 
     collection_id = create_collection(
         name=payload.name,
         description=payload.description,
-        chroma_collection_name=chroma_name,
+        collection_key=collection_key,
         user_id=user["id"],
         scope="private",
         embedding_model="models/gemini-embedding-001",
@@ -287,16 +244,7 @@ def delete_existing_collection(collection_id: uuid.UUID, user: dict = Depends(ge
     if col["user_id"] != user["id"]:
         raise HTTPException(status_code=403, detail="Not authorized")
 
-    chroma_name = delete_collection(collection_id)
-
-    try:
-        if chroma_name:
-            import chromadb
-
-            client = chromadb.PersistentClient(path="./data/chroma_db")
-            client.delete_collection(chroma_name)
-    except Exception as e:
-        print(f"Warning: Failed to delete ChromaDB collection {chroma_name}: {e}")
+    delete_collection(collection_id)
 
     return {"message": "Collection deleted"}
 
@@ -382,18 +330,7 @@ def delete_document(collection_id: uuid.UUID, document_id: uuid.UUID, user: dict
     if col["user_id"] != user["id"]:
         raise HTTPException(status_code=403, detail="Not authorized")
 
-    # Local Chroma Cleanup
-    doc = get_document_details(document_id)
-    if doc and doc["chunk_ids"]:
-        try:
-            import chromadb
-
-            client = chromadb.PersistentClient(path="./data/chroma_db")
-            c = client.get_collection(col["chroma_collection_name"])
-            c.delete(ids=doc["chunk_ids"])
-        except Exception as e:
-            print(f"Warning: Failed to delete chunks: {e}")
-
+    # Vector cleanup is handled by cascade delete in the DB
     delete_document_record(document_id)
     return {"message": "Document deleted"}
 
@@ -415,12 +352,12 @@ async def search_collections(payload: SearchRequest, user: dict = Depends(get_cu
                 col = get_collection(uuid.UUID(cid))
                 if col:
                     if (col["user_id"] == user["id"] or col["scope"] == "global") and col["is_enabled"]:
-                        target_names.append(col["chroma_collection_name"])
+                        target_names.append(col["collection_key"])
             except ValueError:
                 pass
     else:
         cols = get_enabled_collections_for_user(user["id"])
-        target_names = [c["chroma_collection_name"] for c in cols]
+        target_names = [c["collection_key"] for c in cols]
 
     if not target_names:
         return []

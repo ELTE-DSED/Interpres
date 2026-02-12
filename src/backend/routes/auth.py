@@ -73,6 +73,3 @@ async def get_me(user: dict = Depends(get_current_user_required)):
         "picture": user.get("picture"),
         "api_keys": api_keys,
     }
-
-
-# Note: API key management routes moved to separate user router to avoid /auth prefix conflict

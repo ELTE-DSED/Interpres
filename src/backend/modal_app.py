@@ -2,7 +2,7 @@ import sys
 
 import modal
 
-# Define a persistent volume for ChromaDB data
+# Define a persistent volume for model data
 # This ensures data persists across redeploys and executions
 volume = modal.Volume.from_name("interpres-data", create_if_missing=True)
 
@@ -25,7 +25,6 @@ image = (
         "accelerate",
         "huggingface-hub",
         "qwen-vl-utils",
-        "chromadb",
         "sentence-transformers",
         "kraken",
         "google-genai",
@@ -46,7 +45,7 @@ app = modal.App("interpres-backend", image=image)
     secrets=[modal.Secret.from_dotenv(path="src/backend/.env")],
     gpu="T4",
     timeout=600,
-    scaledown_window=90,  # Keep container warm for 90 seconds
+    scaledown_window=60,  # Keep container warm for 60 seconds
 )
 class PaddleOCRService:
     @modal.enter()
@@ -107,7 +106,7 @@ class PaddleOCRService:
     secrets=[modal.Secret.from_dotenv(path="src/backend/.env")],
     gpu="T4",
     timeout=600,
-    scaledown_window=90,  # Keep container warm for 90 seconds
+    scaledown_window=60,  # Keep container warm for 60 seconds
 )
 class EmbeddingProcessor:
     """
@@ -131,54 +130,6 @@ class EmbeddingProcessor:
         print("SentenceTransformer loaded!")
 
     @modal.method()
-    def embed_document(self, document_text: str, document_id: str, chunk_size: int = 500, metadata: dict = None):
-        """Embed a document and save to ChromaDB volume."""
-        if "/root/src/backend" not in sys.path:
-            sys.path.insert(0, "/root/src/backend")
-
-        import chromadb
-
-        from utils.text_processing import chunk_text
-
-        print(f"Embedding document {document_id}...")
-
-        chunks = chunk_text(document_text, chunk_size=chunk_size)
-        if not chunks:
-            return {"status": "complete", "chunk_count": 0}
-
-        chunk_texts = [c["text"] for c in chunks]
-        embeddings = self.model.encode(chunk_texts).tolist()
-
-        persistence_path = "/data/chroma_db"
-        client = chromadb.PersistentClient(path=persistence_path)
-
-        if not metadata or "chroma_collection_name" not in metadata:
-            raise ValueError("Missing chroma_collection_name in metadata")
-
-        collection_name = metadata["chroma_collection_name"]
-        collection = client.get_or_create_collection(name=collection_name, metadata={"hnsw:space": "cosine"})
-
-        ids = [f"{document_id}_{i}" for i in range(len(chunks))]
-        metadatas = []
-        for i in range(len(chunks)):
-            meta = {
-                "document_id": document_id,
-                "chunk_index": i,
-                "start_char": chunks[i]["start_char"],
-                "embedding_model": self.MODEL_NAME,
-            }
-            if metadata:
-                meta.update({k: v for k, v in metadata.items() if k != "chroma_collection_name"})
-            metadatas.append(meta)
-
-        collection.add(ids=ids, embeddings=embeddings, documents=chunk_texts, metadatas=metadatas)
-
-        volume.commit()
-        print("Document embedded and saved!")
-
-        return {"status": "complete", "chunk_count": len(chunks), "model": self.MODEL_NAME}
-
-    @modal.method()
     def embed_text(self, text: str) -> list:
         """
         Simple text embedding without storage.
@@ -187,35 +138,11 @@ class EmbeddingProcessor:
         return self.model.encode([text]).tolist()[0]
 
     @modal.method()
-    def retrieve_context(self, query: str, collection_names: list, limit: int = 5):
-        """Retrieve context from ChromaDB using pre-loaded model."""
-        import chromadb
-
-        query_embedding = self.model.encode([query]).tolist()[0]
-        client = chromadb.PersistentClient(path="/data/chroma_db")
-
-        all_results = []
-        for col_name in collection_names:
-            try:
-                collection = client.get_collection(col_name)
-                results = collection.query(
-                    query_embeddings=[query_embedding], n_results=limit, include=["documents", "metadatas", "distances"]
-                )
-
-                if results and results["documents"]:
-                    docs = results["documents"][0]
-                    metadatas = results["metadatas"][0]
-                    for i, doc in enumerate(docs):
-                        source = metadatas[i].get("source", "Unknown") if metadatas[i] else "Unknown"
-                        if col_name == "latin_dictionary":
-                            formatted = f"**[Dictionary]** {doc}"
-                        else:
-                            formatted = f"**[Source: {source}]** {doc}"
-                        all_results.append(formatted)
-            except Exception:
-                continue
-
-        return all_results
+    def generate_embeddings(self, texts: list[str]) -> list[list[float]]:
+        """Generate embeddings for a list of texts."""
+        if not texts:
+            return []
+        return self.model.encode(texts).tolist()
 
 
 def segment_image_with_kraken(image):
@@ -263,7 +190,7 @@ def segment_image_with_kraken(image):
 @app.cls(
     gpu="T4",
     timeout=600,
-    scaledown_window=90,
+    scaledown_window=60,
 )
 class TrOCRTridisService:
     """TrOCR Tridis Service."""
@@ -331,7 +258,7 @@ class TrOCRTridisService:
 @app.cls(
     gpu="T4",
     timeout=600,
-    scaledown_window=90,
+    scaledown_window=60,
 )
 class TrOCRMedievalService:
     """TrOCR Medieval Service."""
@@ -399,7 +326,7 @@ class TrOCRMedievalService:
 @app.cls(
     gpu="T4",
     timeout=600,
-    scaledown_window=90,
+    scaledown_window=60,
 )
 class Qwen2VLService:
     """Qwen2-VL Service."""
@@ -481,7 +408,7 @@ class Qwen2VLService:
     secrets=[modal.Secret.from_dotenv(path="src/backend/.env")],
     gpu="T4",
     timeout=600,
-    scaledown_window=90,
+    scaledown_window=60,
 )
 class ByT5CorrectionService:
     """ByT5 OCR Correction Service — fixes OCR errors at character/byte level."""

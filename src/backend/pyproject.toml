@@ -17,10 +17,12 @@ dependencies = [
     "uvicorn>=0.40.0",
     "pillow>=10.0.0",
     "modal",
-
+    "lancedb",
+    "pandas",
     "psycopg2-binary>=2.9.11",
     "sqlalchemy>=2.0.45",
     "google-genai",
+    "openai",
     "pypdf>=5.1.0",
 ]
 
@@ -32,7 +34,6 @@ modal = [
     "huggingface-hub",
     "qwen-vl-utils",
     "kraken",
-    "chromadb",
     "sentence-transformers>=5.2.0",
     "pillow>=10.0.0",
     "google-genai",
