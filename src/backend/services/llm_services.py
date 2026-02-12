@@ -4,10 +4,12 @@ LLM Service implementations.
 
 import os
 from collections.abc import AsyncGenerator
+
 from google.genai import types
 from openai import OpenAI
-from .interfaces import LLMInterface
+
 from .gemini_base import BaseGeminiService
+from .interfaces import LLMInterface
 
 SYSTEM_PROMPT = """\
 You are Interpres, an expert in medieval Latin paleography and translation.

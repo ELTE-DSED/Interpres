@@ -8,11 +8,12 @@ import logging
 from typing import Any
 
 from db.translations import save_translation
-from .interfaces import CorrectionInterface, LLMInterface, OCRInterface, RAGInterface
+
 from .correction_services import SkipCorrectionService, get_correction_service
+from .interfaces import CorrectionInterface, LLMInterface, OCRInterface, RAGInterface
+from .llm_services import GeminiLLMService, get_llm_service
 from .ocr_services import ModalPaddleOCRService, get_ocr_service
 from .rag_services import RAGService, get_rag_service
-from .llm_services import GeminiLLMService, get_llm_service
 
 _logger = logging.getLogger(__name__)
 
