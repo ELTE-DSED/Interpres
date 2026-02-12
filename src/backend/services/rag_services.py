@@ -40,7 +40,7 @@ class RAGService(RAGInterface):
       5. Keep top 5 per table type (dictionary vs texts)
     """
 
-    GLOBAL_TABLE = "vectors"
+    DEFAULT_TABLES = ["latin_dictionary", "latin_texts"]
     TIMEOUT_SECONDS = 60
     OVERFETCH_LIMIT = 15  # candidates per table before re-ranking
     FINAL_LIMIT = 5  # results per table type after re-ranking
@@ -55,11 +55,16 @@ class RAGService(RAGInterface):
     def _get_tables_to_search(self, collection_names: list[str] | None) -> list[str]:
         existing = set(self.db.table_names())
         tables = []
-        if self.GLOBAL_TABLE in existing:
-            tables.append(self.GLOBAL_TABLE)
+        
+        # Always include default tables if they exist
+        for name in self.DEFAULT_TABLES:
+            if name in existing:
+                tables.append(name)
+                
+        # Include requested user collections
         if collection_names:
             for name in collection_names:
-                if name in existing and name != self.GLOBAL_TABLE:
+                if name in existing and name not in tables:
                     tables.append(name)
         return tables
 
@@ -159,7 +164,8 @@ class RAGService(RAGInterface):
         for r in reranked:
             if r["table"] == "latin_dictionary" and len(dict_results) < self.FINAL_LIMIT:
                 dict_results.append(r)
-            elif r["table"] != "latin_dictionary" and len(text_results) < self.FINAL_LIMIT:
+            elif len(text_results) < self.FINAL_LIMIT:
+                # Every other table counts as "texts" (reference corpora)
                 text_results.append(r)
 
         return dict_results + text_results
