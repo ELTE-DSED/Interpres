@@ -3,13 +3,16 @@ RAG Service implementations.
 """
 
 import asyncio
-import os
 import logging
-import modal
-import lancedb
+import os
 from pathlib import Path
-from .interfaces import RAGInterface
+
+import lancedb
+import modal
+
 from db.collections import get_enabled_collections_for_user
+
+from .interfaces import RAGInterface
 
 _logger = logging.getLogger(__name__)
 
@@ -58,7 +61,12 @@ class RAGService(RAGInterface):
 
         return formatted
 
-    async def retrieve_context(self, query: str, collection_names: list[str] | None = None, limit: int = 5) -> list[str]:
+    async def retrieve_context(
+        self, 
+        query: str, 
+        collection_names: list[str] | None = None, 
+        limit: int = 5
+    ) -> list[str]:
         if not query or not query.strip():
             return []
 

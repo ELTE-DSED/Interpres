@@ -11,7 +11,6 @@ from datetime import datetime
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel
 
-from routes.dependencies import get_current_user_required
 from db import (
     create_collection,
     create_document,
@@ -27,6 +26,7 @@ from db import (
 from db.api_keys import get_active_api_key
 from db.base import UPLOADS_DIR, get_session
 from db.models import CollectionDocument
+from routes.dependencies import get_current_user_required
 from services.rag_services import get_rag_service
 from utils.text_processing import extract_text_from_file
 
@@ -67,6 +67,7 @@ async def embed_document_background(document_id: str, file_path: str):
 
             if doc.collection:
                 doc_collection_name = doc.collection.collection_key
+                # TODO: F841 Local variable `user_id` is assigned to but never used
                 user_id = str(doc.collection.user_id) if doc.collection.user_id else None
 
         if not doc_collection_name:

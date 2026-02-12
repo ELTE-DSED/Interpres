@@ -29,7 +29,7 @@ def create_collection(
             user_id=user_id,
             name=name,
             description=description,
-            collection_key=collection_key,
+            collection_key=collection_key, # TODO: F821 Undefined name `collection_key`
             scope=scope,
             embedding_model=embedding_model,
             is_enabled=True,

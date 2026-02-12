@@ -3,8 +3,8 @@ Base class for Google Gemini services using the new google-genai SDK.
 Handles API key configuration and client initialization.
 """
 
-import os
 import logging
+
 from google import genai
 
 _logger = logging.getLogger(__name__)
