@@ -2,20 +2,20 @@
 Prompt gallery management endpoints.
 """
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 
 from db import delete_prompt, get_prompt, get_user_prompts, save_prompt, update_prompt
 
-from .dependencies import get_current_user_id, security
+from .dependencies import get_current_user_id
 from .schemas import PromptCreate, PromptResponse, PromptsListResponse
 
 router = APIRouter()
 
 
 @router.get("/prompts", response_model=PromptsListResponse)
-async def list_prompts(credentials=Depends(security)):
+async def list_prompts(request: Request):
     """Get all prompts for the authenticated user."""
-    user_id = get_current_user_id(credentials)
+    user_id = get_current_user_id(request)
     if not user_id:
         raise HTTPException(status_code=401, detail="Authentication required")
 
@@ -29,9 +29,9 @@ async def list_prompts(credentials=Depends(security)):
 
 
 @router.get("/prompts/{prompt_id}", response_model=PromptResponse)
-async def get_single_prompt(prompt_id: int, credentials=Depends(security)):
+async def get_single_prompt(prompt_id: int, request: Request):
     """Get a single prompt by ID."""
-    user_id = get_current_user_id(credentials)
+    user_id = get_current_user_id(request)
     if not user_id:
         raise HTTPException(status_code=401, detail="Authentication required")
 
@@ -45,9 +45,9 @@ async def get_single_prompt(prompt_id: int, credentials=Depends(security)):
 
 
 @router.post("/prompts", response_model=PromptResponse)
-async def create_prompt(prompt: PromptCreate, credentials=Depends(security)):
+async def create_prompt(prompt: PromptCreate, request: Request):
     """Create a new prompt in the user's gallery."""
-    user_id = get_current_user_id(credentials)
+    user_id = get_current_user_id(request)
     if not user_id:
         raise HTTPException(status_code=401, detail="Authentication required")
 
@@ -60,9 +60,9 @@ async def create_prompt(prompt: PromptCreate, credentials=Depends(security)):
 
 
 @router.delete("/prompts/{prompt_id}")
-async def remove_prompt(prompt_id: int, credentials=Depends(security)):
+async def remove_prompt(prompt_id: int, request: Request):
     """Delete a prompt from the user's gallery."""
-    user_id = get_current_user_id(credentials)
+    user_id = get_current_user_id(request)
     if not user_id:
         raise HTTPException(status_code=401, detail="Authentication required")
 
@@ -74,9 +74,9 @@ async def remove_prompt(prompt_id: int, credentials=Depends(security)):
 
 
 @router.put("/prompts/{prompt_id}", response_model=PromptResponse)
-async def edit_prompt(prompt_id: int, prompt_data: PromptCreate, credentials=Depends(security)):
+async def edit_prompt(prompt_id: int, prompt_data: PromptCreate, request: Request):
     """Update a prompt in the user's gallery."""
-    user_id = get_current_user_id(credentials)
+    user_id = get_current_user_id(request)
     if not user_id:
         raise HTTPException(status_code=401, detail="Authentication required")
 

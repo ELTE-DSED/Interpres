@@ -2,7 +2,7 @@
 Translation history management endpoints.
 """
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from db import (
     delete_all_translations,
@@ -12,7 +12,7 @@ from db import (
     get_user_translations,
 )
 
-from .dependencies import get_current_user_id, security
+from .dependencies import get_current_user_id
 from .schemas import TranslationResponse, TranslationsListResponse
 
 router = APIRouter()
@@ -22,10 +22,10 @@ router = APIRouter()
 async def list_translations(
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
-    credentials=Depends(security),
+    request: Request = None,
 ):
     """Get user's translation history."""
-    user_id = get_current_user_id(credentials)
+    user_id = get_current_user_id(request)
     if not user_id:
         raise HTTPException(status_code=401, detail="Authentication required")
 
@@ -60,10 +60,10 @@ async def list_translations(
 @router.get("/translations/{translation_id}", response_model=TranslationResponse)
 async def get_translation_by_id(
     translation_id: int,
-    credentials=Depends(security),
+    request: Request = None,
 ):
     """Get a specific translation by ID."""
-    user_id = get_current_user_id(credentials)
+    user_id = get_current_user_id(request)
     if not user_id:
         raise HTTPException(status_code=401, detail="Authentication required")
 
@@ -91,10 +91,10 @@ async def get_translation_by_id(
 @router.delete("/translations/{translation_id}")
 async def delete_translation_by_id(
     translation_id: int,
-    credentials=Depends(security),
+    request: Request = None,
 ):
     """Delete a translation from history."""
-    user_id = get_current_user_id(credentials)
+    user_id = get_current_user_id(request)
     if not user_id:
         raise HTTPException(status_code=401, detail="Authentication required")
 
@@ -107,10 +107,10 @@ async def delete_translation_by_id(
 
 @router.delete("/translations")
 async def delete_all_translations_endpoint(
-    credentials=Depends(security),
+    request: Request = None,
 ):
     """Delete all translations for the authenticated user."""
-    user_id = get_current_user_id(credentials)
+    user_id = get_current_user_id(request)
     if not user_id:
         raise HTTPException(status_code=401, detail="Authentication required")
 

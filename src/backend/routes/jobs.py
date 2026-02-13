@@ -9,7 +9,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Request, UploadFile
 from sqlalchemy.orm import Session
 
 from db.base import get_db, get_session
@@ -17,7 +17,7 @@ from db.models import Job
 from services.pipeline import save_pipeline_result
 from services.rag_services import get_user_collection_names
 
-from .dependencies import get_current_user_id, get_user_api_keys_from_db, security
+from .dependencies import get_current_user_id, get_user_api_keys_from_db
 
 logger = logging.getLogger(__name__)
 
@@ -179,14 +179,14 @@ async def create_batch_job(
     correction_model_variant: str | None = Form(None),
     llm_model_variant: str | None = Form(None),
     background_tasks: BackgroundTasks = None,  # Inject background tasks
-    credentials=Depends(security),
+    request: Request = None,
     db: Session = Depends(get_db),
 ):
     """
     Create a batch processing job.
     Accepts multiple files and starts a background task (orchestrated locally, executed on Modal) to process them.
     """
-    user_id = get_current_user_id(credentials)
+    user_id = get_current_user_id(request)
     if not user_id:
         raise HTTPException(status_code=401, detail="Authentication required for batch jobs")
 
@@ -239,11 +239,11 @@ async def create_batch_job(
 
 
 @router.get("/{job_id}")
-async def get_job_status(job_id: str, credentials=Depends(security), db: Session = Depends(get_db)):
+async def get_job_status(job_id: str, request: Request, db: Session = Depends(get_db)):
     """
     Get the status of a specific job.
     """
-    user_id = get_current_user_id(credentials)
+    user_id = get_current_user_id(request)
 
     try:
         job_uuid = uuid.UUID(job_id)
@@ -269,12 +269,12 @@ async def get_job_status(job_id: str, credentials=Depends(security), db: Session
 
 
 @router.delete("/{job_id}")
-async def cancel_job(job_id: str, credentials=Depends(security), db: Session = Depends(get_db)):
+async def cancel_job(job_id: str, request: Request, db: Session = Depends(get_db)):
     """
     Cancel a running batch job.
     Updates DB status, which is checked by the background task loop.
     """
-    user_id = get_current_user_id(credentials)
+    user_id = get_current_user_id(request)
 
     try:
         job_uuid = uuid.UUID(job_id)
