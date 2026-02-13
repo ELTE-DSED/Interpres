@@ -6,8 +6,6 @@ Pipeline: over-fetch (15/table) → deduplicate → re-rank (cross-encoder) → 
 
 import asyncio
 import logging
-import os
-from pathlib import Path
 
 import modal
 
@@ -48,7 +46,6 @@ class RAGService(RAGInterface):
                 if name not in tables:
                     tables.append(name)
         return tables
-
 
     async def _rerank(self, query: str, candidates: list[dict]) -> list[dict]:
         """Re-rank candidates using cross-encoder on Modal. Falls back to distance sort."""
