@@ -1,5 +1,7 @@
 import os
+
 from dotenv import load_dotenv
+
 load_dotenv(dotenv_path="../../../.env")
 
 os.environ["HF_TOKEN"] = os.getenv("HF_TOKEN")
@@ -7,29 +9,30 @@ os.environ["WANDB_API_KEY"] = os.getenv("WANDB_API_KEY")
 os.environ["WANDB_PROJECT"] = os.getenv("WANDB_PROJECT")
 
 from huggingface_hub import snapshot_download
-snapshot_download("unsloth/DeepSeek-OCR", local_dir = "./deepseek_ocr")
 
-from datasets import load_dataset, Dataset
-from unsloth import FastVisionModel # FastLanguageModel for LLMs
+snapshot_download("unsloth/DeepSeek-OCR", local_dir="./deepseek_ocr")
+
 import torch
-import weave
+from datasets import load_dataset
 from transformers import AutoModel
-os.environ["UNSLOTH_WARN_UNINITIALIZED"] = '0'
+from unsloth import FastVisionModel  # FastLanguageModel for LLMs
+
+os.environ["UNSLOTH_WARN_UNINITIALIZED"] = "0"
 # 4bit pre quantized models we support for 4x faster downloading + no OOMs.
 fourbit_models = [
-    "unsloth/Qwen3-VL-8B-Instruct-bnb-4bit", # Qwen 3 vision support
+    "unsloth/Qwen3-VL-8B-Instruct-bnb-4bit",  # Qwen 3 vision support
     "unsloth/Qwen3-VL-8B-Thinking-bnb-4bit",
     "unsloth/Qwen3-VL-32B-Instruct-bnb-4bit",
     "unsloth/Qwen3-VL-32B-Thinking-bnb-4bit",
-] # More models at https://huggingface.co/unsloth
+]  # More models at https://huggingface.co/unsloth
 
 model, tokenizer = FastVisionModel.from_pretrained(
     "./deepseek_ocr",
-    load_in_4bit = False, # Use 4bit to reduce memory use. False for 16bit LoRA.
-    auto_model = AutoModel,
+    load_in_4bit=False,  # Use 4bit to reduce memory use. False for 16bit LoRA.
+    auto_model=AutoModel,
     trust_remote_code=True,
     unsloth_force_compile=True,
-    use_gradient_checkpointing = "unsloth", # True or "unsloth" for long context
+    use_gradient_checkpointing="unsloth",  # True or "unsloth" for long context
 )
 
 model = FastVisionModel.get_peft_model(
@@ -43,50 +46,43 @@ model = FastVisionModel.get_peft_model(
         "up_proj",
         "down_proj",
     ],
-
-    r = 16,           # The larger, the higher the accuracy, but might overfit
-    lora_alpha = 16,  # Recommended alpha == r at least
-    lora_dropout = 0,
-    bias = "none",
-    random_state = 3407,
-    use_rslora = False,  # We support rank stabilized LoRA
-    loftq_config = None, # And LoftQ
+    r=16,  # The larger, the higher the accuracy, but might overfit
+    lora_alpha=16,  # Recommended alpha == r at least
+    lora_dropout=0,
+    bias="none",
+    random_state=3407,
+    use_rslora=False,  # We support rank stabilized LoRA
+    loftq_config=None,  # And LoftQ
     # target_modules = "all-linear", # Optional now! Can specify a list if needed
 )
 
 instruction = "<image>\nDo old Latin OCR. "
 
+
 def convert_to_conversation(sample):
     """Convert dataset sample to conversation format"""
     conversation = [
-        {
-            "role": "<|User|>",
-            "content": instruction,
-            "images": [sample['image']]
-        },
-        {
-            "role": "<|Assistant|>",
-            "content": sample["text"]
-        },
+        {"role": "<|User|>", "content": instruction, "images": [sample["image"]]},
+        {"role": "<|Assistant|>", "content": sample["text"]},
     ]
     return {"messages": conversation}
 
-dataset = load_dataset("wnkh/medieval-latin", "final", split = "train")
 
-import torch
+dataset = load_dataset("wnkh/medieval-latin", "final", split="train")
+
+import io
 import math
 from dataclasses import dataclass
-from typing import Dict, List, Any, Tuple
-from PIL import Image, ImageOps
-from torch.nn.utils.rnn import pad_sequence
-import io
+from typing import Any
 
 from deepseek_ocr.modeling_deepseekocr import (
-    format_messages,
-    text_encode,
     BasicImageTransform,
     dynamic_preprocess,
+    text_encode,
 )
+from PIL import Image, ImageOps
+from torch.nn.utils.rnn import pad_sequence
+
 
 @dataclass
 class DeepSeekOCRDataCollator:
@@ -99,6 +95,7 @@ class DeepSeekOCRDataCollator:
         crop_mode: Whether to use dynamic cropping for large images
         train_on_responses_only: If True, only train on assistant responses (mask user prompts)
     """
+
     tokenizer: Any
     model: Any
     image_size: int = 640
@@ -125,16 +122,12 @@ class DeepSeekOCRDataCollator:
         self.dtype = model.dtype  # Get dtype from model
         self.train_on_responses_only = train_on_responses_only
 
-        self.image_transform = BasicImageTransform(
-            mean=(0.5, 0.5, 0.5),
-            std=(0.5, 0.5, 0.5),
-            normalize=True
-        )
+        self.image_transform = BasicImageTransform(mean=(0.5, 0.5, 0.5), std=(0.5, 0.5, 0.5), normalize=True)
         self.patch_size = 16
         self.downsample_ratio = 4
 
         # Get BOS token ID from tokenizer
-        if hasattr(tokenizer, 'bos_token_id') and tokenizer.bos_token_id is not None:
+        if hasattr(tokenizer, "bos_token_id") and tokenizer.bos_token_id is not None:
             self.bos_id = tokenizer.bos_token_id
         else:
             self.bos_id = 0
@@ -144,14 +137,14 @@ class DeepSeekOCRDataCollator:
         """Convert image data (bytes dict or PIL Image) to PIL Image in RGB mode"""
         if isinstance(image_data, Image.Image):
             return image_data.convert("RGB")
-        elif isinstance(image_data, dict) and 'bytes' in image_data:
-            image_bytes = image_data['bytes']
+        elif isinstance(image_data, dict) and "bytes" in image_data:
+            image_bytes = image_data["bytes"]
             image = Image.open(io.BytesIO(image_bytes))
             return image.convert("RGB")
         else:
             raise ValueError(f"Unsupported image format: {type(image_data)}")
 
-    def calculate_image_token_count(self, image: Image.Image, crop_ratio: Tuple[int, int]) -> int:
+    def calculate_image_token_count(self, image: Image.Image, crop_ratio: tuple[int, int]) -> int:
         """Calculate the number of tokens this image will generate"""
         num_queries = math.ceil((self.image_size // self.patch_size) / self.downsample_ratio)
         num_queries_base = math.ceil((self.base_size // self.patch_size) / self.downsample_ratio)
@@ -167,7 +160,7 @@ class DeepSeekOCRDataCollator:
 
         return img_tokens
 
-    def process_image(self, image: Image.Image) -> Tuple[List, List, List, List, Tuple[int, int]]:
+    def process_image(self, image: Image.Image) -> tuple[list, list, list, list, tuple[int, int]]:
         """
         Process a single image based on crop_mode and size thresholds
 
@@ -185,14 +178,12 @@ class DeepSeekOCRDataCollator:
                 images_crop_raw = []
             else:
                 images_crop_raw, crop_ratio = dynamic_preprocess(
-                    image, min_num=2, max_num=9,
-                    image_size=self.image_size, use_thumbnail=False
+                    image, min_num=2, max_num=9, image_size=self.image_size, use_thumbnail=False
                 )
 
             # Process global view with padding
             global_view = ImageOps.pad(
-                image, (self.base_size, self.base_size),
-                color=tuple(int(x * 255) for x in self.image_transform.mean)
+                image, (self.base_size, self.base_size), color=tuple(int(x * 255) for x in self.image_transform.mean)
             )
             images_list.append(self.image_transform(global_view).to(self.dtype))
 
@@ -202,9 +193,7 @@ class DeepSeekOCRDataCollator:
             # Process local views (crops) if applicable
             if width_crop_num > 1 or height_crop_num > 1:
                 for crop_img in images_crop_raw:
-                    images_crop_list.append(
-                        self.image_transform(crop_img).to(self.dtype)
-                    )
+                    images_crop_list.append(self.image_transform(crop_img).to(self.dtype))
 
             # Calculate image tokens
             num_queries = math.ceil((self.image_size // self.patch_size) / self.downsample_ratio)
@@ -215,7 +204,8 @@ class DeepSeekOCRDataCollator:
 
             if width_crop_num > 1 or height_crop_num > 1:
                 tokenized_image += ([self.image_token_id] * (num_queries * width_crop_num) + [self.image_token_id]) * (
-                    num_queries * height_crop_num)
+                    num_queries * height_crop_num
+                )
 
         else:  # crop_mode = False
             crop_ratio = (1, 1)
@@ -227,8 +217,9 @@ class DeepSeekOCRDataCollator:
                 images_list.append(self.image_transform(resized_image).to(self.dtype))
             else:
                 global_view = ImageOps.pad(
-                    image, (self.base_size, self.base_size),
-                    color=tuple(int(x * 255) for x in self.image_transform.mean)
+                    image,
+                    (self.base_size, self.base_size),
+                    color=tuple(int(x * 255) for x in self.image_transform.mean),
                 )
                 images_list.append(self.image_transform(global_view).to(self.dtype))
 
@@ -238,111 +229,109 @@ class DeepSeekOCRDataCollator:
 
         return images_list, images_crop_list, images_spatial_crop, tokenized_image, crop_ratio
 
-    def process_single_sample(self, messages: List[Dict]) -> Dict[str, Any]:
-            """
-            Process a single conversation into model inputs.
-            """
+    def process_single_sample(self, messages: list[dict]) -> dict[str, Any]:
+        """
+        Process a single conversation into model inputs.
+        """
 
-            # --- 1. Setup ---
-            images = []
-            for message in messages:
-                if "images" in message and message["images"]:
-                    for img_data in message["images"]:
-                        if img_data is not None:
-                            pil_image = self.deserialize_image(img_data)
-                            images.append(pil_image)
+        # --- 1. Setup ---
+        images = []
+        for message in messages:
+            if "images" in message and message["images"]:
+                for img_data in message["images"]:
+                    if img_data is not None:
+                        pil_image = self.deserialize_image(img_data)
+                        images.append(pil_image)
 
-            if not images:
-                raise ValueError("No images found in sample. Please ensure all samples contain images.")
+        if not images:
+            raise ValueError("No images found in sample. Please ensure all samples contain images.")
 
-            tokenized_str = []
-            images_seq_mask = []
-            images_list, images_crop_list, images_spatial_crop = [], [], []
+        tokenized_str = []
+        images_seq_mask = []
+        images_list, images_crop_list, images_spatial_crop = [], [], []
 
-            prompt_token_count = -1 # Index to start training
-            assistant_started = False
-            image_idx = 0
+        prompt_token_count = -1  # Index to start training
+        assistant_started = False
+        image_idx = 0
 
-            # Add BOS token at the very beginning
-            tokenized_str.append(self.bos_id)
-            images_seq_mask.append(False)
+        # Add BOS token at the very beginning
+        tokenized_str.append(self.bos_id)
+        images_seq_mask.append(False)
 
-            for message in messages:
-                role = message["role"]
-                content = message["content"]
+        for message in messages:
+            role = message["role"]
+            content = message["content"]
 
-                # Check if this is the assistant's turn
-                if role == "<|Assistant|>":
-                    if not assistant_started:
-                        # This is the split point. All tokens added *so far*
-                        # are part of the prompt.
-                        prompt_token_count = len(tokenized_str)
-                        assistant_started = True
+            # Check if this is the assistant's turn
+            if role == "<|Assistant|>":
+                if not assistant_started:
+                    # This is the split point. All tokens added *so far*
+                    # are part of the prompt.
+                    prompt_token_count = len(tokenized_str)
+                    assistant_started = True
 
-                    # Append the EOS token string to the *end* of assistant content
-                    content = f"{content.strip()} {self.tokenizer.eos_token}"
+                # Append the EOS token string to the *end* of assistant content
+                content = f"{content.strip()} {self.tokenizer.eos_token}"
 
-                # Split this message's content by the image token
-                text_splits = content.split('<image>')
+            # Split this message's content by the image token
+            text_splits = content.split("<image>")
 
-                for i, text_sep in enumerate(text_splits):
-                    # Tokenize the text part
-                    tokenized_sep = text_encode(self.tokenizer, text_sep, bos=False, eos=False)
-                    tokenized_str.extend(tokenized_sep)
-                    images_seq_mask.extend([False] * len(tokenized_sep))
+            for i, text_sep in enumerate(text_splits):
+                # Tokenize the text part
+                tokenized_sep = text_encode(self.tokenizer, text_sep, bos=False, eos=False)
+                tokenized_str.extend(tokenized_sep)
+                images_seq_mask.extend([False] * len(tokenized_sep))
 
-                    # If this text is followed by an <image> tag
-                    if i < len(text_splits) - 1:
-                        if image_idx >= len(images):
-                            raise ValueError(
-                                f"Data mismatch: Found '<image>' token but no corresponding image."
-                            )
+                # If this text is followed by an <image> tag
+                if i < len(text_splits) - 1:
+                    if image_idx >= len(images):
+                        raise ValueError("Data mismatch: Found '<image>' token but no corresponding image.")
 
-                        # Process the image
-                        image = images[image_idx]
-                        img_list, crop_list, spatial_crop, tok_img, _ = self.process_image(image)
+                    # Process the image
+                    image = images[image_idx]
+                    img_list, crop_list, spatial_crop, tok_img, _ = self.process_image(image)
 
-                        images_list.extend(img_list)
-                        images_crop_list.extend(crop_list)
-                        images_spatial_crop.extend(spatial_crop)
+                    images_list.extend(img_list)
+                    images_crop_list.extend(crop_list)
+                    images_spatial_crop.extend(spatial_crop)
 
-                        # Add image placeholder tokens
-                        tokenized_str.extend(tok_img)
-                        images_seq_mask.extend([True] * len(tok_img))
+                    # Add image placeholder tokens
+                    tokenized_str.extend(tok_img)
+                    images_seq_mask.extend([True] * len(tok_img))
 
-                        image_idx += 1 # Move to the next image
+                    image_idx += 1  # Move to the next image
 
-            # --- 3. Validation and Final Prep ---
-            if image_idx != len(images):
-                raise ValueError(
-                    f"Data mismatch: Found {len(images)} images but only {image_idx} '<image>' tokens were used."
-                )
+        # --- 3. Validation and Final Prep ---
+        if image_idx != len(images):
+            raise ValueError(
+                f"Data mismatch: Found {len(images)} images but only {image_idx} '<image>' tokens were used."
+            )
 
-            # If we never found an assistant message, we're in a weird state
-            # (e.g., user-only prompt). We mask everything.
-            if not assistant_started:
-                print("Warning: No assistant message found in sample. Masking all tokens.")
-                prompt_token_count = len(tokenized_str)
+        # If we never found an assistant message, we're in a weird state
+        # (e.g., user-only prompt). We mask everything.
+        if not assistant_started:
+            print("Warning: No assistant message found in sample. Masking all tokens.")
+            prompt_token_count = len(tokenized_str)
 
-            # Prepare image tensors
-            images_ori = torch.stack(images_list, dim=0)
-            images_spatial_crop_tensor = torch.tensor(images_spatial_crop, dtype=torch.long)
+        # Prepare image tensors
+        images_ori = torch.stack(images_list, dim=0)
+        images_spatial_crop_tensor = torch.tensor(images_spatial_crop, dtype=torch.long)
 
-            if images_crop_list:
-                images_crop = torch.stack(images_crop_list, dim=0)
-            else:
-                images_crop = torch.zeros((1, 3, self.base_size, self.base_size), dtype=self.dtype)
+        if images_crop_list:
+            images_crop = torch.stack(images_crop_list, dim=0)
+        else:
+            images_crop = torch.zeros((1, 3, self.base_size, self.base_size), dtype=self.dtype)
 
-            return {
-                "input_ids": torch.tensor(tokenized_str, dtype=torch.long),
-                "images_seq_mask": torch.tensor(images_seq_mask, dtype=torch.bool),
-                "images_ori": images_ori,
-                "images_crop": images_crop,
-                "images_spatial_crop": images_spatial_crop_tensor,
-                "prompt_token_count": prompt_token_count, # This is now accurate
-            }
+        return {
+            "input_ids": torch.tensor(tokenized_str, dtype=torch.long),
+            "images_seq_mask": torch.tensor(images_seq_mask, dtype=torch.bool),
+            "images_ori": images_ori,
+            "images_crop": images_crop,
+            "images_spatial_crop": images_spatial_crop_tensor,
+            "prompt_token_count": prompt_token_count,  # This is now accurate
+        }
 
-    def __call__(self, features: List[Dict[str, Any]]) -> Dict[str, torch.Tensor]:
+    def __call__(self, features: list[dict[str, Any]]) -> dict[str, torch.Tensor]:
         """Collate batch of samples"""
         batch_data = []
 
@@ -350,10 +339,10 @@ class DeepSeekOCRDataCollator:
         for feature in features:
             try:
                 # Convert on-the-fly if needed
-                if 'messages' not in feature:
-                    messages = convert_to_conversation(feature)['messages']
+                if "messages" not in feature:
+                    messages = convert_to_conversation(feature)["messages"]
                 else:
-                    messages = feature['messages']
+                    messages = feature["messages"]
 
                 processed = self.process_single_sample(messages)
                 batch_data.append(processed)
@@ -365,9 +354,9 @@ class DeepSeekOCRDataCollator:
             raise ValueError("No valid samples in batch")
 
         # Extract lists
-        input_ids_list = [item['input_ids'] for item in batch_data]
-        images_seq_mask_list = [item['images_seq_mask'] for item in batch_data]
-        prompt_token_counts = [item['prompt_token_count'] for item in batch_data]
+        input_ids_list = [item["input_ids"] for item in batch_data]
+        images_seq_mask_list = [item["images_seq_mask"] for item in batch_data]
+        prompt_token_counts = [item["prompt_token_count"] for item in batch_data]
 
         # Pad sequences
         input_ids = pad_sequence(input_ids_list, batch_first=True, padding_value=self.tokenizer.pad_token_id)
@@ -394,10 +383,10 @@ class DeepSeekOCRDataCollator:
         # Prepare images batch (list of tuples)
         images_batch = []
         for item in batch_data:
-            images_batch.append((item['images_crop'], item['images_ori']))
+            images_batch.append((item["images_crop"], item["images_ori"]))
 
         # Stack spatial crop info
-        images_spatial_crop = torch.cat([item['images_spatial_crop'] for item in batch_data], dim=0)
+        images_spatial_crop = torch.cat([item["images_spatial_crop"] for item in batch_data], dim=0)
 
         return {
             "input_ids": input_ids,
@@ -411,39 +400,40 @@ class DeepSeekOCRDataCollator:
 
 from transformers import Trainer, TrainingArguments
 from unsloth import is_bf16_supported
-FastVisionModel.for_training(model) # Enable for training!
+
+FastVisionModel.for_training(model)  # Enable for training!
 data_collator = DeepSeekOCRDataCollator(
     tokenizer=tokenizer,
-    model = model,
+    model=model,
     image_size=640,
     base_size=1024,
     crop_mode=True,
     train_on_responses_only=True,
 )
 trainer = Trainer(
-    model = model,
-    tokenizer = tokenizer,
-    data_collator = data_collator, # Must use!
-    train_dataset = dataset,
-    args = TrainingArguments(
-        per_device_train_batch_size = 16,
-        gradient_accumulation_steps = 4,
-        warmup_steps = 250,
+    model=model,
+    tokenizer=tokenizer,
+    data_collator=data_collator,  # Must use!
+    train_dataset=dataset,
+    args=TrainingArguments(
+        per_device_train_batch_size=16,
+        gradient_accumulation_steps=4,
+        warmup_steps=250,
         # max_steps = 500,
-        num_train_epochs = 3, # Set this instead of max_steps for full training runs
-        learning_rate = 2e-4,
-        logging_steps = 10,
-        optim = "adamw_8bit",
-        weight_decay = 0.001,
-        lr_scheduler_type = "linear",
-        seed = 3407,
-        fp16 = not is_bf16_supported(),  # Use fp16 if bf16 is not supported
-        bf16 = is_bf16_supported(),  # Use bf16 if supported
-        output_dir = "outputs_extra",
-        report_to = "wandb",     # For Weights and Biases
+        num_train_epochs=3,  # Set this instead of max_steps for full training runs
+        learning_rate=2e-4,
+        logging_steps=10,
+        optim="adamw_8bit",
+        weight_decay=0.001,
+        lr_scheduler_type="linear",
+        seed=3407,
+        fp16=not is_bf16_supported(),  # Use fp16 if bf16 is not supported
+        bf16=is_bf16_supported(),  # Use bf16 if supported
+        output_dir="outputs_extra",
+        report_to="wandb",  # For Weights and Biases
         dataloader_num_workers=4,
         # You MUST put the below items for vision finetuning:
-        remove_unused_columns = False,
+        remove_unused_columns=False,
     ),
 )
 
@@ -462,9 +452,7 @@ used_memory_for_lora = round(used_memory - start_gpu_memory, 3)
 used_percentage = round(used_memory / max_memory * 100, 3)
 lora_percentage = round(used_memory_for_lora / max_memory * 100, 3)
 print(f"{trainer_stats.metrics['train_runtime']} seconds used for training.")
-print(
-    f"{round(trainer_stats.metrics['train_runtime']/60, 2)} minutes used for training."
-)
+print(f"{round(trainer_stats.metrics['train_runtime'] / 60, 2)} minutes used for training.")
 print(f"Peak reserved memory = {used_memory} GB.")
 print(f"Peak reserved memory for training = {used_memory_for_lora} GB.")
 print(f"Peak reserved memory % of max memory = {used_percentage} %.")
