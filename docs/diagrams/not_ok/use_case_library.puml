@@ -1,0 +1,58 @@
+@startuml use_case_library
+top to bottom direction
+
+' ── Aesthetics ──
+skinparam BackgroundColor #FCF5E5
+skinparam DefaultFontName "Segoe UI"
+skinparam shadowing false
+skinparam usecase {
+  BackgroundColor #FFF3E0
+  BorderColor #800020
+  ArrowColor #800020
+}
+skinparam actor {
+  BorderColor #800020
+  BackgroundColor #FFF3E0
+}
+skinparam rectangle {
+  BorderColor #C0A070
+}
+
+title Use Case — Knowledge Library & Prompts
+
+actor "Authenticated\nUser" as AU
+
+rectangle "Knowledge Library" #E3F2FD {
+  usecase "Create Collection\n(name, description, scope)" as UC_CreateCol
+  usecase "Upload Documents\n(PDF, TXT, MD)" as UC_UploadDoc
+  usecase "Toggle Collection\nEnabled / Disabled" as UC_Toggle
+  usecase "Delete Collection" as UC_DeleteCol
+  usecase "Delete Document\nfrom Collection" as UC_DeleteDoc
+  usecase "View Collection\nDetails & Documents" as UC_ViewCol
+}
+
+rectangle "Prompt Management" #EDE7F6 {
+  usecase "Create Prompt\nTemplate" as UC_CreatePrompt
+  usecase "Edit Prompt" as UC_EditPrompt
+  usecase "Delete Prompt" as UC_DeletePrompt
+  usecase "Use Saved Prompt\nin Pipeline" as UC_UsePrompt
+}
+
+' ─── Connections ───
+AU -down-> UC_CreateCol
+AU -down-> UC_UploadDoc
+AU -down-> UC_Toggle
+AU -down-> UC_ViewCol
+AU -down-> UC_DeleteCol
+
+AU -down-> UC_CreatePrompt
+AU -down-> UC_EditPrompt
+AU -down-> UC_DeletePrompt
+AU -down-> UC_UsePrompt
+
+' ─── Include / Extend ───
+UC_UploadDoc ..> UC_CreateCol : <<extend>>
+UC_DeleteDoc ..> UC_ViewCol : <<extend>>
+UC_DeletePrompt ..> UC_EditPrompt : <<extend>>
+
+@enduml

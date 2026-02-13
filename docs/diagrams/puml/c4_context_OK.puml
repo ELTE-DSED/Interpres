@@ -1,0 +1,40 @@
+@startuml c4_context
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+' Aesthetics
+skinparam BackgroundColor #FCF5E5
+skinparam TitleFontColor #800020
+skinparam TitleFontSize 20
+
+title System Context Diagram for Interpres
+
+Person(user, "Scholar", "A researcher translating medieval manuscripts.")
+
+System_Boundary(interpres, "Interpres Platform") {
+    System(frontend, "Frontend (Next.js)", "Web interface for manuscript management and translation orchestration.")
+    System(api, "Backend API (FastAPI)", "REST API for orchestration, auth, and LanceDB coordination.")
+}
+
+System_Boundary(modal, "Modal.com (Remote Brain)") {
+    System_Ext(ocr_suite, "OCR Suite", "Remote GPU Workers (Paddle/TrOCR/Qwen2-VL).")
+    System_Ext(correction_service, "Correction Service", "ByT5 character-level OCR error correction.")
+    System_Ext(rag_engine, "RAG Engine", "Embedding generation & Cross-Encoder re-ranking.")
+}
+
+System_Ext(db, "PostgreSQL", "Primary metadata and job tracking store.")
+System_Ext(lancedb, "LanceDB", "Serverless Vector Database (Local/Volume).")
+System_Ext(llm_provider, "LLM Provider", "LLMs from provider (Gemini/GPT)")
+
+Rel_R(user, frontend, "Uses", "HTTPS")
+Rel_R(frontend, api, "API Calls", "JSON/Stream")
+
+Rel(api, db, "Metadata Queries", "SQL")
+Rel(api, lancedb, "Vector Search", "LanceDB API")
+Rel_R(api, llm_provider, "Generation", "HTTPS")
+
+Rel(api, ocr_suite, "Process Image", "RPC")
+Rel(api, correction_service, "Correct Text", "RPC")
+Rel(api, rag_engine, "Embed/Re-rank", "RPC")
+
+
+@enduml

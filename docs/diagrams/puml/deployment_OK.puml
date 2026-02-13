@@ -1,0 +1,33 @@
+@startuml deployment
+
+' Aesthetics
+skinparam BackgroundColor #FCF5E5
+skinparam node {
+  BackgroundColor #FFF3E0
+  BorderColor #800020
+}
+skinparam frame {
+  BackgroundColor #F3E5F5
+}
+
+title Physical Deployment View
+
+node "Host Machine (Docker/Local)" {
+    folder "Docker Network" {
+        [Frontend (Next.js)] as FE
+        [Backend API (FastAPI)] as BE
+        database LanceDB as LDB
+        database PostgreSQL as PG
+    }
+}
+
+node "Modal.com (Cloud Brain)" as Modal
+cloud "LLM Providers" as LLM_Providers
+
+FE --> BE : HTTP :8000
+BE --> LDB : Vector Query
+BE --> PG : SQL
+BE --> Modal : RPC
+BE --> LLM_Providers : HTTPS
+
+@enduml
