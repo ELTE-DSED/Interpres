@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
+import { API_URL } from "@/lib/types";
 
 interface Prompt {
     id: number;
@@ -11,7 +12,6 @@ interface Prompt {
     created_at: string;
 }
 
-const API_URL = "http://localhost:8000";
 
 export default function PromptsPage() {
     const [prompts, setPrompts] = useState<Prompt[]>([]);
@@ -20,15 +20,8 @@ export default function PromptsPage() {
 
     const fetchPrompts = useCallback(async () => {
         try {
-            const token = localStorage.getItem("auth_token");
-            if (!token) {
-                setError("Please log in to manage your prompts");
-                setLoading(false);
-                return;
-            }
-
             const res = await fetch(`${API_URL}/prompts`, {
-                headers: { Authorization: `Bearer ${token}` },
+                credentials: "include",
             });
 
             if (res.status === 401) {
@@ -48,6 +41,10 @@ export default function PromptsPage() {
         }
     }, []);
 
+    const handleLogin = () => {
+        window.location.href = `${API_URL}/auth/login`;
+    };
+
     useEffect(() => {
         fetchPrompts();
     }, [fetchPrompts]);
@@ -59,10 +56,9 @@ export default function PromptsPage() {
                 label: "Delete",
                 onClick: async () => {
                     try {
-                        const token = localStorage.getItem("auth_token");
                         const res = await fetch(`${API_URL}/prompts/${id}`, {
                             method: "DELETE",
-                            headers: { Authorization: `Bearer ${token}` },
+                            credentials: "include",
                         });
 
                         if (!res.ok) throw new Error("Failed to delete prompt");
@@ -119,8 +115,20 @@ export default function PromptsPage() {
 
             {/* Error */}
             {error && (
-                <div className="text-center py-20">
+                <div className="text-center py-20 flex flex-col items-center gap-6">
                     <p className="text-[var(--burgundy)] text-lg">{error}</p>
+                    {error.includes("log in") && (
+                        <button
+                            onClick={handleLogin}
+                            className="flex items-center gap-2 px-6 py-3 bg-[var(--gold)]/10 border border-[var(--gold)] rounded-lg text-[var(--gold)] hover:bg-[var(--gold)]/20 transition-all font-semibold"
+                            style={{ fontFamily: "var(--font-cinzel), serif" }}
+                        >
+                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3 3V7a3 3 0 013-3h7a3 3 0 013 3v1" />
+                            </svg>
+                            <span>Log In Now</span>
+                        </button>
+                    )}
                 </div>
             )}
 

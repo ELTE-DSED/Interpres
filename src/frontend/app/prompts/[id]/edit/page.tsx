@@ -3,8 +3,8 @@
 import { useState, useEffect } from "react";
 import { useRouter, useParams } from "next/navigation";
 import Link from "next/link";
+import { API_URL } from "@/lib/types";
 
-const API_URL = "http://localhost:8000";
 
 export default function EditPromptPage() {
     const router = useRouter();
@@ -20,15 +20,8 @@ export default function EditPromptPage() {
     useEffect(() => {
         const fetchPrompt = async () => {
             try {
-                const token = localStorage.getItem("auth_token");
-                if (!token) {
-                    setError("Please log in to edit prompts");
-                    setLoading(false);
-                    return;
-                }
-
                 const res = await fetch(`${API_URL}/prompts/${promptId}`, {
-                    headers: { Authorization: `Bearer ${token}` },
+                    credentials: "include",
                 });
 
                 if (!res.ok) throw new Error("Failed to fetch prompt");
@@ -54,13 +47,12 @@ export default function EditPromptPage() {
         setError(null);
 
         try {
-            const token = localStorage.getItem("auth_token");
             const res = await fetch(`${API_URL}/prompts/${promptId}`, {
                 method: "PUT",
                 headers: {
-                    Authorization: `Bearer ${token}`,
                     "Content-Type": "application/json",
                 },
+                credentials: "include",
                 body: JSON.stringify({ title, content }),
             });
 

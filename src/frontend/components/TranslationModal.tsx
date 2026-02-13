@@ -2,6 +2,7 @@
 
 import { useEffect, useCallback } from "react";
 import ReactMarkdown from "react-markdown";
+import { API_URL } from "@/lib/types";
 
 interface Translation {
     id: number;
@@ -24,7 +25,6 @@ interface TranslationModalProps {
     onClose: () => void;
 }
 
-const API_URL = "http://localhost:8000";
 
 export default function TranslationModal({ translation, onClose }: TranslationModalProps) {
     // Close on escape key

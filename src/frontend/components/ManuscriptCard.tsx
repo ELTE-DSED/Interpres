@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { API_URL } from "@/lib/types";
 
 interface ManuscriptCardProps {
     id: number;
@@ -14,7 +15,6 @@ interface ManuscriptCardProps {
     onDelete: (id: number) => void;
 }
 
-const API_URL = "http://localhost:8000";
 
 export default function ManuscriptCard({
     id,
