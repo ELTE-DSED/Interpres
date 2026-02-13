@@ -10,7 +10,7 @@ from typing import Any
 
 from sqlalchemy import desc, func
 
-from .base import UPLOADS_DIR, get_session
+from .base import UPLOADS_PATH, get_session
 from .models import Translation
 
 
@@ -19,7 +19,7 @@ def save_image_file(image_data: bytes, original_name: str, user_id: str) -> str:
     # Generate unique filename
     ext = Path(original_name).suffix.lower() or ".png"
     filename = f"{user_id}_{uuid.uuid4().hex}{ext}"
-    filepath = UPLOADS_DIR / filename
+    filepath = UPLOADS_PATH / filename
 
     with open(filepath, "wb") as f:
         f.write(image_data)
@@ -159,7 +159,7 @@ def delete_translation(translation_id: int, user_id: str) -> bool:
 
     # Delete the image file if it exists (outside session to avoid rollback issues if file deletion fails)
     if image_path:
-        image_file = UPLOADS_DIR / image_path
+        image_file = UPLOADS_PATH / image_path
         if image_file.exists():
             try:
                 os.remove(image_file)
@@ -181,7 +181,7 @@ def delete_all_translations(user_id: str) -> int:
 
     # Delete all image files
     for image_path in image_paths:
-        image_file = UPLOADS_DIR / image_path
+        image_file = UPLOADS_PATH / image_path
         if image_file.exists():
             try:
                 os.remove(image_file)
