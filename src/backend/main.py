@@ -1,11 +1,6 @@
 import logging
 import os
 
-# Force HuggingFace cache to a writable location (override external drive)
-os.environ["HF_HOME"] = os.path.expanduser("~/.cache/huggingface")
-os.environ["TRANSFORMERS_CACHE"] = os.path.expanduser("~/.cache/huggingface")
-os.environ["HF_DATASETS_CACHE"] = os.path.expanduser("~/.cache/huggingface/datasets")
-
 logging.basicConfig(level=logging.INFO, format="%(levelname)s:%(name)s: %(message)s")
 
 from dotenv import load_dotenv  # noqa: E402

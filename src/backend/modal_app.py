@@ -2,10 +2,6 @@ import sys
 
 import modal
 
-# Define a persistent volume for model data
-# This ensures data persists across redeploys and executions
-volume = modal.Volume.from_name("interpres-data", create_if_missing=True)
-
 # Define the image with all ML dependencies
 # We use a slim Debian image with Python 3.11 (required for PyTorch cu118 compatibility)
 image = (
@@ -101,7 +97,6 @@ class PaddleOCRService:
 
 
 @app.cls(
-    volumes={"/data": volume},
     secrets=[modal.Secret.from_dotenv(path="src/backend/.env")],
     gpu="T4",
     timeout=600,
@@ -127,7 +122,6 @@ class EmbeddingProcessor:
 
 
 @app.cls(
-    volumes={"/data": volume},
     secrets=[modal.Secret.from_dotenv(path="src/backend/.env")],
     timeout=300,
     scaledown_window=60,
