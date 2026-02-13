@@ -1,23 +1,22 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { API_URL } from "@/lib/types";
 
 interface ApiKeyModalProps {
     isOpen: boolean;
     onClose: () => void;
     savedKeys: Record<string, boolean>;
-    token: string;
     onKeysUpdated: () => void;
 }
 
-const API_URL = "http://localhost:8000";
 
 const PROVIDERS = [
     { id: "gemini", name: "Google Gemini", placeholder: "AIza..." },
     { id: "openai", name: "OpenAI", placeholder: "sk-..." },
 ];
 
-export default function ApiKeyModal({ isOpen, onClose, savedKeys, token, onKeysUpdated }: ApiKeyModalProps) {
+export default function ApiKeyModal({ isOpen, onClose, savedKeys, onKeysUpdated }: ApiKeyModalProps) {
     const [loading, setLoading] = useState<string | null>(null);
     const [inputs, setInputs] = useState<Record<string, string>>({});
     const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
@@ -26,15 +25,15 @@ export default function ApiKeyModal({ isOpen, onClose, savedKeys, token, onKeysU
 
     // Fetch masked keys when modal opens
     useEffect(() => {
-        if (isOpen && token) {
+        if (isOpen) {
             fetch(`${API_URL}/user/api-keys/masked`, {
-                headers: { Authorization: `Bearer ${token}` },
+                credentials: "include",
             })
                 .then(res => res.json())
                 .then(data => setMaskedKeys(data))
                 .catch(() => setMaskedKeys({}));
         }
-    }, [isOpen, token]);
+    }, [isOpen]);
 
     if (!isOpen) return null;
 
@@ -49,9 +48,9 @@ export default function ApiKeyModal({ isOpen, onClose, savedKeys, token, onKeysU
             const res = await fetch(`${API_URL}/user/api-keys/${provider}`, {
                 method: "POST",
                 headers: {
-                    "Authorization": `Bearer ${token}`,
                     "Content-Type": "application/json",
                 },
+                credentials: "include",
                 body: JSON.stringify({ api_key: apiKey }),
             });
 
@@ -62,7 +61,7 @@ export default function ApiKeyModal({ isOpen, onClose, savedKeys, token, onKeysU
             onKeysUpdated();
             // Refresh masked keys
             const maskedRes = await fetch(`${API_URL}/user/api-keys/masked`, {
-                headers: { Authorization: `Bearer ${token}` },
+                credentials: "include",
             });
             const maskedData = await maskedRes.json();
             setMaskedKeys(maskedData);
@@ -80,7 +79,7 @@ export default function ApiKeyModal({ isOpen, onClose, savedKeys, token, onKeysU
         try {
             const res = await fetch(`${API_URL}/user/api-keys/${provider}`, {
                 method: "DELETE",
-                headers: { "Authorization": `Bearer ${token}` },
+                credentials: "include",
             });
 
             if (!res.ok) throw new Error("Failed to delete");

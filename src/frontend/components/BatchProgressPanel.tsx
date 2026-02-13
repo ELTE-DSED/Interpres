@@ -40,9 +40,8 @@ export default function BatchProgressPanel({ job, files, onReset }: BatchProgres
     const handleViewTranslation = async (translationId: string) => {
         setLoadingTranslationId(translationId);
         try {
-            const token = localStorage.getItem("auth_token");
             const res = await fetch(`${API_URL}/translations/${translationId}`, {
-                headers: token ? { Authorization: `Bearer ${token}` } : {},
+                credentials: "include",
             });
             if (res.ok) {
                 const data = await res.json();

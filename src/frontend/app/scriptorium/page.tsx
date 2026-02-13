@@ -59,7 +59,6 @@ export default function Home() {
 
   // Auth state
   const [user, setUser] = useState<User | null>(null);
-  const [token, setToken] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState(false);
 
   // Saved prompts for picker
@@ -76,40 +75,32 @@ export default function Home() {
 
   // Derived mode state
   const isBatchMode = currentJobId !== null || (files.length > 1);
+  const isAuthenticated = !!user;
 
-  // Check for token in URL (from OAuth callback) or localStorage
+  // Clean URL params on mount (e.g. after OAuth redirect)
   useEffect(() => {
     const urlParams = new URLSearchParams(window.location.search);
-    const urlToken = urlParams.get("token");
-
-    if (urlToken) {
-      setToken(urlToken);
-      localStorage.setItem("auth_token", urlToken);
-      // Clean URL
+    if (urlParams.has("error")) {
+      // Handle OAuth error
+      console.error("OAuth error:", urlParams.get("error"));
+    }
+    // Clean URL
+    if (window.location.search) {
       window.history.replaceState({}, "", "/scriptorium");
-    } else {
-      const savedToken = localStorage.getItem("auth_token");
-      if (savedToken) {
-        setToken(savedToken);
-      }
     }
   }, []);
 
-  // Fetch user info
+  // Fetch user info via cookie-based auth
   const fetchUser = useCallback(() => {
-    if (token) {
-      fetch(`${API_URL}/auth/me`, {
-        headers: { "Authorization": `Bearer ${token}` }
-      })
-        .then(res => res.ok ? res.json() : Promise.reject())
-        .then(data => setUser(data))
-        .catch(() => {
-          setToken(null);
-          setUser(null);
-          localStorage.removeItem("auth_token");
-        });
-    }
-  }, [token]);
+    fetch(`${API_URL}/auth/me`, {
+      credentials: "include",
+    })
+      .then(res => res.ok ? res.json() : Promise.reject())
+      .then(data => setUser(data))
+      .catch(() => {
+        setUser(null);
+      });
+  }, []);
 
   useEffect(() => { fetchUser(); }, [fetchUser]);
 
@@ -132,9 +123,9 @@ export default function Home() {
 
   // Fetch saved prompts when logged in
   useEffect(() => {
-    if (token) {
+    if (user) {
       fetch(`${API_URL}/prompts`, {
-        headers: { Authorization: `Bearer ${token}` },
+        credentials: "include",
       })
         .then(res => res.json())
         .then(data => setSavedPrompts(data.prompts || []))
@@ -142,11 +133,11 @@ export default function Home() {
     } else {
       setSavedPrompts([]);
     }
-  }, [token]);
+  }, [user]);
 
   // Restore pending settings after login
   useEffect(() => {
-    if (token) {
+    if (user) {
       const pendingSettings = sessionStorage.getItem('pending_settings');
       if (pendingSettings) {
         try {
@@ -172,7 +163,7 @@ export default function Home() {
         }
       }
     }
-  }, [token]);
+  }, [user]);
 
   const handleLogin = () => {
     // Save current state before redirecting
@@ -192,9 +183,8 @@ export default function Home() {
   };
 
   const handleLogout = () => {
-    setToken(null);
-    setUser(null);
-    localStorage.removeItem("auth_token");
+    // Clear the HttpOnly cookie via the backend
+    window.location.href = `${API_URL}/auth/logout`;
   };
 
   // Check if selected model accepts model input or has sub-models
@@ -240,7 +230,7 @@ export default function Home() {
       toast.error("Please select files to upload.");
       return;
     }
-    if (!token) {
+    if (!isAuthenticated) {
       toast.error("You must be logged in to use batch mode.");
       handleLogin();
       return;
@@ -263,7 +253,7 @@ export default function Home() {
     try {
       const res = await fetch(`${API_URL}/jobs/batch`, {
         method: "POST",
-        headers: { "Authorization": `Bearer ${token}` },
+        credentials: "include",
         body: formData
       });
 
@@ -291,7 +281,7 @@ export default function Home() {
     }
 
     // Single File Mode
-    if (!token) {
+    if (!isAuthenticated) {
       toast.error("You must be logged in to transcribe images.");
       handleLogin();
       return;
@@ -332,16 +322,12 @@ export default function Home() {
     }
 
     try {
-      const headers: Record<string, string> = {};
-      if (token) {
-        headers["Authorization"] = `Bearer ${token}`;
-      }
 
       // Use streaming endpoint
       const res = await fetch(`${API_URL}/pipeline/run`, {
         method: "POST",
         body: formData,
-        headers,
+        credentials: "include",
         signal: abortControllerRef.current.signal,
       });
 
@@ -600,7 +586,7 @@ export default function Home() {
                       try {
                         const res = await fetch(`${API_URL}/jobs/${currentJobId}`, {
                           method: 'DELETE',
-                          headers: token ? { Authorization: `Bearer ${token}` } : {},
+                          credentials: 'include',
                         });
                         if (res.ok) {
                           toast.warning("Cancellation requested. Job will stop after current file completes.");
@@ -784,15 +770,15 @@ export default function Home() {
 
                   {/* Run Button */}
                   <button
-                    onClick={token ? handleRunPipeline : handleLogin}
-                    disabled={loading || files.length === 0 || (!!token && !prompt)}
+                    onClick={isAuthenticated ? handleRunPipeline : handleLogin}
+                    disabled={loading || files.length === 0 || (isAuthenticated && !prompt)}
                     className="w-full py-4 rounded-lg font-semibold transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                     style={{
                       fontFamily: 'Cinzel, serif',
                       letterSpacing: '0.1em',
                       background: loading
                         ? 'rgba(61, 41, 20, 0.8)'
-                        : (!token ? 'rgba(80, 60, 40, 0.8)' : 'linear-gradient(135deg, #722f37 0%, #8b3a42 50%, #722f37 100%)'),
+                        : (!isAuthenticated ? 'rgba(80, 60, 40, 0.8)' : 'linear-gradient(135deg, #722f37 0%, #8b3a42 50%, #722f37 100%)'),
                       color: '#f5f0e6',
                       border: '1px solid rgba(201, 162, 39, 0.4)',
                       boxShadow: loading ? 'none' : '0 4px 15px rgba(114, 47, 55, 0.4)',
@@ -808,7 +794,7 @@ export default function Home() {
                       </span>
                     ) : (
                       <span className="flex items-center justify-center gap-2">
-                        {!token ? "Login to Process" : (files.length > 1 ? "Start Batch Job" : "Transcribe")} <span>{!token ? "🔓" : "→"}</span>
+                        {!isAuthenticated ? "Login to Process" : (files.length > 1 ? "Start Batch Job" : "Transcribe")} <span>{!isAuthenticated ? "🔓" : "→"}</span>
                       </span>
                     )}
                   </button>
@@ -903,7 +889,7 @@ export default function Home() {
                 prompt={prompt}
                 setPrompt={setPrompt}
                 savedPrompts={savedPrompts}
-                token={token}
+                isAuthenticated={isAuthenticated}
                 loading={loading}
               />
             )}
@@ -917,12 +903,11 @@ export default function Home() {
       </div>
 
       {/* API Key Settings Modal */}
-      {user && token && (
+      {user && (
         <ApiKeyModal
           isOpen={showSettings}
           onClose={() => setShowSettings(false)}
           savedKeys={user.api_keys}
-          token={token}
           onKeysUpdated={fetchUser}
         />
       )}
