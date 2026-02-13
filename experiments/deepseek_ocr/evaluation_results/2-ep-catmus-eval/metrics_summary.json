@@ -1,0 +1,43 @@
+{
+  "model_name": "wnkh/deepseek_ocr_unsloth_finetune_latin_mix",
+  "dataset": "wnkh/medieval-latin/final",
+  "split": "test",
+  "total_samples": 2269,
+  "hallucinations": 4,
+  "hallucination_rate": 0.0017628911414720142,
+  "max_length_ratio": 3.0,
+  "batch_size": 8,
+  "timestamp": "2025-12-17T17:15:45.177978",
+  "metrics": {
+    "raw": {
+      "avg_cer": 0.2784444848747348,
+      "avg_wer": 0.5957663096765714,
+      "exact_match_count": 160,
+      "exact_match_rate": 7.051564565888056,
+      "bleu": 0.0,
+      "avg_edit_distance": 9.059938298810048,
+      "median_edit_distance": 7.0,
+      "total_samples": 2269
+    },
+    "normalized": {
+      "avg_cer": 0.25973562023278207,
+      "avg_wer": 0.5599031985616308,
+      "exact_match_count": 217,
+      "exact_match_rate": 9.563684442485677,
+      "bleu": 0.0,
+      "avg_edit_distance": 7.587924195680917,
+      "median_edit_distance": 6.0,
+      "total_samples": 2269
+    },
+    "cleaned": {
+      "avg_cer": 0.21588836486795868,
+      "avg_wer": 0.5365577521350342,
+      "exact_match_count": 243,
+      "exact_match_rate": 10.709563684442486,
+      "bleu": 0.0,
+      "avg_edit_distance": 6.383869546055531,
+      "median_edit_distance": 5.0,
+      "total_samples": 2269
+    }
+  }
+}

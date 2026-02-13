@@ -5,19 +5,19 @@ Uses eval_metrics.py for standardized metric calculations.
 """
 
 import argparse
+import base64
+import json
 import os
 import sys
-import json
-import base64
-from datetime import datetime
-from typing import List, Dict, Any, Optional
 from dataclasses import dataclass
+from datetime import datetime
 from io import BytesIO
+from typing import Any
 
-from PIL import Image
 from datasets import load_dataset
-from tqdm import tqdm
 from openai import OpenAI
+from PIL import Image
+from tqdm import tqdm
 
 # Import eval_metrics - expects it to be in the parent directory
 try:
@@ -36,43 +36,41 @@ except ImportError:
     )
 
 
-def pil_image_to_base64(image: Image.Image, format: str = 'PNG') -> str:
+def pil_image_to_base64(image: Image.Image, format: str = "PNG") -> str:
     """Convert PIL Image to base64 encoded string."""
     buffered = BytesIO()
     image.save(buffered, format=format)
-    base64_str = base64.b64encode(buffered.getvalue()).decode('utf-8')
+    base64_str = base64.b64encode(buffered.getvalue()).decode("utf-8")
     return f"data:image/{format.lower()};base64,{base64_str}"
 
 
 @dataclass
 class EvaluationConfig:
     """Configuration for OCR evaluation."""
+
     # Server settings
     protocol: str = "http"
     ip: str = "localhost"
     port: int = 8000
     model_name: str = "rednote-hilab/dots.ocr"
-    
+
     # Dataset settings
     dataset_name: str = "wnkh/medieval-latin"
     dataset_config: str = "final"
     dataset_split: str = "test"
-    
+
     # Inference settings
     temperature: float = 0.1
     top_p: float = 0.9
     max_completion_tokens: int = 32768
     prompt: str = "Extract the text content from this image."
-    
+
     # Output settings
     output_dir: str = "evaluation_results"
-    
+
     @property
     def server_url(self) -> str:
         return f"{self.protocol}://{self.ip}:{self.port}/v1"
-
-
-
 
 
 def inference_with_vllm(
@@ -80,16 +78,16 @@ def inference_with_vllm(
     image: Image.Image,
     prompt: str,
     config: EvaluationConfig,
-) -> Optional[str]:
+) -> str | None:
     """
     Run inference on a single image using vLLM HTTP API.
-    
+
     Args:
         client: OpenAI client configured for vLLM server
         image: PIL Image to process
         prompt: The OCR prompt
         config: Evaluation configuration
-    
+
     Returns:
         Predicted text or None if error
     """
@@ -101,14 +99,11 @@ def inference_with_vllm(
                     "type": "image_url",
                     "image_url": {"url": pil_image_to_base64(image)},
                 },
-                {
-                    "type": "text",
-                    "text": f"<|img|><|imgpad|><|endofimg|>{prompt}"
-                }
+                {"type": "text", "text": f"<|img|><|imgpad|><|endofimg|>{prompt}"},
             ],
         }
     ]
-    
+
     try:
         response = client.chat.completions.create(
             messages=messages,
@@ -125,46 +120,46 @@ def inference_with_vllm(
 
 def evaluate_sample(
     client: OpenAI,
-    sample: Dict[str, Any],
+    sample: dict[str, Any],
     config: EvaluationConfig,
     index: int,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """
     Evaluate a single sample using eval_metrics module.
-    
+
     Args:
         client: OpenAI client
         sample: Dataset sample with 'image' and 'text' fields
         config: Evaluation configuration
         index: Sample index
-    
+
     Returns:
         Result dictionary with metrics (raw, normalized, cleaned)
     """
     # Get image
-    image = sample['image']
+    image = sample["image"]
     if not isinstance(image, Image.Image):
         image = Image.open(image).convert("RGB")
     else:
         image = image.convert("RGB")
-    
-    ground_truth = sample['text']
-    
+
+    ground_truth = sample["text"]
+
     # Run inference
     predicted_text = inference_with_vllm(client, image, config.prompt, config)
-    
+
     if predicted_text is None:
-        predicted_text = ''
-    
+        predicted_text = ""
+
     # Calculate metrics using eval_metrics module
     metrics = compute_sample_metrics(predicted_text, ground_truth)
-    
+
     return {
-        'index': index,
-        'ground_truth': ground_truth,
-        'prediction': predicted_text,
-        'metrics': metrics,
-        'error': 'Inference failed' if predicted_text == '' else None
+        "index": index,
+        "ground_truth": ground_truth,
+        "prediction": predicted_text,
+        "metrics": metrics,
+        "error": "Inference failed" if predicted_text == "" else None,
     }
 
 
@@ -172,66 +167,66 @@ def evaluate_model(
     client: OpenAI,
     dataset,
     config: EvaluationConfig,
-) -> tuple[Dict[str, Any], List[Dict[str, Any]]]:
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     """
     Evaluate the OCR model on the test dataset.
-    
+
     Args:
         client: OpenAI client configured for vLLM server
         dataset: The test dataset
         config: Evaluation configuration
-    
+
     Returns:
         Tuple of (metrics dict, results list)
     """
     os.makedirs(config.output_dir, exist_ok=True)
-    
+
     total_samples = len(dataset)
     all_results = []
-    
+
     print(f"Evaluating on {total_samples} samples...")
     print(f"Server: {config.server_url}")
     print(f"Model: {config.model_name}")
-    
+
     # Process samples one by one (HTTP API doesn't support batching like direct vLLM)
     for i, sample in enumerate(tqdm(dataset, desc="Evaluating")):
         result = evaluate_sample(client, sample, config, i)
         all_results.append(result)
-    
+
     # Extract predictions and ground truths for aggregate metrics
-    predictions = [r.get('prediction', '') for r in all_results]
-    ground_truths = [r.get('ground_truth', '') for r in all_results]
-    
+    predictions = [r.get("prediction", "") for r in all_results]
+    ground_truths = [r.get("ground_truth", "") for r in all_results]
+
     # Compute aggregate metrics using eval_metrics module
     # compute_all_metrics already handles raw, normalized, and cleaned variants internally
     all_metrics = compute_all_metrics(predictions, ground_truths)
-    
+
     metrics = {
-        'model_name': config.model_name,
-        'server_url': config.server_url,
-        'dataset': f"{config.dataset_name}/{config.dataset_config}",
-        'split': config.dataset_split,
-        'total_samples': total_samples,
-        'timestamp': datetime.now().isoformat(),
-        'metrics': all_metrics  # Already contains 'raw', 'normalized', 'cleaned' keys
+        "model_name": config.model_name,
+        "server_url": config.server_url,
+        "dataset": f"{config.dataset_name}/{config.dataset_config}",
+        "split": config.dataset_split,
+        "total_samples": total_samples,
+        "timestamp": datetime.now().isoformat(),
+        "metrics": all_metrics,  # Already contains 'raw', 'normalized', 'cleaned' keys
     }
-    
+
     # Save detailed results
-    results_file = os.path.join(config.output_dir, 'detailed_results.json')
-    with open(results_file, 'w', encoding='utf-8') as f:
+    results_file = os.path.join(config.output_dir, "detailed_results.json")
+    with open(results_file, "w", encoding="utf-8") as f:
         json.dump(all_results, f, indent=4, ensure_ascii=False)
-    
+
     # Save metrics summary
-    metrics_file = os.path.join(config.output_dir, 'metrics_summary.json')
-    with open(metrics_file, 'w', encoding='utf-8') as f:
+    metrics_file = os.path.join(config.output_dir, "metrics_summary.json")
+    with open(metrics_file, "w", encoding="utf-8") as f:
         json.dump(metrics, f, indent=4)
-    
+
     return metrics, all_results
 
 
 def main():
     """Main evaluation function using vLLM HTTP API."""
-    
+
     parser = argparse.ArgumentParser(description="Evaluate dots.ocr model on a dataset")
     parser.add_argument("--ip", type=str, default="localhost", help="vLLM server IP")
     parser.add_argument("--port", type=int, default=8000, help="vLLM server port")
@@ -244,9 +239,9 @@ def main():
     parser.add_argument("--temperature", type=float, default=0.1, help="Sampling temperature")
     parser.add_argument("--top_p", type=float, default=0.9, help="Top-p sampling")
     parser.add_argument("--max_tokens", type=int, default=32768, help="Max completion tokens")
-    
+
     args = parser.parse_args()
-    
+
     # Configuration
     config = EvaluationConfig(
         ip=args.ip,
@@ -261,25 +256,18 @@ def main():
         top_p=args.top_p,
         max_completion_tokens=args.max_tokens,
     )
-    
+
     # Create OpenAI client for vLLM server
     print("Connecting to vLLM server...")
-    client = OpenAI(
-        api_key=os.environ.get("API_KEY", "0"),
-        base_url=config.server_url
-    )
-    
+    client = OpenAI(api_key=os.environ.get("API_KEY", "0"), base_url=config.server_url)
+
     print("Loading test dataset...")
-    dataset = load_dataset(
-        config.dataset_name,
-        config.dataset_config,
-        split=config.dataset_split
-    )
+    dataset = load_dataset(config.dataset_name, config.dataset_config, split=config.dataset_split)
     print(f"Dataset loaded: {len(dataset)} samples")
-    
+
     # Run evaluation
     metrics, results = evaluate_model(client, dataset, config)
-    
+
     # Print results using format_metrics_summary
     print("\n" + "=" * 60)
     print("EVALUATION RESULTS")
@@ -290,11 +278,11 @@ def main():
     print(f"Split: {metrics['split']}")
     print(f"Total Samples: {metrics['total_samples']}")
     print("-" * 60)
-    print(format_metrics_summary(metrics['metrics']))
+    print(format_metrics_summary(metrics["metrics"]))
     print("=" * 60)
     print(f"\nDetailed results saved to: {config.output_dir}/detailed_results.json")
     print(f"Metrics summary saved to: {config.output_dir}/metrics_summary.json")
-    
+
     # Show some examples
     print("\n" + "=" * 60)
     print("SAMPLE PREDICTIONS (First 5)")
@@ -303,17 +291,17 @@ def main():
         print(f"\nSample {i + 1}:")
         print(f"Ground Truth: {result['ground_truth']}")
         print(f"Prediction:   {result['prediction']}")
-        raw_metrics = result.get('metrics', {}).get('raw', {})
+        raw_metrics = result.get("metrics", {}).get("raw", {})
         print(f"Exact Match:  {raw_metrics.get('exact_match', False)}")
         print(f"CER:          {raw_metrics.get('cer', 0) * 100:.2f}%")
         print(f"Edit Dist:    {raw_metrics.get('edit_distance', 0)}")
         print("-" * 60)
-    
+
     # Show error statistics if any
-    errors = [r for r in results if r.get('error') is not None]
+    errors = [r for r in results if r.get("error") is not None]
     if errors:
         print(f"\nTotal errors encountered: {len(errors)}")
-        print("First error:", errors[0].get('error', 'Unknown'))
+        print("First error:", errors[0].get("error", "Unknown"))
 
 
 if __name__ == "__main__":
