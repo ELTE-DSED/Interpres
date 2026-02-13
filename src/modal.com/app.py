@@ -1,6 +1,14 @@
-import sys
+import os
+from pathlib import Path
 
 import modal
+
+# Paths only needed locally during `modal deploy` — on remote containers __file__ is /root/app.py
+if not os.environ.get("MODAL_IS_REMOTE"):
+    _ROOT = Path(__file__).resolve().parents[2]
+    _BACKEND = str(_ROOT / "src" / "backend")
+else:
+    _BACKEND = "/root"
 
 # Define the image with all ML dependencies
 # We use a slim Debian image with Python 3.11 (required for PyTorch cu118 compatibility)
@@ -10,7 +18,9 @@ image = (
     .apt_install("libgl1", "libglib2.0-0", "git", "poppler-utils")
     # Install PyTorch with CUDA 11.8 (must match PaddlePaddle's CUDA version)
     .uv_pip_install(
-        "torch==2.0.1+cu118", "torchvision==0.15.2+cu118", index_url="https://download.pytorch.org/whl/cu118"
+        "torch==2.0.1+cu118", 
+        "torchvision==0.15.2+cu118", 
+        index_url="https://download.pytorch.org/whl/cu118"
     )
     # Install PaddlePaddle GPU with CUDA 11.8
     .uv_pip_install("paddlepaddle-gpu==3.2.0", index_url="https://www.paddlepaddle.org.cn/packages/stable/cu118/")
@@ -25,31 +35,31 @@ image = (
         "kraken",
         "google-genai",
     )
-    # Add local code files (mounted at runtime, fast rebuilds)
+    # Add local backend code — copies src/backend/* into /root (on PYTHONPATH)
     .add_local_dir(
-        "src/backend",
-        remote_path="/root/src/backend",
-        ignore=["**/.venv", "**__pycache__", "**/.egg-info", "**/uv.lock"],
+        str(_BACKEND),
+        remote_path="/root",
+        ignore=[
+            "**/.*",
+            "**/__pycache__",
+            "**/data",
+            "**/backend.egg-info",
+            "**/Dockerfile",
+            "**/pyproject.toml",
+            "**/uv.lock",
+            "**/main.py",
+            "**/README.md",
+        ],
     )
 )
-
 app = modal.App("interpres-backend", image=image)
 
 
-@app.cls(
-    secrets=[modal.Secret.from_dotenv(path="src/backend/.env")],
-    gpu="T4",
-    timeout=600,
-    scaledown_window=60,  # Keep container warm for 60 seconds
-)
+@app.cls(gpu="T4", timeout=600, scaledown_window=60)
 class PaddleOCRService:
     @modal.enter()
     def setup(self):
         """Pre-load PaddleOCR model."""
-        if "/root/src/backend" not in sys.path:
-            sys.path.insert(0, "/root/src/backend")
-
-        print("🚀 Pre-loading PaddleOCR...")
         from paddleocr import PaddleOCR
 
         self.paddle_ocr = PaddleOCR(
@@ -61,7 +71,6 @@ class PaddleOCRService:
             use_doc_unwarping=False,
             use_textline_orientation=False,
         )
-        print("PaddleOCR loaded and ready!")
 
     @modal.method()
     def ocr(self, image_data: bytes) -> list[str]:
@@ -96,23 +105,12 @@ class PaddleOCRService:
             return []
 
 
-@app.cls(
-    secrets=[modal.Secret.from_dotenv(path="src/backend/.env")],
-    gpu="T4",
-    timeout=600,
-    scaledown_window=60,  # Keep container warm for 60 seconds
-)
+@app.cls(gpu="T4", timeout=600, scaledown_window=60)
 class EmbeddingProcessor:
-    MODEL_NAME = "all-MiniLM-L6-v2"
-
     @modal.enter()
     def setup(self):
-        if "/root/src/backend" not in sys.path:
-            sys.path.insert(0, "/root/src/backend")
         from sentence_transformers import SentenceTransformer
-
-        self.model = SentenceTransformer(self.MODEL_NAME)
-        print(f"✅ {self.MODEL_NAME} loaded")
+        self.model = SentenceTransformer("all-MiniLM-L6-v2")
 
     @modal.method()
     def generate_embeddings(self, texts: list[str]) -> list[list[float]]:
@@ -121,21 +119,13 @@ class EmbeddingProcessor:
         return self.model.encode(texts).tolist()
 
 
-@app.cls(
-    secrets=[modal.Secret.from_dotenv(path="src/backend/.env")],
-    timeout=300,
-    scaledown_window=60,
-)
+@app.cls(timeout=300, scaledown_window=60)
 class CrossEncoderReranker:
     """Cross-encoder for re-ranking retrieved candidates. Runs on CPU."""
-
-    MODEL_NAME = "cross-encoder/ms-marco-MiniLM-L-6-v2"
-
     @modal.enter()
     def setup(self):
         from sentence_transformers import CrossEncoder
-
-        self.model = CrossEncoder(self.MODEL_NAME)
+        self.model = CrossEncoder("cross-encoder/ms-marco-MiniLM-L-6-v2")
 
     @modal.method()
     def rerank(self, query: str, documents: list[str]) -> list[float]:
@@ -189,32 +179,24 @@ def segment_image_with_kraken(image):
         return [image]
 
 
-@app.cls(
-    gpu="T4",
-    timeout=600,
-    scaledown_window=60,
-)
+@app.cls(gpu="T4", timeout=600, scaledown_window=60)
 class TrOCRTridisService:
     """TrOCR Tridis Service."""
-
     @modal.enter()
     def setup(self):
-        if "/root/src/backend" not in sys.path:
-            sys.path.insert(0, "/root/src/backend")
-
-        import torch
         import torch.nn as nn
         from huggingface_hub import hf_hub_download
         from safetensors.torch import load_file
         from transformers import TrOCRProcessor, VisionEncoderDecoderModel
 
-        self.device = "cuda" if torch.cuda.is_available() else "cpu"
         self.processor = TrOCRProcessor.from_pretrained("magistermilitum/tridis_v2_HTR_historical_manuscripts")
         self.model = VisionEncoderDecoderModel.from_pretrained("microsoft/trocr-large-handwritten")
+        self.device = "cuda:0"
 
         try:
             safetensors_path = hf_hub_download(
-                repo_id="magistermilitum/tridis_v2_HTR_historical_manuscripts", filename="model.safetensors"
+                repo_id="magistermilitum/tridis_v2_HTR_historical_manuscripts", 
+                filename="model.safetensors"
             )
             state_dict = load_file(safetensors_path)
 
@@ -231,14 +213,12 @@ class TrOCRTridisService:
 
             self.model.load_state_dict(state_dict)
             self.model.to(self.device).eval()
-            print("Tridis model loaded!")
         except Exception as e:
             print(f"Failed to load Tridis weights: {e}")
 
     @modal.method()
     def ocr(self, image_data: bytes) -> list[str]:
         import io
-
         import torch
         from PIL import Image
 
@@ -257,24 +237,13 @@ class TrOCRTridisService:
         return results
 
 
-@app.cls(
-    gpu="T4",
-    timeout=600,
-    scaledown_window=60,
-)
+@app.cls(gpu="T4", timeout=600, scaledown_window=60)
 class TrOCRMedievalService:
     """TrOCR Medieval Service."""
 
     @modal.enter()
     def setup(self):
-        if "/root/src/backend" not in sys.path:
-            sys.path.insert(0, "/root/src/backend")
-
-        import torch
-
-        self.device = "cuda" if torch.cuda.is_available() else "cpu"
-        print(f"Setting up TrOCRMedievalService on {self.device}...")
-
+        self.device = "cuda:0"
         # Initial load (default to base)
         self.loaded_model_id = "trocr-medieval-base"
         self._load_model(self.loaded_model_id)
@@ -283,20 +252,14 @@ class TrOCRMedievalService:
         """Helper to load/swap text model."""
         from transformers import TrOCRProcessor, VisionEncoderDecoderModel
 
-        print(f"Loading model: {model_id}...")
         repo_id = f"medieval-data/{model_id}"
         try:
             self.processor = TrOCRProcessor.from_pretrained(repo_id)
             self.model = VisionEncoderDecoderModel.from_pretrained(repo_id)
             self.model.to(self.device).eval()
             self.loaded_model_id = model_id
-            print(f"Loaded {model_id}")
         except Exception as e:
             print(f"Failed to load {model_id}: {e}")
-            # Fallback to base if failed and not already base
-            if model_id != "trocr-medieval-base":
-                print("Falling back to base model...")
-                self._load_model("trocr-medieval-base")
 
     @modal.method()
     def ocr(self, image_data: bytes, model_id: str = "trocr-medieval-base") -> list[str]:
@@ -325,11 +288,7 @@ class TrOCRMedievalService:
         return results
 
 
-@app.cls(
-    gpu="T4",
-    timeout=600,
-    scaledown_window=60,
-)
+@app.cls(gpu="T4", timeout=600, scaledown_window=60)
 class Qwen2VLService:
     """Qwen2-VL Service."""
 
@@ -367,17 +326,15 @@ class Qwen2VLService:
             img_str = base64.b64encode(buffered.getvalue()).decode("utf-8")
             image_url = f"data:image/jpeg;base64,{img_str}"
 
-            all_messages.append(
-                [
-                    {
-                        "role": "user",
-                        "content": [
-                            {"type": "image", "image": image_url},
-                            {"type": "text", "text": "Convert this image to text."},
-                        ],
-                    }
-                ]
-            )
+            all_messages.append([
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "image", "image": image_url},
+                        {"type": "text", "text": "Convert this image to text."},
+                    ],
+                }
+            ])
 
         # Batch tokenize
         texts = [
@@ -406,38 +363,28 @@ class Qwen2VLService:
         return [text.strip() for text in outputs if text.strip()]
 
 
-@app.cls(
-    secrets=[modal.Secret.from_dotenv(path="src/backend/.env")],
-    gpu="T4",
-    timeout=600,
-    scaledown_window=60,
-)
+@app.cls(gpu="T4", timeout=600, scaledown_window=60)
 class ByT5CorrectionService:
     """ByT5 OCR Correction Service — fixes OCR errors at character/byte level."""
 
-    DEFAULT_MODEL = "wnkh/byt5-ocr-correction-3-Feb"
+    DEFAULT_MODEL = "wnkh/interpres-ocr-correction"
     MAX_LENGTH = 512
     NUM_BEAMS = 4
 
     @modal.enter()
     def setup(self):
-        self.device = "cuda"
+        self.device = "cuda:0"
         self.loaded_model_id = None
         self.tokenizer = None
         self.model = None
 
     def _load_model(self, repo_id: str):
-        import os
-
         from transformers import AutoTokenizer, T5ForConditionalGeneration
 
-        token = os.environ.get("HF_TOKEN")
-        print(f"Loading ByT5 model: {repo_id}...")
-        self.tokenizer = AutoTokenizer.from_pretrained(repo_id, token=token)
-        self.model = T5ForConditionalGeneration.from_pretrained(repo_id, token=token)
+        self.tokenizer = AutoTokenizer.from_pretrained(repo_id)
+        self.model = T5ForConditionalGeneration.from_pretrained(repo_id)
         self.model.to(self.device).eval()
         self.loaded_model_id = repo_id
-        print(f"ByT5 model loaded: {repo_id}")
 
     @modal.method()
     def correct(self, texts: list[str], model_id: str = "") -> list[str]:
