@@ -14,7 +14,7 @@ from .api_keys import (
     get_user_api_keys,
     save_api_key,
 )
-from .base import UPLOADS_DIR, init_db
+from .base import UPLOADS_PATH, init_db
 
 # Collection/Document operations
 from .collections import (
@@ -61,7 +61,7 @@ from .users import (
 
 __all__ = [
     # Base
-    "UPLOADS_DIR",
+    "UPLOADS_PATH",
     "init_db",
     # Users
     "get_user",

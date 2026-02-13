@@ -27,7 +27,7 @@ from db import (
     update_collection,
     update_document_status,
 )
-from db.base import UPLOADS_DIR, get_session
+from db.base import UPLOADS_PATH, get_session
 from db.models import CollectionDocument
 from routes.dependencies import get_current_user_required
 from utils.text_processing import chunk_text, extract_text_from_file
@@ -320,7 +320,7 @@ async def upload_document(
         collection_id=collection_id, filename=file.filename, file_type=ext[1:], file_size_bytes=file.size or 0
     )
 
-    file_path = UPLOADS_DIR / f"{doc_id}{ext}"
+    file_path = UPLOADS_PATH / f"{doc_id}{ext}"
     try:
         with open(file_path, "wb") as buffer:
             shutil.copyfileobj(file.file, buffer)

@@ -20,9 +20,9 @@ load_dotenv()
 
 logger = logging.getLogger(__name__)
 
-# Uploads directory
-UPLOADS_DIR = Path(__file__).parent.parent / "uploads"
-UPLOADS_DIR.mkdir(exist_ok=True)
+# Assets directory
+UPLOADS_PATH = Path(os.getenv("UPLOADS_PATH"))
+UPLOADS_PATH.mkdir(parents=True, exist_ok=True)
 
 # Encryption key
 ENCRYPTION_KEY = os.getenv("ENCRYPTION_KEY", Fernet.generate_key().decode())
@@ -34,11 +34,11 @@ def get_fernet():
 
 
 # Database Setup
-POSTGRES_USER = os.getenv("POSTGRES_USER", "interpres")
-POSTGRES_PASSWORD = os.getenv("POSTGRES_PASSWORD", "interpres_secret")
-POSTGRES_HOST = os.getenv("POSTGRES_HOST", "localhost")
-POSTGRES_PORT = os.getenv("POSTGRES_PORT", "5432")
-POSTGRES_DB = os.getenv("POSTGRES_DB", "interpres")
+POSTGRES_USER = os.getenv("POSTGRES_USER")
+POSTGRES_PASSWORD = os.getenv("POSTGRES_PASSWORD")
+POSTGRES_HOST = os.getenv("POSTGRES_HOST")
+POSTGRES_PORT = os.getenv("POSTGRES_PORT")
+POSTGRES_DB = os.getenv("POSTGRES_DB")
 
 DATABASE_URL = os.getenv(
     "DATABASE_URL", f"postgresql://{POSTGRES_USER}:{POSTGRES_PASSWORD}@{POSTGRES_HOST}:{POSTGRES_PORT}/{POSTGRES_DB}"
