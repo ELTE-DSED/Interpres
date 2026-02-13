@@ -32,7 +32,7 @@ services:
       - "8000:8000"
     volumes:
       - ./src/backend:/app/src/backend
-      - lancedb_data:${LANCEDB_PATH}
+      - ./lancedb:${LANCEDB_PATH}
       - uploads_data:${UPLOADS_PATH}
     env_file:
       - .env
@@ -70,9 +70,3 @@ networks:
 volumes:
   postgres_data:
   uploads_data:
-  lancedb_data:
-    driver: local
-    driver_opts:
-      type: "none"
-      o: "bind"
-      device: "${PWD}/lancedb"
