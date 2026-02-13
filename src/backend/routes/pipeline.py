@@ -6,14 +6,14 @@ import asyncio
 import json
 import logging
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import StreamingResponse
 
 from services.models import get_available_models
 from services.pipeline import Pipeline, save_pipeline_result
 from services.rag_services import get_user_collection_names
 
-from .dependencies import get_current_user_id, get_user_api_keys_from_db, security
+from .dependencies import get_current_user_id, get_user_api_keys_from_db
 from .schemas import ModelsResponse
 
 logger = logging.getLogger(__name__)
@@ -39,11 +39,11 @@ async def run_pipeline(
     ocr_model_variant: str | None = Form(None),
     correction_model_variant: str | None = Form(None),
     llm_model_variant: str | None = Form(None),
-    credentials=Depends(security),
+    request: Request = None,
 ):
     """Run the pipeline with streaming. Pipeline runs locally with Modal for OCR/embeddings."""
 
-    user_id = get_current_user_id(credentials)
+    user_id = get_current_user_id(request)
     if not user_id:
         raise HTTPException(status_code=401, detail="Authentication required to run pipeline")
 

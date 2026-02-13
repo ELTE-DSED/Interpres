@@ -7,13 +7,9 @@ from datetime import datetime, timedelta
 
 from authlib.integrations.starlette_client import OAuth
 from fastapi import Request
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jose import JWTError, jwt
 
 from db import get_api_key, get_user
-
-# Security
-security = HTTPBearer(auto_error=False)
 
 # JWT Configuration
 SECRET_KEY = os.getenv("JWT_SECRET_KEY", "your-secret-key-change-in-production")
@@ -52,12 +48,13 @@ def verify_token(token: str) -> dict | None:
         return None
 
 
-def get_current_user_id(credentials: HTTPAuthorizationCredentials | None) -> str | None:
-    """Extract user ID from credentials if valid."""
-    if not credentials:
+def get_current_user_id(request: Request) -> str | None:
+    """Extract user ID from the access_token cookie."""
+    token = request.cookies.get("access_token")
+    if not token:
         return None
     try:
-        payload = verify_token(credentials.credentials)
+        payload = verify_token(token)
         return payload.get("sub") if payload else None
     except Exception:
         return None
@@ -77,12 +74,11 @@ def get_user_api_keys_from_db(user_id: str | None) -> dict:
 
 
 def get_current_user_optional(request: Request) -> dict | None:
-    """Get current user from token (optional - returns None if not authenticated)."""
-    auth_header = request.headers.get("Authorization")
-    if not auth_header or not auth_header.startswith("Bearer "):
+    """Get current user from HttpOnly cookie (optional - returns None if not authenticated)."""
+    token = request.cookies.get("access_token")
+    if not token:
         return None
 
-    token = auth_header.split(" ")[1]
     payload = verify_token(token)
     if not payload:
         return None

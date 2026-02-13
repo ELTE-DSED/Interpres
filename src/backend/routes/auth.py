@@ -49,8 +49,20 @@ async def auth_callback(request: Request):
         # Create JWT token
         access_token = create_access_token({"sub": user["id"], "email": user["email"]})
 
-        # Redirect to frontend with token
-        return RedirectResponse(f"{FRONTEND_URL}/scriptorium?token={access_token}")
+        # Redirect WITHOUT the token in the URL
+        response = RedirectResponse(url=f"{FRONTEND_URL}/scriptorium")
+        
+        # Set the token securely in an HttpOnly cookie
+        is_secure = FRONTEND_URL.startswith("https")
+        response.set_cookie(
+            key="access_token",
+            value=access_token,
+            httponly=True,      # Prevents JavaScript access (XSS protection)
+            secure=is_secure,   # Requires HTTPS in production, False for local http
+            samesite="lax",     # CSRF protection
+            max_age=3600        # Match JWT expiration
+        )
+        return response
 
     except Exception as e:
         return RedirectResponse(f"{FRONTEND_URL}?error={str(e)}")
@@ -58,8 +70,19 @@ async def auth_callback(request: Request):
 
 @router.get("/logout")
 async def logout():
-    """Logout (client-side token deletion)."""
-    return {"message": "Logout successful. Please delete the token client-side."}
+    """Logout by clearing the HttpOnly cookie."""
+    # Redirect the user back to the public homepage or login screen
+    response = RedirectResponse(url=FRONTEND_URL)
+    
+    # Instruct the browser to delete the cookie
+    is_secure = FRONTEND_URL.startswith("https")
+    response.delete_cookie(
+        key="access_token",
+        httponly=True,
+        secure=is_secure,
+        samesite="lax"
+    )
+    return response
 
 
 @router.get("/me")
