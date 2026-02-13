@@ -2,7 +2,7 @@
 Prompt gallery management endpoints.
 """
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request
 
 from db import delete_prompt, get_prompt, get_user_prompts, save_prompt, update_prompt
 

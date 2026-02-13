@@ -54,21 +54,7 @@ class GeminiLLMService(BaseGeminiService, LLMInterface):
         super().__init__(api_key)
         self.model = model
 
-    async def generate_response(self, prompt: str, context: list[str] | None = None) -> str:
-        if not self.client:
-            return "[Gemini Error] GEMINI_API_KEY/GOOGLE_API_KEY not set"
-
-        try:
-            response = self.client.models.generate_content(
-                model=self.model,
-                config=GEMINI_JSON_CONFIG,
-                contents=prompt,
-            )
-            return response.text
-        except Exception as e:
-            return f"[Gemini Error] {str(e)}"
-
-    async def generate_response_streaming(
+    async def generate_response(
         self, prompt: str, context: list[str] | None = None
     ) -> AsyncGenerator[str, None]:
         if not self.client:
@@ -92,28 +78,7 @@ class OpenAILLMService(LLMInterface):
         self.api_key = api_key or os.getenv("OPENAI_API_KEY", "")
         self.model = model
 
-    async def generate_response(self, prompt: str, context: list[str] | None = None) -> str:
-        if not self.api_key:
-            return "[OpenAI Error] OPENAI_API_KEY not set"
-
-        try:
-            client = OpenAI(api_key=self.api_key)
-            messages = [
-                {"role": "system", "content": SYSTEM_PROMPT + "\n\nRespond with valid JSON only."},
-                {"role": "user", "content": prompt},
-            ]
-            response = client.chat.completions.create(
-                model=self.model,
-                messages=messages,
-                response_format={"type": "json_object"},
-            )
-            return response.choices[0].message.content
-        except Exception as e:
-            return f"[OpenAI Error] {str(e)}"
-
-    async def generate_response_streaming(
-        self, prompt: str, context: list[str] | None = None
-    ) -> AsyncGenerator[str, None]:
+    async def generate_response(self, prompt: str) -> AsyncGenerator[str, None]:
         if not self.api_key:
             yield "[OpenAI Error] OPENAI_API_KEY not set"
             return

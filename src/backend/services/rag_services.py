@@ -9,7 +9,6 @@ import logging
 import os
 from pathlib import Path
 
-import lancedb
 import modal
 
 from db.collections import get_enabled_collections_for_user
@@ -30,62 +29,26 @@ class SkipRAGService(RAGInterface):
 
 class RAGService(RAGInterface):
     """
-    LanceDB RAG with multi-query retrieval and cross-encoder re-ranking.
-
-    Flow:
-      1. Embed queries via Modal (bi-encoder)
-      2. Over-fetch 15 candidates per table
-      3. Deduplicate by text
-      4. Re-rank all candidates with cross-encoder on Modal
-      5. Keep top 5 per table type (dictionary vs texts)
+    RAG with multi-query retrieval and cross-encoder re-ranking via Modal.
     """
 
     DEFAULT_TABLES = ["latin_dictionary", "latin_texts"]
     TIMEOUT_SECONDS = 60
-    OVERFETCH_LIMIT = 15  # candidates per table before re-ranking
-    FINAL_LIMIT = 5  # results per table type after re-ranking
+    OVERFETCH_LIMIT = 15
+    FINAL_LIMIT = 5
 
     def __init__(self):
-        db_path = os.environ.get(
-            "LANCEDB_PATH",
-            str(Path(__file__).resolve().parent.parent.parent.parent / "lancedb_data"),
-        )
-        self.db = lancedb.connect(db_path)
+        pass
 
     def _get_tables_to_search(self, collection_names: list[str] | None) -> list[str]:
-        existing = set(self.db.table_names())
-        tables = []
-
-        # Always include default tables if they exist
-        for name in self.DEFAULT_TABLES:
-            if name in existing:
-                tables.append(name)
-
-        # Include requested user collections
+        """Combine default tables with user-specific collection keys."""
+        tables = list(self.DEFAULT_TABLES)
         if collection_names:
             for name in collection_names:
-                if name in existing and name not in tables:
+                if name not in tables:
                     tables.append(name)
         return tables
 
-    async def _search_tables(self, query_vec: list[float], tables: list[str]) -> list[dict]:
-        results = []
-        for table_name in tables:
-            try:
-                table = self.db.open_table(table_name)
-                rows = table.search(query_vec).limit(self.OVERFETCH_LIMIT).to_list()
-                for row in rows:
-                    results.append(
-                        {
-                            "table": table_name,
-                            "source": row.get("source", "Unknown"),
-                            "text": row.get("text", ""),
-                            "distance": row.get("_distance", float("inf")),
-                        }
-                    )
-            except Exception as e:
-                _logger.warning(f"Failed to search table '{table_name}': {e}")
-        return results
 
     async def _rerank(self, query: str, candidates: list[dict]) -> list[dict]:
         """Re-rank candidates using cross-encoder on Modal. Falls back to distance sort."""
@@ -119,15 +82,14 @@ class RAGService(RAGInterface):
         collection_names: list[str] | None = None,
     ) -> list[dict]:
         """
-        Multi-query retrieval with cross-encoder re-ranking.
-
-        Returns list of dicts: {table, source, text, distance, rerank_score}
+        Multi-query retrieval with cross-encoder re-ranking via Modal.
         """
         queries = [q for q in queries if q and q.strip()]
         if not queries:
             return []
 
         processor = modal.Cls.from_name(APP_NAME, "EmbeddingProcessor")()
+        store = modal.Cls.from_name(APP_NAME, "VectorStoreService")()
 
         # Embed all queries in one Modal call
         all_vecs = await processor.generate_embeddings.remote.aio(queries)
@@ -138,10 +100,10 @@ class RAGService(RAGInterface):
         if not tables:
             return []
 
-        # Over-fetch from each table with each query vector
+        # Search each table with each query vector via Model Store service
         all_results = []
         for query_vec in all_vecs:
-            results = await self._search_tables(query_vec, tables)
+            results = await store.search.remote.aio(query_vec, tables, limit=self.OVERFETCH_LIMIT)
             all_results.extend(results)
 
         # Deduplicate by text content, keeping best distance
@@ -165,7 +127,6 @@ class RAGService(RAGInterface):
             if r["table"] == "latin_dictionary" and len(dict_results) < self.FINAL_LIMIT:
                 dict_results.append(r)
             elif len(text_results) < self.FINAL_LIMIT:
-                # Every other table counts as "texts" (reference corpora)
                 text_results.append(r)
 
         return dict_results + text_results
