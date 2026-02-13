@@ -54,7 +54,7 @@ class GeminiLLMService(BaseGeminiService, LLMInterface):
         super().__init__(api_key)
         self.model = model
 
-    async def generate_response(self, prompt: str, context: list[str] | None = None) -> AsyncGenerator[str, None]:
+    async def generate_response(self, prompt: str) -> AsyncGenerator[str, None]:
         if not self.client:
             yield "[Gemini Error] GEMINI_API_KEY/GOOGLE_API_KEY not set"
             return
