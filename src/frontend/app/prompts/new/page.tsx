@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { API_URL } from "@/lib/types";
 
-const API_URL = "http://localhost:8000";
 
 export default function NewPromptPage() {
     const router = useRouter();
@@ -21,18 +21,12 @@ export default function NewPromptPage() {
         setError(null);
 
         try {
-            const token = localStorage.getItem("auth_token");
-            if (!token) {
-                setError("Please log in to create prompts");
-                return;
-            }
-
             const res = await fetch(`${API_URL}/prompts`, {
                 method: "POST",
                 headers: {
-                    Authorization: `Bearer ${token}`,
                     "Content-Type": "application/json",
                 },
+                credentials: "include",
                 body: JSON.stringify({ title, content }),
             });
 

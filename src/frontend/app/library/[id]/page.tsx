@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
+import { API_URL } from "@/lib/types";
 
 interface Collection {
     id: string;
@@ -23,7 +24,6 @@ interface Document {
     created_at: string;
 }
 
-const API_URL = "http://localhost:8000";
 
 export default function CollectionDetailPage() {
     const params = useParams();
@@ -43,14 +43,12 @@ export default function CollectionDetailPage() {
         setLoading(true);
         setError(null);
         try {
-            const token = localStorage.getItem("auth_token");
-            if (!token) return;
-
             // Fetch Collection Info
             const resCol = await fetch(`${API_URL}/api/collections/${id}`, {
-                headers: { Authorization: `Bearer ${token}` }
+                credentials: "include",
             });
             if (!resCol.ok) {
+                if (resCol.status === 401) throw new Error("Please log in to view this collection");
                 if (resCol.status === 404) throw new Error("Collection not found");
                 if (resCol.status === 403) throw new Error("Access denied");
                 throw new Error("Failed to load collection");
@@ -60,7 +58,7 @@ export default function CollectionDetailPage() {
 
             // Fetch Documents
             const resDocs = await fetch(`${API_URL}/api/collections/${id}/documents`, {
-                headers: { Authorization: `Bearer ${token}` }
+                credentials: "include",
             });
             if (resDocs.ok) {
                 const docsData = await resDocs.json();
@@ -82,9 +80,8 @@ export default function CollectionDetailPage() {
         if (documents.some(d => d.status === "pending" || d.status === "processing")) {
             const interval = setInterval(() => {
                 // Silent refresh of docs
-                const token = localStorage.getItem("auth_token");
                 fetch(`${API_URL}/api/collections/${id}/documents`, {
-                    headers: { Authorization: `Bearer ${token}` }
+                    credentials: "include",
                 })
                     .then(r => r.json())
                     .then(d => setDocuments(d))
@@ -100,13 +97,12 @@ export default function CollectionDetailPage() {
 
         setIsUploading(true);
         try {
-            const token = localStorage.getItem("auth_token");
             const formData = new FormData();
             formData.append("file", file);
 
             const res = await fetch(`${API_URL}/api/collections/${id}/documents`, {
                 method: "POST",
-                headers: { Authorization: `Bearer ${token}` },
+                credentials: "include",
                 body: formData
             });
 
@@ -116,9 +112,8 @@ export default function CollectionDetailPage() {
             }
 
             // Refresh list
-            const token2 = localStorage.getItem("auth_token");
             const resDocs = await fetch(`${API_URL}/api/collections/${id}/documents`, {
-                headers: { Authorization: `Bearer ${token2}` }
+                credentials: "include",
             });
             if (resDocs.ok) {
                 const docsData = await resDocs.json();
@@ -142,10 +137,9 @@ export default function CollectionDetailPage() {
                 label: "Delete",
                 onClick: async () => {
                     try {
-                        const token = localStorage.getItem("auth_token");
                         await fetch(`${API_URL}/api/collections/${id}/documents/${docId}`, {
                             method: "DELETE",
-                            headers: { Authorization: `Bearer ${token}` }
+                            credentials: "include",
                         });
                         setDocuments(docs => docs.filter(d => d.id !== docId));
                         toast.success("Document removed");
@@ -162,6 +156,10 @@ export default function CollectionDetailPage() {
         });
     };
 
+    const handleLogin = () => {
+        window.location.href = `${API_URL}/auth/login`;
+    };
+
     if (loading) {
         return (
             <div className="flex items-center justify-center h-screen bg-[#0d0a07]">
@@ -172,9 +170,22 @@ export default function CollectionDetailPage() {
 
     if (error || !collection) {
         return (
-            <div className="max-w-7xl mx-auto p-6 md:p-8 text-center">
+            <div className="max-w-7xl mx-auto p-6 md:p-8 text-center flex flex-col items-center gap-6">
                 <h2 className="text-[var(--burgundy)] text-xl mb-4">{error || "Not found"}</h2>
-                <Link href="/library" className="text-[var(--gold)] hover:underline">← Back to Library</Link>
+                {error?.includes("log in") ? (
+                    <button
+                        onClick={handleLogin}
+                        className="flex items-center gap-2 px-6 py-3 bg-[var(--gold)]/10 border border-[var(--gold)] rounded-lg text-[var(--gold)] hover:bg-[var(--gold)]/20 transition-all font-semibold"
+                        style={{ fontFamily: "var(--font-cinzel), serif" }}
+                    >
+                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3 3V7a3 3 0 013-3h7a3 3 0 013 3v1" />
+                        </svg>
+                        <span>Log In Now</span>
+                    </button>
+                ) : (
+                    <Link href="/library" className="text-[var(--gold)] hover:underline">← Back to Library</Link>
+                )}
             </div>
         );
     }

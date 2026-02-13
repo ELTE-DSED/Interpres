@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import { toast } from "sonner";
 import ManuscriptCard from "@/components/ManuscriptCard";
 import TranslationModal from "@/components/TranslationModal";
+import { API_URL } from "@/lib/types";
 
 interface Translation {
     id: number;
@@ -29,7 +30,6 @@ interface TranslationsResponse {
     offset: number;
 }
 
-const API_URL = "http://localhost:8000";
 
 export default function HistoryPage() {
     const [translations, setTranslations] = useState<Translation[]>([]);
@@ -40,24 +40,19 @@ export default function HistoryPage() {
     const [page, setPage] = useState(0);
     const limit = 12; // Grid of 12
 
+    const handleLogin = () => {
+        window.location.href = `${API_URL}/auth/login`;
+    };
+
     const fetchTranslations = useCallback(async () => {
         setLoading(true);
         setError(null);
 
         try {
-            const token = localStorage.getItem("auth_token");
-            if (!token) {
-                setError("Please log in to view your translation history");
-                setLoading(false);
-                return;
-            }
-
             const res = await fetch(
                 `${API_URL}/translations?limit=${limit}&offset=${page * limit}`,
                 {
-                    headers: {
-                        Authorization: `Bearer ${token}`,
-                    },
+                    credentials: "include",
                 }
             );
 
@@ -81,13 +76,6 @@ export default function HistoryPage() {
     }, [page]);
 
     useEffect(() => {
-        const urlParams = new URLSearchParams(window.location.search);
-        const urlToken = urlParams.get("token");
-
-        if (urlToken) {
-            localStorage.setItem("auth_token", urlToken);
-            window.history.replaceState({}, "", "/history");
-        }
         fetchTranslations();
     }, [fetchTranslations]);
 
@@ -98,10 +86,9 @@ export default function HistoryPage() {
                 label: "Delete",
                 onClick: async () => {
                     try {
-                        const token = localStorage.getItem("auth_token");
                         await fetch(`${API_URL}/translations/${id}`, {
                             method: "DELETE",
-                            headers: { Authorization: `Bearer ${token}` },
+                            credentials: "include",
                         });
                         fetchTranslations();
                         toast.success("Manuscript deleted");
@@ -159,8 +146,20 @@ export default function HistoryPage() {
 
             {/* Error state */}
             {error && (
-                <div className="text-center py-20">
+                <div className="text-center py-20 flex flex-col items-center gap-6">
                     <p className="text-[var(--burgundy)] text-lg">{error}</p>
+                    {error.includes("log in") && (
+                        <button
+                            onClick={handleLogin}
+                            className="flex items-center gap-2 px-6 py-3 bg-[var(--gold)]/10 border border-[var(--gold)] rounded-lg text-[var(--gold)] hover:bg-[var(--gold)]/20 transition-all font-semibold"
+                            style={{ fontFamily: "var(--font-cinzel), serif" }}
+                        >
+                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3 3V7a3 3 0 013-3h7a3 3 0 013 3v1" />
+                            </svg>
+                            <span>Log In Now</span>
+                        </button>
+                    )}
                 </div>
             )}
 

@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { API_URL } from "@/lib/types";
 
 interface Collection {
     id: string;
@@ -13,10 +14,9 @@ interface Collection {
     is_enabled: boolean;
     document_count: number;
     created_at: string;
-    chroma_collection_name: string;
+    collection_key: string;
 }
 
-const API_URL = "http://localhost:8000";
 
 export default function LibraryPage() {
     const router = useRouter();
@@ -39,15 +39,14 @@ export default function LibraryPage() {
         setLoading(true);
         setError(null);
         try {
-            const token = localStorage.getItem("auth_token");
-            if (!token) {
-                setError("Please log in to manage knowledge collections");
+            const res = await fetch(`${API_URL}/api/collections/`, {
+                credentials: "include",
+            });
+
+            if (res.status === 401) {
+                setError("Please log in to manage your knowledge library");
                 return;
             }
-
-            const res = await fetch(`${API_URL}/api/collections/`, {
-                headers: { Authorization: `Bearer ${token}` }
-            });
 
             if (!res.ok) throw new Error("Failed to load collections");
 
@@ -64,19 +63,22 @@ export default function LibraryPage() {
         fetchCollections();
     }, [fetchCollections]);
 
+    const handleLogin = () => {
+        window.location.href = `${API_URL}/auth/login`;
+    };
+
     const handleCreateCollection = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!newCollectionName.trim()) return;
 
         setIsCreating(true);
         try {
-            const token = localStorage.getItem("auth_token");
             const res = await fetch(`${API_URL}/api/collections/`, {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
-                    Authorization: `Bearer ${token}`,
                 },
+                credentials: "include",
                 body: JSON.stringify({
                     name: newCollectionName,
                     description: newCollectionDescription,
@@ -106,13 +108,12 @@ export default function LibraryPage() {
         setCollections(cols => cols.map(c => c.id === id ? { ...c, is_enabled: !currentState } : c));
 
         try {
-            const token = localStorage.getItem("auth_token");
             const res = await fetch(`${API_URL}/api/collections/${id}`, {
                 method: "PATCH",
                 headers: {
                     "Content-Type": "application/json",
-                    Authorization: `Bearer ${token}`
                 },
+                credentials: "include",
                 body: JSON.stringify({ is_enabled: !currentState })
             });
 
@@ -138,10 +139,9 @@ export default function LibraryPage() {
                 label: "Delete",
                 onClick: async () => {
                     try {
-                        const token = localStorage.getItem("auth_token");
                         await fetch(`${API_URL}/api/collections/${id}`, {
                             method: "DELETE",
-                            headers: { Authorization: `Bearer ${token}` }
+                            credentials: "include",
                         });
                         fetchCollections();
                         toast.success("Collection deleted");
@@ -185,8 +185,20 @@ export default function LibraryPage() {
             </div>
 
             {error && (
-                <div className="text-center py-20">
+                <div className="text-center py-20 flex flex-col items-center gap-6">
                     <p className="text-[var(--burgundy)] text-lg">{error}</p>
+                    {error.includes("log in") && (
+                        <button
+                            onClick={handleLogin}
+                            className="flex items-center gap-2 px-6 py-3 bg-[var(--gold)]/10 border border-[var(--gold)] rounded-lg text-[var(--gold)] hover:bg-[var(--gold)]/20 transition-all font-semibold"
+                            style={{ fontFamily: "var(--font-cinzel), serif" }}
+                        >
+                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1" />
+                            </svg>
+                            <span>Log In Now</span>
+                        </button>
+                    )}
                 </div>
             )}
 
