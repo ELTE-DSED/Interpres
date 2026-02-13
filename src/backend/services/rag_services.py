@@ -6,7 +6,9 @@ Pipeline: over-fetch (15/table) → deduplicate → re-rank (cross-encoder) → 
 
 import asyncio
 import logging
+import os
 
+import lancedb
 import modal
 
 from db.collections import get_enabled_collections_for_user
@@ -16,6 +18,7 @@ from .interfaces import RAGInterface
 _logger = logging.getLogger(__name__)
 
 APP_NAME = "interpres-backend"
+LANCEDB_PATH = os.environ.get("LANCEDB_PATH")
 
 
 class SkipRAGService(RAGInterface):
@@ -79,14 +82,14 @@ class RAGService(RAGInterface):
         collection_names: list[str] | None = None,
     ) -> list[dict]:
         """
-        Multi-query retrieval with cross-encoder re-ranking via Modal.
+        Multi-query retrieval with cross-encoder re-ranking.
+        Embeddings via Modal, vector search via local LanceDB.
         """
         queries = [q for q in queries if q and q.strip()]
         if not queries:
             return []
 
         processor = modal.Cls.from_name(APP_NAME, "EmbeddingProcessor")()
-        store = modal.Cls.from_name(APP_NAME, "VectorStoreService")()
 
         # Embed all queries in one Modal call
         all_vecs = await processor.generate_embeddings.remote.aio(queries)
@@ -97,11 +100,29 @@ class RAGService(RAGInterface):
         if not tables:
             return []
 
-        # Search each table with each query vector via Model Store service
+        # Local LanceDB search
+        db = lancedb.connect(LANCEDB_PATH)
+        existing_tables = set(db.table_names())
+
         all_results = []
         for query_vec in all_vecs:
-            results = await store.search.remote.aio(query_vec, tables, limit=self.OVERFETCH_LIMIT)
-            all_results.extend(results)
+            for table_name in tables:
+                if table_name not in existing_tables:
+                    continue
+                try:
+                    table = db.open_table(table_name)
+                    rows = table.search(query_vec).limit(self.OVERFETCH_LIMIT).to_list()
+                    for row in rows:
+                        all_results.append(
+                            {
+                                "text": row.get("text", ""),
+                                "source": row.get("source", "Unknown"),
+                                "table": table_name,
+                                "distance": row.get("_distance", 0.0),
+                            }
+                        )
+                except Exception as e:
+                    _logger.warning(f"Search failed for table '{table_name}': {e}")
 
         # Deduplicate by text content, keeping best distance
         seen = {}
