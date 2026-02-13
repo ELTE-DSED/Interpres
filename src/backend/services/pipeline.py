@@ -203,7 +203,7 @@ class Pipeline:
 
             # Collect full LLM response silently (it's JSON, not user-facing)
             llm_response = ""
-            async for chunk in self.llm.generate_response_streaming(full_prompt, context=None):
+            async for chunk in self.llm.generate_response(full_prompt):
                 if chunk.startswith("[") and ("Error]" in chunk or "Error:" in chunk):
                     yield {"stage": "llm", "status": "failed", "result": chunk}
                     return

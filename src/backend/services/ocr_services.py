@@ -82,9 +82,6 @@ class ModalPaddleOCRService(OCRInterface):
         return await _invoke_modal("PaddleOCRService", "ocr", image_input)
 
 
-# Keep API-based services local as they are just HTTP calls
-
-
 class GeminiService(BaseGeminiService, OCRInterface):
     """Google Gemini API for OCR."""
 

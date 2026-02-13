@@ -2,7 +2,7 @@
 Translation history management endpoints.
 """
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 
 from db import (
     delete_all_translations,

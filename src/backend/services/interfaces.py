@@ -26,14 +26,6 @@ class RAGInterface(ABC):
 
 class LLMInterface(ABC):
     @abstractmethod
-    async def generate_response(self, prompt: str, context: list[str] | None = None) -> str:
-        """Generate a response based on prompt and optional context."""
-        pass
-
-    async def generate_response_streaming(
-        self, prompt: str, context: list[str] | None = None
-    ) -> AsyncGenerator[str, None]:
-        """Generate a response with streaming - yields text chunks as they're generated.
-        Default implementation falls back to non-streaming."""
-        result = await self.generate_response(prompt, context)
-        yield result
+    async def generate_response(self, prompt: str) -> AsyncGenerator[str, None]:
+        """Generate a response with streaming — yields text chunks as they're generated."""
+        yield  # pragma: no cover
