@@ -27,13 +27,9 @@ export function useJobPolling(initialJobId: string | null = null) {
 
         const fetchStatus = async () => {
             try {
-                const token = localStorage.getItem("auth_token");
-                const headers: Record<string, string> = {};
-                if (token) {
-                    headers["Authorization"] = `Bearer ${token}`;
-                }
-
-                const res = await fetch(`${API_URL}/jobs/${jobId}`, { headers });
+                const res = await fetch(`${API_URL}/jobs/${jobId}`, {
+                    credentials: "include",
+                });
                 if (!res.ok) {
                     if (res.status === 404) throw new Error("Job not found");
                     throw new Error("Failed to fetch job status");

@@ -7,7 +7,7 @@ interface PromptInputProps {
     prompt: string;
     setPrompt: (prompt: string) => void;
     savedPrompts: SavedPrompt[];
-    token: string | null;
+    isAuthenticated: boolean;
     loading: boolean;
 }
 
@@ -15,7 +15,7 @@ export const PromptInput: React.FC<PromptInputProps> = ({
     prompt,
     setPrompt,
     savedPrompts,
-    token,
+    isAuthenticated,
     loading,
 }) => {
     const promptTextareaRef = useRef<HTMLTextAreaElement>(null);
@@ -42,7 +42,7 @@ export const PromptInput: React.FC<PromptInputProps> = ({
             </label>
 
             {/* Prompt Picker - Only show if user has saved prompts */}
-            {token && savedPrompts.length > 0 && (
+            {isAuthenticated && savedPrompts.length > 0 && (
                 <div className="mb-3">
                     <select
                         value=""
