@@ -1,10 +1,8 @@
 services:
   postgres:
     image: postgres:15-alpine
-    environment:
-      POSTGRES_USER: ${POSTGRES_USER:-interpres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-interpres_secret}
-      POSTGRES_DB: ${POSTGRES_DB:-interpres}
+    env_file:
+      - .env
     ports:
       - "5432:5432"
     volumes:
@@ -36,10 +34,7 @@ services:
       - ./src/backend:/app/src/backend
       - ./lancedb_data:/app/lancedb_data
     env_file:
-      - ./src/backend/.env
-    environment:
-      - DATABASE_URL=postgresql://${POSTGRES_USER:-interpres}:${POSTGRES_PASSWORD:-interpres_secret}@postgres:5432/${POSTGRES_DB:-interpres}
-      - LANCEDB_PATH=/app/lancedb_data
+      - .env
     depends_on:
       - postgres
     networks:
@@ -49,15 +44,21 @@ services:
     build:
       context: ./src/frontend
       dockerfile: Dockerfile
+      args:
+        - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-http://localhost:8000}
     ports:
       - "3000:3000"
-    environment:
-      # Browser usually accesses via localhost:8000
-      - NEXT_PUBLIC_API_URL=http://localhost:8000
+    env_file:
+      - .env
     depends_on:
       - backend
     networks:
       - interpres-network
+
+  plantuml:
+    image: plantuml/plantuml-server:jetty
+    ports:
+      - "8080:8080"
 
 networks:
   interpres-network:
