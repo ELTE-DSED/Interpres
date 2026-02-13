@@ -33,7 +33,7 @@ services:
     volumes:
       - ./src/backend:/app/src/backend
       - lancedb_data:${LANCEDB_PATH}
-      - uploads_data:${ASSESTS_PATH}
+      - uploads_data:${UPLOADS_PATH}
     env_file:
       - .env
     depends_on:
