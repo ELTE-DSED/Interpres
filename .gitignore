@@ -3,6 +3,9 @@
 .DS_Store
 .env
 *data/
+lancedb
 **/__pycache__/
 
 **/surya/train/
+**.ruff_cache
+**.egg-info
