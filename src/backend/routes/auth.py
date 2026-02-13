@@ -60,7 +60,7 @@ async def auth_callback(request: Request):
             httponly=True,  # Prevents JavaScript access (XSS protection)
             secure=is_secure,  # Requires HTTPS in production, False for local http
             samesite="lax",  # CSRF protection
-            max_age=3600,  # Match JWT expiration
+            max_age=60 * 60 * 24 * 7,  # 7 days, to match JWT expiration
         )
         return response
 
