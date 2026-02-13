@@ -1,0 +1,79 @@
+@startuml streaming_pipeline
+
+' ── Aesthetics ──
+skinparam BackgroundColor #FCF5E5
+skinparam DefaultFontName "Segoe UI"
+skinparam shadowing false
+skinparam sequence {
+    ArrowColor #800020
+    ActorBorderColor #800020
+    LifeLineBorderColor #800020
+    ParticipantBorderColor #800020
+    ParticipantBackgroundColor #FFF3E0
+    GroupBackgroundColor #FFFAF0
+    GroupBorderColor #C0A070
+}
+
+title Streaming Pipeline — SSE Event Flow
+
+actor "Scholar" as U
+participant "Frontend" as FE
+participant "Backend" as API
+participant "Modal" as M
+database "LanceDB" as LDB
+participant "LLM API" as LLM
+
+U -> FE: Start Translation
+FE -> API: POST /api/pipeline/run
+activate API
+
+API --> FE: SSE stream opened
+
+== 1. OCR ==
+
+API -> M: OCR RPC (image)
+M --> API: text lines
+API --> FE: ocr_chunk (word by word)
+API --> FE: ocr completed
+
+== 2. Correction ==
+
+alt ByT5 enabled
+  API -> M: correct(lines)
+  M --> API: corrected lines
+  API --> FE: correction_chunk (word by word)
+  API --> FE: correction completed
+else Skipped
+  API --> FE: correction skipped
+end
+
+== 3. RAG ==
+
+alt RAG enabled
+  API -> M: embed(queries)
+  M --> API: vectors
+  API -> LDB: vector search
+  LDB --> API: candidates
+  API -> M: rerank(query, candidates)
+  M --> API: scores
+  API --> FE: rag_chunk (word by word)
+  API --> FE: rag completed
+else Skipped
+  API --> FE: rag skipped
+end
+
+== 4. LLM ==
+
+API -> LLM: generate(prompt + context)
+LLM --> API: JSON {translation, note}
+API --> FE: llm_chunk (word by word)
+API --> FE: llm completed
+
+== Done ==
+
+API --> FE: done + full result
+deactivate API
+
+FE --> U: Display translation
+
+@enduml

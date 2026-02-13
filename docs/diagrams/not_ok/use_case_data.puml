@@ -1,0 +1,62 @@
+@startuml use_case_data
+top to bottom direction
+
+' ── Aesthetics ──
+skinparam BackgroundColor #FCF5E5
+skinparam DefaultFontName "Segoe UI"
+skinparam shadowing false
+skinparam usecase {
+  BackgroundColor #FFF3E0
+  BorderColor #800020
+  ArrowColor #800020
+}
+skinparam actor {
+  BorderColor #800020
+  BackgroundColor #FFF3E0
+}
+skinparam rectangle {
+  BorderColor #C0A070
+}
+
+title Use Case — Archives & Settings
+
+actor "Authenticated\nUser" as AU
+
+rectangle "Translation Archives" #FBE9E7 {
+  usecase "Browse Translation\nHistory" as UC_History
+  usecase "View Translation\nDetails" as UC_Details
+  usecase "Delete Single\nTranslation" as UC_DeleteOne
+  usecase "Delete All\nTranslations" as UC_DeleteAll
+}
+
+rectangle "API Key Management" #FFF3E0 {
+  usecase "Save API Key\n(Gemini / OpenAI)" as UC_SaveKey
+  usecase "View Saved\nAPI Keys" as UC_ViewKeys
+  usecase "Delete API Key" as UC_DeleteKey
+}
+
+rectangle "Authentication" #FFFDE7 {
+  usecase "Login\n(Google OAuth)" as UC_Login
+  usecase "Logout\n(Clear Cookie)" as UC_Logout
+  usecase "View Profile" as UC_Profile
+}
+
+' ─── Connections ───
+AU -down-> UC_History
+AU -down-> UC_Details
+AU -down-> UC_DeleteOne
+AU -down-> UC_DeleteAll
+
+AU -down-> UC_SaveKey
+AU -down-> UC_ViewKeys
+AU -down-> UC_DeleteKey
+
+AU -down-> UC_Logout
+AU -down-> UC_Profile
+
+' ─── Include / Extend ───
+UC_Details ..> UC_History : <<extend>>
+UC_DeleteOne ..> UC_History : <<extend>>
+UC_DeleteKey ..> UC_ViewKeys : <<extend>>
+
+@enduml

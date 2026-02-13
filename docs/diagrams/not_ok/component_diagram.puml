@@ -1,0 +1,89 @@
+@startuml component_diagram
+top to bottom direction
+skinparam componentStyle uml2
+skinparam linetype ortho
+
+' ── Aesthetics ──
+skinparam BackgroundColor #FCF5E5
+skinparam DefaultFontName "Segoe UI"
+skinparam shadowing false
+skinparam component {
+  BorderColor #800020
+}
+skinparam packageBorderColor #C0A070
+skinparam databaseBackgroundColor #E8F5E9
+skinparam cloudBackgroundColor #FCE4EC
+
+title Component Diagram — Interpres System
+
+' ─── Layer 1: Frontend ───
+
+package "Frontend (Next.js)" #E3F2FD {
+  [Scriptorium] as SC
+  [Library] as LIB
+  [Archives] as ARC
+  [Prompts] as PRM
+  [Settings] as SET
+}
+
+' ─── Layer 2: API ───
+
+package "Backend API (FastAPI)" #FFF3E0 {
+  [Auth Routes] as AuthR
+  [Pipeline Routes] as PipeR
+  [Data Routes] as DataR
+}
+
+' ─── Layer 3: Services ───
+
+package "Service Layer" #F3E5F5 {
+  [Pipeline Orchestrator] as Orch
+  [Auth Service] as Auth
+}
+
+' ─── Layer 4: Remote ───
+
+package "Modal Cloud" #E8EAF6 {
+  [OCR Workers] as MOCR
+  [ByT5 Correction] as MCOR
+  [Embedder + Reranker] as MEMB
+}
+
+' ─── Layer 5: Data ───
+
+database "PostgreSQL" as DB
+database "LanceDB" as LDB
+
+' ─── Layer 6: External ───
+
+cloud "Google OAuth" as OAuth
+cloud "LLM APIs\n(Gemini / OpenAI)" as LLMAPI
+
+' ═══ Connections (top-to-bottom, no crossing) ═══
+
+' Frontend → API
+SC -down-> PipeR
+LIB -down-> DataR
+ARC -down-> DataR
+PRM -down-> DataR
+SET -down-> DataR
+SC -down-> AuthR
+
+' API → Services
+AuthR -down-> Auth
+PipeR -down-> Orch
+
+' Services → Remote
+Orch -down-> MOCR
+Orch -down-> MCOR
+Orch -down-> MEMB
+Orch -down-> LLMAPI
+
+' Services → Data
+DataR -down-> DB
+Auth -down-> DB
+Auth -down-> OAuth
+MEMB -down-> LDB
+Orch -down-> LDB
+
+@enduml

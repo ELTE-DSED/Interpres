@@ -1,0 +1,65 @@
+@startuml use_case_pipeline
+top to bottom direction
+
+' ── Aesthetics ──
+skinparam BackgroundColor #FCF5E5
+skinparam DefaultFontName "Segoe UI"
+skinparam shadowing false
+skinparam usecase {
+  BackgroundColor #FFF3E0
+  BorderColor #800020
+  ArrowColor #800020
+}
+skinparam actor {
+  BorderColor #800020
+  BackgroundColor #FFF3E0
+}
+skinparam rectangle {
+  BorderColor #C0A070
+  BackgroundColor #E8F5E9
+}
+
+title Use Case — Scriptorium (Pipeline)
+
+actor "Guest" as G
+actor "Authenticated\nUser" as AU
+
+rectangle "Scriptorium" {
+
+  usecase "Upload Manuscript\nImage(s)" as UC_Upload
+  usecase "Select OCR Model\n(PaddleOCR, TrOCR,\nQwen2-VL, Gemini, GPT)" as UC_OCR
+  usecase "Select Correction\nModel (ByT5 / Skip)" as UC_Corr
+  usecase "Select RAG Model\n(LanceDB / Skip)" as UC_RAG
+  usecase "Select LLM Model\n(Gemini / OpenAI)" as UC_LLM
+  usecase "Enter / Select\nPrompt" as UC_Prompt
+  usecase "Run Single\nTranslation" as UC_Run
+  usecase "Run Batch Job\n(Multi-image)" as UC_Batch
+  usecase "Stream Live\nResults (SSE)" as UC_Stream
+  usecase "Save Result\nto History" as UC_Save
+}
+
+' ─── Guest ───
+G -down-> UC_Upload
+G -down-> UC_Run : preview only\n(no saving)
+
+' ─── Auth User ───
+AU -down-> UC_Upload
+AU -down-> UC_Run
+AU -down-> UC_Batch
+AU -down-> UC_Save
+
+' ─── Include ───
+UC_Run ..> UC_Upload : <<include>>
+UC_Run ..> UC_OCR : <<include>>
+UC_Run ..> UC_LLM : <<include>>
+UC_Run ..> UC_Prompt : <<include>>
+UC_Batch ..> UC_Upload : <<include>>
+
+' ─── Extend ───
+UC_Stream ..> UC_Run : <<extend>>
+UC_Stream ..> UC_Batch : <<extend>>
+UC_Corr ..> UC_Run : <<extend>>
+UC_RAG ..> UC_Run : <<extend>>
+UC_Save ..> UC_Run : <<extend>>
+
+@enduml

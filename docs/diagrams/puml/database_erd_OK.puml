@@ -1,0 +1,139 @@
+@startuml database_erd
+hide circle
+skinparam linetype ortho
+
+' ── Aesthetics ──
+skinparam BackgroundColor #FCF5E5
+skinparam DefaultFontName "Segoe UI"
+skinparam shadowing false
+skinparam entity {
+  BackgroundColor #FFF3E0
+  BorderColor #800020
+}
+
+title Database ERD — Interpres
+
+' ═══ Row 1: users (center) ═══
+
+entity "users" {
+  * id : VARCHAR <<PK>>
+  --
+  email : VARCHAR <<UNIQUE>>
+  name : VARCHAR
+  picture : VARCHAR
+  created_at : TIMESTAMP
+}
+
+' ═══ Row 2: direct children (left to right) ═══
+
+entity "api_keys" {
+  * id : INTEGER <<PK>>
+  --
+  user_id : VARCHAR <<FK>>
+  provider : VARCHAR
+  name : VARCHAR
+  encrypted_key : VARCHAR
+  is_active : BOOLEAN
+  created_at : TIMESTAMP
+}
+
+entity "prompts" {
+  * id : INTEGER <<PK>>
+  --
+  user_id : VARCHAR <<FK>>
+  title : VARCHAR
+  content : TEXT
+  created_at : TIMESTAMP
+}
+
+entity "jobs" {
+  * id : UUID <<PK>>
+  --
+  user_id : VARCHAR <<FK>>
+  status : VARCHAR
+  result_json : JSONB
+  created_at : TIMESTAMP
+  updated_at : TIMESTAMP
+}
+
+entity "translations" {
+  * id : INTEGER <<PK>>
+  --
+  user_id : VARCHAR <<FK>>
+  image_name : VARCHAR
+  image_path : VARCHAR
+  ocr_model : VARCHAR
+  correction_model : VARCHAR
+  rag_model : VARCHAR
+  llm_model : VARCHAR
+  ocr_text : TEXT
+  corrected_text : TEXT
+  rag_context : TEXT
+  llm_response : TEXT
+  prompt : TEXT
+  final_prompt : TEXT
+  created_at : TIMESTAMP
+}
+
+' ═══ Row 3: collections ═══
+
+entity "vector_collections" {
+  * id : UUID <<PK>>
+  --
+  user_id : VARCHAR <<FK>> (nullable)
+  name : VARCHAR
+  description : TEXT
+  scope : VARCHAR {global|private}
+  embedding_model : VARCHAR
+  collection_key : VARCHAR <<UNIQUE>>
+  is_enabled : BOOLEAN
+  document_count : INTEGER
+  created_at : TIMESTAMP
+  updated_at : TIMESTAMP
+}
+
+' ═══ Row 4: documents + vectors ═══
+
+entity "collection_documents" {
+  * id : UUID <<PK>>
+  --
+  collection_id : UUID <<FK>>
+  filename : VARCHAR
+  file_type : VARCHAR
+  file_size_bytes : INTEGER
+  chunk_count : INTEGER
+  chunk_ids : JSONB
+  status : VARCHAR
+  error_message : TEXT
+  created_at : TIMESTAMP
+}
+
+entity "LanceDB vectors" as LanceDB #E8F5E9 {
+  * id : STRING
+  --
+  vector : FLOAT[384]
+  text : TEXT
+  source : TEXT
+  document_id : UUID
+  chunk_index : INTEGER
+}
+
+' ═══ Relations (all downward) ═══
+
+users ||--left--o{ api_keys
+users ||--o{ prompts
+users ||--o{ jobs
+users ||--o{ translations
+users ||-right-o{ vector_collections
+
+vector_collections ||--o{ collection_documents
+collection_documents ||--o{ LanceDB
+
+' ═══ Layout hints ═══
+
+api_keys -[hidden]right- prompts
+prompts -[hidden]right- jobs
+jobs -[hidden]right- translations
+collection_documents -[hidden]right- LanceDB
+
+@enduml

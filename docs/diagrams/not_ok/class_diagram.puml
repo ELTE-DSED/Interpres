@@ -1,0 +1,122 @@
+@startuml class_diagram
+top to bottom direction
+
+' ── Aesthetics ──
+skinparam BackgroundColor #FCF5E5
+skinparam DefaultFontName "Segoe UI"
+skinparam shadowing false
+skinparam class {
+  BackgroundColor #FFF3E0
+  BorderColor #800020
+  ArrowColor #800020
+}
+skinparam interfaceBackgroundColor #E3F2FD
+skinparam packageBorderColor #C0A070
+skinparam packageBackgroundColor #FFFAF0
+
+title Class Diagram — Pipeline Architecture
+
+' ─── Pipeline ───
+
+class Pipeline {
+  + {static} from_model_ids(...) : Pipeline
+  + run(image, prompt) : dict
+  + run_streaming(image, prompt) : AsyncGenerator
+}
+
+' ─── Interfaces ───
+
+interface OCRInterface {
+  + process_image(input) : list[str]
+}
+
+interface CorrectionInterface {
+  + correct_text(lines) : list[str]
+}
+
+interface RAGInterface {
+  + retrieve_context(query) : list[str]
+}
+
+interface LLMInterface {
+  + generate_response_streaming(prompt)
+}
+
+' ─── OCR (2 columns) ───
+
+package "OCR Implementations" {
+  class ModalPaddleOCR
+  class ModalTrOCRTridis
+  class ModalTrOCRMedieval
+  class ModalQwen2VL
+  class GeminiOCR
+  class OpenAIOCR
+
+  ModalPaddleOCR -[hidden]right- ModalTrOCRTridis
+  ModalTrOCRMedieval -[hidden]right- ModalQwen2VL
+  GeminiOCR -[hidden]right- OpenAIOCR
+}
+
+' ─── Correction ───
+
+package "Correction Implementations" {
+  class SkipCorrection
+  class ModalByT5Correction
+
+  SkipCorrection -[hidden]right- ModalByT5Correction
+}
+
+' ─── RAG ───
+
+package "RAG Implementations" {
+  class SkipRAG
+
+  class RAGService {
+    + retrieve_structured(queries) : list[dict]
+    - _search_tables()
+    - _rerank()
+  }
+
+  SkipRAG -[hidden]right- RAGService
+}
+
+' ─── LLM ───
+
+package "LLM Implementations" {
+  class GeminiLLMService
+  class OpenAILLMService
+
+  GeminiLLMService -[hidden]right- OpenAILLMService
+}
+
+' ═══ Pipeline → Interfaces ═══
+
+Pipeline -down-> OCRInterface
+Pipeline -down-> CorrectionInterface
+Pipeline -down-> RAGInterface
+Pipeline -down-> LLMInterface
+
+' Keep interfaces in a row
+OCRInterface -[hidden]right- CorrectionInterface
+CorrectionInterface -[hidden]right- RAGInterface
+RAGInterface -[hidden]right- LLMInterface
+
+' ═══ Implementations → Interfaces ═══
+
+ModalPaddleOCR .up.|> OCRInterface
+ModalTrOCRTridis .up.|> OCRInterface
+ModalTrOCRMedieval .up.|> OCRInterface
+ModalQwen2VL .up.|> OCRInterface
+GeminiOCR .up.|> OCRInterface
+OpenAIOCR .up.|> OCRInterface
+
+SkipCorrection .up.|> CorrectionInterface
+ModalByT5Correction .up.|> CorrectionInterface
+
+SkipRAG .up.|> RAGInterface
+RAGService .up.|> RAGInterface
+
+GeminiLLMService .up.|> LLMInterface
+OpenAILLMService .up.|> LLMInterface
+
+@enduml
