@@ -51,16 +51,16 @@ async def auth_callback(request: Request):
 
         # Redirect WITHOUT the token in the URL
         response = RedirectResponse(url=f"{FRONTEND_URL}/scriptorium")
-        
+
         # Set the token securely in an HttpOnly cookie
         is_secure = FRONTEND_URL.startswith("https")
         response.set_cookie(
             key="access_token",
             value=access_token,
-            httponly=True,      # Prevents JavaScript access (XSS protection)
-            secure=is_secure,   # Requires HTTPS in production, False for local http
-            samesite="lax",     # CSRF protection
-            max_age=3600        # Match JWT expiration
+            httponly=True,  # Prevents JavaScript access (XSS protection)
+            secure=is_secure,  # Requires HTTPS in production, False for local http
+            samesite="lax",  # CSRF protection
+            max_age=3600,  # Match JWT expiration
         )
         return response
 
@@ -73,15 +73,10 @@ async def logout():
     """Logout by clearing the HttpOnly cookie."""
     # Redirect the user back to the public homepage or login screen
     response = RedirectResponse(url=FRONTEND_URL)
-    
+
     # Instruct the browser to delete the cookie
     is_secure = FRONTEND_URL.startswith("https")
-    response.delete_cookie(
-        key="access_token",
-        httponly=True,
-        secure=is_secure,
-        samesite="lax"
-    )
+    response.delete_cookie(key="access_token", httponly=True, secure=is_secure, samesite="lax")
     return response
 
 
