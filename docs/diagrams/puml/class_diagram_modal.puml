@@ -1,0 +1,68 @@
+@startuml class_diagram_modal
+!pragma layout smetana
+top to bottom direction
+
+' ── Aesthetics ──
+skinparam BackgroundColor #FCF5E5
+skinparam class {
+  BackgroundColor #FFF3E0
+  BorderColor #800020
+  ArrowColor #800020
+}
+skinparam note {
+  BackgroundColor #FFFFFF
+  BorderColor #800020
+}
+
+title Class Diagram — Modal GPU Workers (Remote)
+
+' ─── OCR Workers ───
+
+class PaddleOCRService <<@app.cls, GPU>> {
+  + setup()
+  + ocr(image_data): list[str]
+}
+
+class TrOCRTridisService <<@app.cls, GPU>> {
+  + setup()
+  + ocr(image_data): list[str]
+}
+
+class TrOCRMedievalService <<@app.cls, GPU>> {
+  + setup()
+  + ocr(image_data, model_id): list[str]
+}
+
+class Qwen2VLService <<@app.cls, GPU>> {
+  + setup()
+  + ocr(image_data): list[str]
+}
+
+' ─── Correction ───
+
+class ByT5CorrectionService <<@app.cls, GPU>> {
+  + setup()
+  + correct(texts, model_id): list[str]
+}
+
+' ─── Embedding & Reranking ───
+
+class EmbeddingProcessor <<@app.cls, GPU>> {
+  + setup()
+  + generate_embeddings(texts): list[list[float]]
+}
+
+class CrossEncoderReranker <<@app.cls, CPU>> {
+  + setup()
+  + rerank(query, docs): list[float]
+}
+
+note as N1
+  All workers run on Modal Cloud
+  with serverless GPU (T4) scaling.
+  Cold start timeout: 60s.
+end note
+
+EmbeddingProcessor -[hidden]- CrossEncoderReranker
+
+@enduml

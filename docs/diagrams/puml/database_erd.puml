@@ -120,20 +120,18 @@ entity "LanceDB vectors" as LanceDB #E8F5E9 {
 
 ' ═══ Relations (all downward) ═══
 
-users ||--left--o{ api_keys
-users ||--o{ prompts
+users ||-left-o{ api_keys
+users ||-r-o{ prompts
 users ||--o{ jobs
 users ||--o{ translations
-users ||-right-o{ vector_collections
+users ||--o{ vector_collections
 
-vector_collections ||--o{ collection_documents
-collection_documents ||--o{ LanceDB
+vector_collections ||-r-o{ collection_documents
+collection_documents ||-u-o{ LanceDB
 
 ' ═══ Layout hints ═══
 
-api_keys -[hidden]right- prompts
-prompts -[hidden]right- jobs
-jobs -[hidden]right- translations
-collection_documents -[hidden]right- LanceDB
+prompts -r[hidden]- vector_collections
+
 
 @enduml

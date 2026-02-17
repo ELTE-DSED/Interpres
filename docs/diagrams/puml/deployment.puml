@@ -24,6 +24,9 @@ node "Host Machine (Docker/Local)" {
 node "Modal.com (Cloud Brain)" as Modal
 cloud "LLM Providers" as LLM_Providers
 
+FE -[hidden]left- LLM_Providers
+LLM_Providers -[hidden]down- Modal
+
 FE --> BE : HTTP :8000
 BE --> LDB : Vector Query
 BE --> PG : SQL
