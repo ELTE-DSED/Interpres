@@ -1,4 +1,5 @@
 @startuml auth_state_diagram
+left to right direction
 
 ' Aesthetics
 skinparam BackgroundColor #FCF5E5
@@ -10,7 +11,7 @@ skinparam state {
 
 title Authentication State Diagram (HttpOnly Cookie)
 
-[*] --> GuestMode
+[*] -> GuestMode
 
 state "Guest Mode" as GuestMode {
   GuestMode : Landing page & pipeline preview
@@ -34,8 +35,8 @@ state "Authenticated" as Authenticated {
 }
 
 GuestMode --> Authenticating : Click Login\n(/auth/login)
-Authenticating --> OAuthCallback : User authorizes
-OAuthCallback --> CookieSet : User data received
+Authenticating -> OAuthCallback : User authorizes
+OAuthCallback -> CookieSet : User data received
 CookieSet --> Authenticated : Redirect to /scriptorium
 
 OAuthCallback --> GuestMode : Auth failed
