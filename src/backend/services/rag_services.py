@@ -6,6 +6,7 @@ Pipeline: over-fetch (15/table) → deduplicate → re-rank (cross-encoder) → 
 
 import logging
 import os
+
 import lancedb
 
 from db.collections import get_enabled_collections_for_user
@@ -30,10 +31,6 @@ class EmbeddingService(EmbeddingInterface):
 
 
 class RAGService(RAGInterface):
-    """
-    RAG with multi-query retrieval and cross-encoder re-ranking via Modal.
-    """
-
     TIMEOUT_SECONDS = 60
     OVERFETCH_LIMIT = 15
     FINAL_LIMIT = 3
@@ -42,7 +39,7 @@ class RAGService(RAGInterface):
         self.reranking_service = RerankingService()
         self.embedding_service = EmbeddingService()
 
-    async def retrieve_structured(
+    async def retrieve(
         self,
         queries: list[str],
         collection_names: list[str] | None = None,
@@ -77,12 +74,14 @@ class RAGService(RAGInterface):
                     table = db.open_table(table_name)
                     rows = table.search(query_vec).limit(self.OVERFETCH_LIMIT).to_list()
                     for row in rows:
-                        all_results.append({
-                            "text": row.get("text", ""),
-                            "source": row.get("source", "Unknown"),
-                            "table": table_name,
-                            "distance": row.get("_distance", 0.0),
-                        })
+                        all_results.append(
+                            {
+                                "text": row.get("text", ""),
+                                "source": row.get("source", "Unknown"),
+                                "table": table_name,
+                                "distance": row.get("_distance", 0.0),
+                            }
+                        )
                 except Exception as e:
                     _logger.warning(f"Search failed for table '{table_name}': {e}")
 
@@ -113,7 +112,6 @@ class RAGService(RAGInterface):
 
 
 def get_rag_service(model_id: str) -> RAGInterface:
-    """Factory to get RAG service by model ID."""
     if model_id == "skip":
         return SkipService()
     if model_id == "lancedb":

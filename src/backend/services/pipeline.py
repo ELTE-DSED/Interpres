@@ -47,20 +47,10 @@ class Pipeline:
     ) -> "Pipeline":
         """Create pipeline with specified model IDs, optional API keys, and model variants."""
         return cls(
-            ocr=get_ocr_service(
-                ocr_model, 
-                model_variant=ocr_model_varian
-            ),
-            correction=get_correction_service(
-                correction_model, 
-                model_variant=correction_model_variant
-            ),
+            ocr=get_ocr_service(ocr_model, model_variant=ocr_model_variant),
+            correction=get_correction_service(correction_model, model_variant=correction_model_variant),
             rag=get_rag_service(rag_model),
-            llm=get_llm_service(
-                llm_model, 
-                api_keys=api_keys, 
-                model_variant=llm_model_variant
-            ),
+            llm=get_llm_service(llm_model, api_keys=api_keys, model_variant=llm_model_variant),
         )
 
     async def run(self, image_input: bytes, prompt: str, collection_names: list[str] | None = None) -> dict[str, Any]:
@@ -72,7 +62,7 @@ class Pipeline:
         final_result = None
         error_message = None
 
-        async for event in self.run_streaming(image_input, prompt, collection_names):
+        async for event in self.stream(image_input, prompt, collection_names):
             if event.get("stage") == "done":
                 final_result = event.get("result")
             elif event.get("status") == "failed" or event.get("stage") == "error":
@@ -87,7 +77,7 @@ class Pipeline:
 
         return final_result
 
-    async def run_streaming(self, image_input: bytes, prompt: str, collection_names: list[str] | None = None):
+    async def stream(self, image_input: bytes, prompt: str, collection_names: list[str] | None = None):
         """
         Runs the full pipeline with streaming status updates.
         Yields status events as dict: {"stage": str, "status": str, "result"?: Any}
@@ -111,20 +101,15 @@ class Pipeline:
                     return line
             return None
 
-        is_skip_ocr = isinstance(self.ocr, SkipService)
-        is_skip_correction = isinstance(self.correction, SkipService)
-        is_skip_rag = isinstance(self.rag, SkipService)
-        is_skip_llm = isinstance(self.llm, SkipService)
-
         try:
             # Step 1: OCR → list[str]
-            if is_skip_ocr:
+            if self.ocr.is_skip():
                 yield {"stage": "ocr", "status": "skipped", "result": "(Skipped)"}
                 ocr_lines = []
                 ocr_text = ""
             else:
                 yield {"stage": "ocr", "status": "running"}
-                ocr_lines = await self.ocr.process_image(image_input)
+                ocr_lines = await self.ocr.process(image_input)
 
                 error = has_error(ocr_lines)
                 if error:
@@ -141,13 +126,13 @@ class Pipeline:
                 _logger.info("[OCR] %s", ocr_text[:300])
 
             # Step 2: Correction → list[str] (per-line)
-            if is_skip_correction:
+            if self.correction.is_skip():
                 corrected_lines = ocr_lines  # Pass through
                 corrected_text = ocr_text
                 yield {"stage": "correction", "status": "skipped", "result": "(Skipped)"}
             else:
                 yield {"stage": "correction", "status": "running"}
-                corrected_lines = await self.correction.correct_text(ocr_lines)
+                corrected_lines = await self.correction.correct(ocr_lines)
 
                 error = has_error(corrected_lines)
                 if error:
@@ -164,7 +149,7 @@ class Pipeline:
                 _logger.info("[CORRECTION] %s", corrected_text[:300])
 
             # Step 3: Multi-query RAG (OCR + corrected text to maximize recall)
-            if is_skip_rag:
+            if self.rag.is_skip():
                 yield {"stage": "rag", "status": "skipped", "result": ["(Skipped)"]}
                 rag_results = []
                 context_docs = []
@@ -172,12 +157,12 @@ class Pipeline:
                 yield {"stage": "rag", "status": "running"}
 
                 rag_queries = [ocr_text]
-                if is_skip_correction:
+                if self.correction.is_skip():
                     rag_queries.append(corrected_text)
 
                 # Use structured retrieval (multi-query + table-tagged)
                 rag_results = await asyncio.wait_for(
-                    self.rag.retrieve_structured(rag_queries, collection_names=collection_names),
+                    self.rag.retrieve(rag_queries, collection_names=collection_names),
                     timeout=60,
                 )
                 context_docs = [f"**[Source: {r['source']}]** {r['text']}" for r in rag_results]
@@ -194,7 +179,7 @@ class Pipeline:
                     _logger.info("[RAG]   %d: %s", i + 1, doc[:150])
 
             # Step 4: LLM with structured prompt
-            if is_skip_llm:
+            if self.llm.is_skip():
                 yield {
                     "stage": "llm",
                     "status": "skipped",
@@ -239,7 +224,7 @@ class Pipeline:
 
                 # Collect full LLM response silently (it's JSON, not user-facing)
                 llm_response = ""
-                async for chunk in self.llm.generate_response(full_prompt, image_input=image_input):
+                async for chunk in self.llm.generate(full_prompt, image_input=image_input):
                     if chunk.startswith("[") and ("Error]" in chunk or "Error:" in chunk):
                         yield {"stage": "llm", "status": "failed", "result": chunk}
                         return

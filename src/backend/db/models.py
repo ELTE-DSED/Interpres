@@ -61,6 +61,7 @@ class Translation(Base):
     llm_response: Mapped[str | None] = mapped_column(Text)
     prompt: Mapped[str | None] = mapped_column(Text)
     final_prompt: Mapped[str | None] = mapped_column(Text)
+    note: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(TIMESTAMP, server_default=func.now())
 
     user: Mapped["User"] = relationship(back_populates="translations")

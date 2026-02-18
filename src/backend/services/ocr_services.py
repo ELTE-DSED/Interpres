@@ -12,26 +12,26 @@ logger = logging.getLogger(__name__)
 
 
 class TrOCRTridisService(OCRInterface):
-    async def process_image(self, image_input: bytes) -> list[str]:
-        return await super().process_image(image_input)
+    async def process(self, image_input: bytes) -> list[str]:
+        return await super().process(image_input)
 
 
 class TrOCRMedievalService(OCRInterface):
     def __init__(self, variant: str):
         self.variant = variant
 
-    async def process_image(self, image_input: bytes) -> list[str]:
-        return await super().process_image(image_input, self.variant)
+    async def process(self, image_input: bytes) -> list[str]:
+        return await super().process(image_input, self.variant)
 
 
 class QwenService(OCRInterface):
-    async def process_image(self, image_input: bytes) -> list[str]:
-        return await super().process_image(image_input)
+    async def process(self, image_input: bytes) -> list[str]:
+        return await super().process(image_input)
 
 
 class PaddleService(OCRInterface):
-    async def process_image(self, image_input: bytes) -> list[str]:
-        return await super().process_image(image_input)
+    async def process(self, image_input: bytes) -> list[str]:
+        return await super().process(image_input)
 
 
 def get_ocr_service(model_id: str, model_variant: str | None = None) -> OCRInterface:

@@ -101,14 +101,16 @@ async def embed_document_background(document_id: str, file_path: str):
 
             for j, emb in enumerate(embeddings):
                 idx = batch_start + j
-                all_records.append({
-                    "id": f"{document_id}_{idx}",
-                    "vector": emb,
-                    "text": chunk_texts[idx],
-                    "source": doc_filename or "uploaded",
-                    "document_id": document_id,
-                    "chunk_index": idx,
-                })
+                all_records.append(
+                    {
+                        "id": f"{document_id}_{idx}",
+                        "vector": emb,
+                        "text": chunk_texts[idx],
+                        "source": doc_filename or "uploaded",
+                        "document_id": document_id,
+                        "chunk_index": idx,
+                    }
+                )
 
         # --- 5. Store in per-collection LanceDB table ---
         db = lancedb.connect(LANCEDB_PATH)
