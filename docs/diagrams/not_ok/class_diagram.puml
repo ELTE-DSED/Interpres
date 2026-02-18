@@ -14,20 +14,29 @@ skinparam interfaceBackgroundColor #E3F2FD
 skinparam packageBorderColor #C0A070
 skinparam packageBackgroundColor #FFFAF0
 
-title Class Diagram — Pipeline Architecture
+title Class Diagram — Interpres Pipeline Architecture (2025)
 
-' ─── Pipeline ───
+' ─── Core ───
 
 class Pipeline {
+  + ocr : OCRInterface
+  + correction : CorrectionInterface
+  + rag : RAGInterface
+  + llm : LLMInterface
   + {static} from_model_ids(...) : Pipeline
-  + run(image, prompt) : dict
-  + run_streaming(image, prompt) : AsyncGenerator
+  + run(image, prompt, collections) : dict
+  + run_streaming(image, prompt, collections) : AsyncGenerator
 }
 
 ' ─── Interfaces ───
 
+interface ModalClassInterface {
+  + service_name : str
+  - _get_service() : modal.Cls
+}
+
 interface OCRInterface {
-  + process_image(input) : list[str]
+  + process_image(image_input) : list[str]
 }
 
 interface CorrectionInterface {
@@ -35,88 +44,97 @@ interface CorrectionInterface {
 }
 
 interface RAGInterface {
-  + retrieve_context(query) : list[str]
+  + retrieve_structured(queries, collections) : list[dict]
+  - _get_tables_to_search(collections) : list[str]
 }
 
 interface LLMInterface {
-  + generate_response_streaming(prompt)
+  + generate_response(prompt, image_input) : AsyncGenerator
 }
 
-' ─── OCR (2 columns) ───
-
-package "OCR Implementations" {
-  class ModalPaddleOCR
-  class ModalTrOCRTridis
-  class ModalTrOCRMedieval
-  class ModalQwen2VL
-  class GeminiOCR
-  class OpenAIOCR
-
-  ModalPaddleOCR -[hidden]right- ModalTrOCRTridis
-  ModalTrOCRMedieval -[hidden]right- ModalQwen2VL
-  GeminiOCR -[hidden]right- OpenAIOCR
+interface RerankingInterface {
+  + rerank(query, candidates) : list[dict]
 }
 
-' ─── Correction ───
-
-package "Correction Implementations" {
-  class SkipCorrection
-  class ModalByT5Correction
-
-  SkipCorrection -[hidden]right- ModalByT5Correction
+interface EmbeddingInterface {
+  + embed(texts) : list[list[float]]
 }
 
-' ─── RAG ───
+ModalClassInterface <|-- OCRInterface
+ModalClassInterface <|-- CorrectionInterface
+ModalClassInterface <|-- RAGInterface
+ModalClassInterface <|-- RerankingInterface
+ModalClassInterface <|-- EmbeddingInterface
 
-package "RAG Implementations" {
-  class SkipRAG
+' ─── Implementations ───
 
-  class RAGService {
-    + retrieve_structured(queries) : list[dict]
-    - _search_tables()
-    - _rerank()
+package "OCR Services" {
+  class TrOCRTridisService
+  class TrOCRMedievalService
+  class QwenService
+  class PaddleService
+}
+
+package "Correction Services" {
+  class CorrectionService {
+    + repo_id : str
   }
-
-  SkipRAG -[hidden]right- RAGService
 }
 
-' ─── LLM ───
+package "RAG & Search Services" {
+  class RAGService {
+    - reranking_service : RerankingInterface
+    - embedding_service : EmbeddingInterface
+  }
+  class RerankingService
+  class EmbeddingService
+}
 
-package "LLM Implementations" {
+package "LLM Services" {
   class GeminiLLMService
   class OpenAILLMService
-
-  GeminiLLMService -[hidden]right- OpenAILLMService
 }
 
-' ═══ Pipeline → Interfaces ═══
+class SkipService {
+  + process_image() : []
+  + correct_text() : lines
+  + retrieve_structured() : []
+  + generate_response() : ""
+}
 
-Pipeline -down-> OCRInterface
-Pipeline -down-> CorrectionInterface
-Pipeline -down-> RAGInterface
-Pipeline -down-> LLMInterface
+' ═══ Relationships ═══
 
-' Keep interfaces in a row
+Pipeline "1" *-- "1" OCRInterface
+Pipeline "1" *-- "1" CorrectionInterface
+Pipeline "1" *-- "1" RAGInterface
+Pipeline "1" *-- "1" LLMInterface
+
+RAGService "1" *-- "1" RerankingInterface
+RAGService "1" *-- "1" EmbeddingInterface
+
+' Implementations
+TrOCRTridisService ..|> OCRInterface
+TrOCRMedievalService ..|> OCRInterface
+QwenService ..|> OCRInterface
+PaddleService ..|> OCRInterface
+
+CorrectionService ..|> CorrectionInterface
+
+RAGService ..|> RAGInterface
+RerankingService ..|> RerankingInterface
+EmbeddingService ..|> EmbeddingInterface
+
+GeminiLLMService ..|> LLMInterface
+OpenAILLMService ..|> LLMInterface
+
+SkipService ..|> OCRInterface
+SkipService ..|> CorrectionInterface
+SkipService ..|> RAGInterface
+SkipService ..|> LLMInterface
+
+' Layout Tweaks
 OCRInterface -[hidden]right- CorrectionInterface
 CorrectionInterface -[hidden]right- RAGInterface
 RAGInterface -[hidden]right- LLMInterface
-
-' ═══ Implementations → Interfaces ═══
-
-ModalPaddleOCR .up.|> OCRInterface
-ModalTrOCRTridis .up.|> OCRInterface
-ModalTrOCRMedieval .up.|> OCRInterface
-ModalQwen2VL .up.|> OCRInterface
-GeminiOCR .up.|> OCRInterface
-OpenAIOCR .up.|> OCRInterface
-
-SkipCorrection .up.|> CorrectionInterface
-ModalByT5Correction .up.|> CorrectionInterface
-
-SkipRAG .up.|> RAGInterface
-RAGService .up.|> RAGInterface
-
-GeminiLLMService .up.|> LLMInterface
-OpenAILLMService .up.|> LLMInterface
 
 @enduml
