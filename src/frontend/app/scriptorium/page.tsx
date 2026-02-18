@@ -287,11 +287,6 @@ export default function Home() {
       return;
     }
 
-    if (!prompt) {
-      toast.warning("Please provide a prompt for translation.");
-      return;
-    }
-
     // Create new abort controller
     abortControllerRef.current = new AbortController();
 
@@ -363,7 +358,7 @@ export default function Home() {
               // Update pipeline status and partial results based on stage
               if (event.stage === 'ocr') {
                 setPipelineStatus(prev => ({ ...prev, ocr: event.status === 'failed' ? 'error' : event.status }));
-                if (event.status === 'completed') {
+                if (event.status === 'completed' || event.status === 'skipped') {
                   setPartialResults(prev => ({ ...prev, ocr_text: event.result }));
                 }
               } else if (event.stage === 'ocr_chunk') {
@@ -374,7 +369,7 @@ export default function Home() {
                 }));
               } else if (event.stage === 'correction') {
                 setPipelineStatus(prev => ({ ...prev, correction: event.status === 'failed' ? 'error' : event.status }));
-                if (event.status === 'completed') {
+                if (event.status === 'completed' || event.status === 'skipped') {
                   setPartialResults(prev => ({ ...prev, corrected_text: event.result }));
                 }
               } else if (event.stage === 'correction_chunk') {
@@ -385,7 +380,7 @@ export default function Home() {
                 }));
               } else if (event.stage === 'rag') {
                 setPipelineStatus(prev => ({ ...prev, rag: event.status === 'failed' ? 'error' : event.status }));
-                if (event.status === 'completed') {
+                if (event.status === 'completed' || event.status === 'skipped') {
                   setPartialResults(prev => ({ ...prev, rag_context: event.result }));
                 }
               } else if (event.stage === 'rag_chunk') {
@@ -396,7 +391,7 @@ export default function Home() {
                 }));
               } else if (event.stage === 'llm') {
                 setPipelineStatus(prev => ({ ...prev, llm: event.status === 'failed' ? 'error' : event.status }));
-                if (event.status === 'completed') {
+                if (event.status === 'completed' || event.status === 'skipped') {
                   // Backend sends { translation, note } object
                   const translation = typeof event.result === 'object' ? event.result.translation : event.result;
                   const note = typeof event.result === 'object' ? event.result.note : '';
@@ -771,7 +766,7 @@ export default function Home() {
                   {/* Run Button */}
                   <button
                     onClick={isAuthenticated ? handleRunPipeline : handleLogin}
-                    disabled={loading || files.length === 0 || (isAuthenticated && !prompt)}
+                    disabled={loading || files.length === 0}
                     className="w-full py-4 rounded-lg font-semibold transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                     style={{
                       fontFamily: 'Cinzel, serif',
