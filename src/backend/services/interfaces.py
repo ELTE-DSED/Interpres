@@ -11,7 +11,12 @@ logger = logging.getLogger(__name__)
 MODAL_APP_NAME = os.environ.get("MODAL_APP_NAME")
 
 
-class ModalClassInterface:
+class IsSkipInterface:
+    def is_skip(self) -> bool:
+        return False
+
+
+class ModalInterface(IsSkipInterface):
     @property
     def service_name(self) -> str:
         return self.__class__.__name__
@@ -20,18 +25,18 @@ class ModalClassInterface:
         return modal.Cls.from_name(MODAL_APP_NAME, self.service_name)()
 
 
-class OCRInterface(ModalClassInterface, ABC):
+class OCRInterface(ModalInterface, ABC):
     @abstractmethod
-    async def process_image(self, image_input: bytes, *args) -> list[str]:
+    async def process(self, image_input: bytes, *args) -> list[str]:
         """Process an image and return list of recognized text lines."""
         if not isinstance(image_input, bytes):
             return [f"[ERROR] Invalid image input type: {type(image_input)}. Please provide image as bytes."]
 
         try:
-            logger.info(f"Calling Modal service {self.service_name}.process_image with args={args}...")
+            logger.info(f"Calling Modal service {self.service_name}.process with args={args}...")
 
             # Call remote method
-            result = await self._get_service().process_image.remote.aio(image_input, *args)
+            result = await self._get_service().process.remote.aio(image_input, *args)
             logger.info(f"Modal {self.service_name} completed successfully")
             return result
         except Exception as e:
@@ -39,9 +44,9 @@ class OCRInterface(ModalClassInterface, ABC):
             return [f"[ERROR] Modal execution failed: {str(e)}"]
 
 
-class CorrectionInterface(ModalClassInterface, ABC):
+class CorrectionInterface(ModalInterface, ABC):
     @abstractmethod
-    async def correct_text(self, lines: list[str]) -> list[str]:
+    async def correct(self, lines: list[str]) -> list[str]:
         """Correct OCR errors in a list of text lines."""
         if not lines:
             return []
@@ -67,11 +72,11 @@ class CorrectionInterface(ModalClassInterface, ABC):
             return [f"[ERROR] ByT5 correction failed: {str(e)}"]
 
 
-class RAGInterface(ModalClassInterface, ABC):
+class RAGInterface(ModalInterface, ABC):
     DEFAULT_TABLES = ["latin_dictionary", "latin_texts"]
 
     @abstractmethod
-    async def retrieve_structured(self, queries: list[str], collection_names: list[str] | None = None) -> list[dict]:
+    async def retrieve(self, queries: list[str], collection_names: list[str] | None = None) -> list[dict]:
         """Retrieve structured context with metadata."""
         pass
 
@@ -85,14 +90,14 @@ class RAGInterface(ModalClassInterface, ABC):
         return tables
 
 
-class LLMInterface(ABC):
+class LLMInterface(IsSkipInterface, ABC):
     @abstractmethod
-    async def generate_response(self, prompt: str, image_input: bytes | None = None) -> AsyncGenerator[str, None]:
+    async def generate(self, prompt: str, image_input: bytes | None = None) -> AsyncGenerator[str, None]:
         """Generate a response with streaming — yields text chunks as they're generated."""
         yield  # pragma: no cover
 
 
-class RerankingInterface(ModalClassInterface, ABC):
+class RerankingInterface(ModalInterface, ABC):
     @abstractmethod
     async def rerank(self, query: str, candidates: list[dict]) -> list[dict]:
         if not candidates:
@@ -119,7 +124,7 @@ class RerankingInterface(ModalClassInterface, ABC):
         return candidates
 
 
-class EmbeddingInterface(ModalClassInterface, ABC):
+class EmbeddingInterface(ModalInterface, ABC):
     @abstractmethod
     async def embed(self, texts: list[str]) -> list[list[float]]:
         if not texts:

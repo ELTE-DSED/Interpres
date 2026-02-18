@@ -41,6 +41,7 @@ def save_translation(
     llm_response: str,
     prompt: str,
     final_prompt: str | None = None,
+    note: str | None = None,
 ) -> int:
     """Save a translation to history and return the ID."""
     # Save image file if provided
@@ -66,6 +67,7 @@ def save_translation(
             llm_response=llm_response,
             prompt=prompt,
             final_prompt=final_prompt,
+            note=note,
         )
         session.add(translation)
         session.flush()
@@ -100,6 +102,7 @@ def get_user_translations(user_id: str, limit: int = 50, offset: int = 0) -> lis
                 "llm_response": t.llm_response,
                 "prompt": t.prompt,
                 "final_prompt": t.final_prompt,
+                "note": t.note,
                 "created_at": t.created_at.isoformat() if t.created_at else None,
             }
 
@@ -133,6 +136,7 @@ def get_translation(translation_id: int, user_id: str) -> dict[str, Any] | None:
                 "llm_response": t.llm_response,
                 "prompt": t.prompt,
                 "final_prompt": t.final_prompt,
+                "note": t.note,
                 "created_at": t.created_at.isoformat() if t.created_at else None,
             }
             try:

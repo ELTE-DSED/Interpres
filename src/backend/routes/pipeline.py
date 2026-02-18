@@ -71,9 +71,7 @@ async def run_pipeline(
         if user_id and rag_model == "lancedb":
             collection_names = get_user_collection_names(user_id)
 
-        async for event in pipeline.run_streaming(
-            image_input=image_bytes, prompt=prompt, collection_names=collection_names
-        ):
+        async for event in pipeline.stream(image_input=image_bytes, prompt=prompt, collection_names=collection_names):
             if event.get("stage") == "done":
                 final_result = event.get("result")
             yield f"data: {json.dumps(event)}\n\n"

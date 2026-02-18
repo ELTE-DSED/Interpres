@@ -74,7 +74,7 @@ class PaddleService:
         )
 
     @modal.method()
-    def process_image(self, image_data: bytes) -> list[str]:
+    def process(self, image_data: bytes) -> list[str]:
         """
         Run PaddleOCR on an image.
         Returns list of detected text lines.
@@ -133,7 +133,7 @@ class RerankingService:
         return scores.tolist()
 
 
-def kraken_segment(image):
+def segment(image):
     """
     Segment image using Kraken 6.x (Python API).
     Helper for TrOCR services.
@@ -213,13 +213,13 @@ class TrOCRTridisService:
             print(f"Failed to load Tridis weights: {e}")
 
     @modal.method()
-    def process_image(self, image_data: bytes) -> list[str]:
+    def process(self, image_data: bytes) -> list[str]:
         import io
         import torch
         from PIL import Image
 
         image = Image.open(io.BytesIO(image_data)).convert("RGB")
-        lines = kraken_segment(image)
+        lines = segment(image)
 
         results = []
         for line in lines:
@@ -258,7 +258,7 @@ class TrOCRMedievalService:
             print(f"Failed to load {model_id}: {e}")
 
     @modal.method()
-    def process_image(self, image_data: bytes, model_id: str = "trocr-medieval-base") -> list[str]:
+    def process(self, image_data: bytes, model_id: str = "trocr-medieval-base") -> list[str]:
         import io
 
         import torch
@@ -270,7 +270,7 @@ class TrOCRMedievalService:
             self._load_model(model_id)
 
         image = Image.open(io.BytesIO(image_data)).convert("RGB")
-        lines = kraken_segment(image)
+        lines = segment(image)
 
         results = []
         for line in lines:
@@ -299,7 +299,7 @@ class QwenService:
         print("Qwen2-VL loaded!")
 
     @modal.method()
-    def process_image(self, image_data: bytes) -> list[str]:
+    def process(self, image_data: bytes) -> list[str]:
         import base64
         import io
 
@@ -308,7 +308,7 @@ class QwenService:
         from qwen_vl_utils import process_vision_info
 
         image = Image.open(io.BytesIO(image_data)).convert("RGB")
-        lines = kraken_segment(image)
+        lines = segment(image)
 
         if not lines:
             return []

@@ -74,7 +74,7 @@ class GeminiLLMService(LLMInterface):
         """Get the initialized Gemini client."""
         return self._client
 
-    async def generate_response(self, prompt: str, image_input: bytes | None = None) -> AsyncGenerator[str, None]:
+    async def generate(self, prompt: str, image_input: bytes | None = None) -> AsyncGenerator[str, None]:
         if not self.client:
             yield "[ERROR] GEMINI_API_KEY/GOOGLE_API_KEY not set"
             return
@@ -100,7 +100,7 @@ class OpenAILLMService(LLMInterface):
         self.api_key = api_key or os.getenv("OPENAI_API_KEY", "")
         self.model = model
 
-    async def generate_response(self, prompt: str, image_input: bytes | None = None) -> AsyncGenerator[str, None]:
+    async def generate(self, prompt: str, image_input: bytes | None = None) -> AsyncGenerator[str, None]:
         if not self.api_key:
             yield "[ERROR] OPENAI_API_KEY not set"
             return

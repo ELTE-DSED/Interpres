@@ -23,8 +23,8 @@ class CorrectionService(CorrectionInterface):
             raise ValueError(f"Invalid ByT5 variant: '{variant}'. Available: {list(BYT5_VARIANTS.keys())}")
         self.repo_id = BYT5_VARIANTS[variant]
 
-    async def correct_text(self, lines: list[str]) -> list[str]:
-        return await super().correct_text(lines)
+    async def correct(self, lines: list[str]) -> list[str]:
+        return await super().correct(lines)
 
 
 def get_correction_service(model_id: str, model_variant: str | None = None) -> CorrectionInterface:

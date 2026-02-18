@@ -15,21 +15,24 @@ class SkipService(OCRInterface, CorrectionInterface, RAGInterface, LLMInterface)
     """
 
     # OCR Interface
-    async def process_image(self, image_input: bytes) -> list[str]:
+    async def process(self, image_input: bytes) -> list[str]:
         """Return empty list for OCR skip."""
         return []
 
     # Correction Interface
-    async def correct_text(self, lines: list[str]) -> list[str]:
+    async def correct(self, lines: list[str]) -> list[str]:
         """Return input lines unchanged for Correction skip."""
         return lines
 
     # RAG Interface
-    async def retrieve_structured(self, queries: list[str], collection_names: list[str] | None = None) -> list[dict]:
+    async def retrieve(self, queries: list[str], collection_names: list[str] | None = None) -> list[dict]:
         """Return empty list for RAG skip."""
         return []
 
     # LLM Interface
-    async def generate_response(self, prompt: str, image_input: bytes | None = None) -> AsyncGenerator[str, None]:
+    async def generate(self, prompt: str, image_input: bytes | None = None) -> AsyncGenerator[str, None]:
         """Yield empty string for LLM skip."""
         yield ""
+
+    def is_skip(self) -> bool:
+        return True
