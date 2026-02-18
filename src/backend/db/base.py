@@ -7,6 +7,7 @@ and schema initialization using SQLAlchemy.
 
 import logging
 import os
+import time
 from pathlib import Path
 
 from cryptography.fernet import Fernet
@@ -54,12 +55,26 @@ SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 def init_db():
     """Initialize the database schema."""
     logger.info("Initializing database schema...")
-    try:
-        Base.metadata.create_all(bind=engine)
-        logger.info("Database schema initialized successfully.")
-    except Exception as e:
-        logger.error(f"Error initializing database: {e}")
-        raise e
+    max_retries = 10
+    retry_delay = 2
+
+    for attempt in range(max_retries):
+        try:
+            Base.metadata.create_all(bind=engine)
+            logger.info("Database schema initialized successfully.")
+            return
+        except Exception as e:
+            if attempt < max_retries - 1:
+                logger.warning(
+                    f"Database connection failed (attempt {attempt + 1}/{max_retries}). "
+                    f"Retrying in {retry_delay}s... Error: {e}"
+                )
+                time.sleep(retry_delay)
+                # Cap delay at 10s
+                retry_delay = min(retry_delay * 1.5, 10)
+            else:
+                logger.error(f"Error initializing database after {max_retries} attempts: {e}")
+                raise e
 
 
 def get_db():
