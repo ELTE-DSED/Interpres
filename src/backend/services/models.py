@@ -6,14 +6,12 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 ModelType = Literal["ocr", "correction", "rag", "llm"]
-ProviderType = Literal["local", "api"]
 
 
 @dataclass
 class ModelConfig:
     id: str
     name: str
-    provider: ProviderType
     description: str
     requires_api_key: bool = False
     api_key_provider: str = ""  # Which API key provider (gemini, openai, etc.)
@@ -40,73 +38,40 @@ TROCR_MODELS = [
 ]
 
 GEMINI_MODELS = [
-    {"id": "gemini-2.5-flash", "name": "Gemini 2.5 Flash"},
     {"id": "gemini-2.5-flash-lite", "name": "Gemini 2.5 Flash Lite"},
+    {"id": "gemini-2.5-flash", "name": "Gemini 2.5 Flash"},
     {"id": "gemini-3.0-flash", "name": "Gemini 3.0 Flash"},
 ]
 
 OPENAI_MODELS = [
-    {"id": "gpt-4o", "name": "GPT-4o"},
     {"id": "gpt-4o-mini", "name": "GPT-4o Mini"},
+    {"id": "gpt-4o", "name": "GPT-4o"},
 ]
 
 # Available OCR Models
 OCR_MODELS: dict[str, ModelConfig] = {
-    # TrOCR-based (Local)
     "trocr": ModelConfig(
         id="trocr",
         name="TrOCR",
-        provider="local",
         description="Transformer-based OCR for historical manuscripts",
         accepts_model_input=False,
         default_model="trocr-tridis",
         sub_models=TROCR_MODELS,
     ),
-    # VLM-based (Local)
     "qwen2vl-catmus": ModelConfig(
         id="qwen2vl-catmus",
         name="Qwen2-VL CATMuS",
-        provider="local",
         description="medieval-data/qwen2-vl-2b-catmus - Vision-language OCR",
     ),
-    # Traditional (Local)
-    "paddleocr": ModelConfig(
-        id="paddleocr", name="PaddleOCR", provider="local", description="PaddlePaddle OCR - Fast traditional OCR"
-    ),
-    # API-based
-    "gemini": ModelConfig(
-        id="gemini",
-        name="Gemini",
-        provider="api",
-        description="Google Gemini API",
-        requires_api_key=True,
-        api_key_provider="gemini",
-        accepts_model_input=False,
-        default_model="gemini-2.0-flash",
-        sub_models=GEMINI_MODELS,
-    ),
-    "gpt": ModelConfig(
-        id="gpt",
-        name="GPT",
-        provider="api",
-        description="OpenAI GPT API",
-        requires_api_key=True,
-        api_key_provider="openai",
-        accepts_model_input=False,
-        default_model="gpt-4o",
-        sub_models=OPENAI_MODELS,
-    ),
+    "paddleocr": ModelConfig(id="paddleocr", name="PaddleOCR", description="PaddlePaddle OCR - Fast traditional OCR"),
+    "skip": ModelConfig(id="skip", name="Skip OCR", description="Skip text recognition"),
 }
 
 # Available Correction Models
 CORRECTION_MODELS: dict[str, ModelConfig] = {
-    "skip": ModelConfig(
-        id="skip", name="Skip Correction", provider="local", description="Skip text correction step entirely"
-    ),
     "byt5": ModelConfig(
         id="byt5",
         name="ByT5 OCR Correction",
-        provider="local",
         description="Fine-tuned ByT5 for medieval OCR error correction",
         default_model="byt5-wnkh",
         sub_models=[
@@ -114,6 +79,7 @@ CORRECTION_MODELS: dict[str, ModelConfig] = {
             {"id": "byt5-wnkh", "name": "Wnkh"},
         ],
     ),
+    "skip": ModelConfig(id="skip", name="Skip Correction", description="Skip text correction step entirely"),
 }
 
 # Available LLM Models
@@ -121,18 +87,16 @@ LLM_MODELS: dict[str, ModelConfig] = {
     "gemini": ModelConfig(
         id="gemini",
         name="Gemini",
-        provider="api",
         description="Google Gemini API",
         requires_api_key=True,
         api_key_provider="gemini",
         accepts_model_input=False,
-        default_model="gemini-2.0-flash",
+        default_model="gemini-2.5-flash-lite",
         sub_models=GEMINI_MODELS,
     ),
     "openai": ModelConfig(
         id="openai",
         name="OpenAI",
-        provider="api",
         description="OpenAI GPT API",
         requires_api_key=True,
         api_key_provider="openai",
@@ -140,16 +104,13 @@ LLM_MODELS: dict[str, ModelConfig] = {
         default_model="gpt-4o",
         sub_models=OPENAI_MODELS,
     ),
+    "skip": ModelConfig(id="skip", name="Skip Translation", description="Skip LLM translation step"),
 }
 
 # Available RAG Models
 RAG_MODELS: dict[str, ModelConfig] = {
-    "lancedb": ModelConfig(
-        id="lancedb", name="LanceDB", provider="local", description="Local vector RAG with all-MiniLM-L6-v2"
-    ),
-    "skip": ModelConfig(
-        id="skip", name="Skip RAG", provider="local", description="Skip retrieval-augmented generation"
-    ),
+    "lancedb": ModelConfig(id="lancedb", name="LanceDB", description="Local vector RAG with all-MiniLM-L6-v2"),
+    "skip": ModelConfig(id="skip", name="Skip RAG", description="Skip retrieval-augmented generation"),
 }
 
 
