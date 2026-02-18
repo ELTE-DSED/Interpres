@@ -2,15 +2,19 @@
 LLM Service implementations.
 """
 
+import logging
 import os
 from collections.abc import AsyncGenerator
 
+from google import genai
 from google.genai import types
 from openai import OpenAI
 from pydantic import BaseModel
 
-from .gemini_base import BaseGeminiService
 from .interfaces import LLMInterface
+from .skip_service import SkipService
+
+_logger = logging.getLogger(__name__)
 
 SYSTEM_PROMPT = """\
 You are Interpres, an expert in medieval Latin paleography and translation.
@@ -49,26 +53,46 @@ GEMINI_JSON_CONFIG = types.GenerateContentConfig(
 )
 
 
-class GeminiLLMService(BaseGeminiService, LLMInterface):
+class GeminiLLMService(LLMInterface):
     def __init__(self, api_key: str | None = None, model: str | None = None):
-        super().__init__(api_key)
+        self.api_key = api_key
         self.model = model
+        self._client: genai.Client | None = None
 
-    async def generate_response(self, prompt: str) -> AsyncGenerator[str, None]:
+        if not self.api_key:
+            _logger.warning("WARNING: GOOGLE_API_KEY/GEMINI_API_KEY not found. Gemini services will fail.")
+            self._client = None
+        else:
+            try:
+                self._client = genai.Client(api_key=self.api_key)
+            except Exception as e:
+                _logger.error(f"Error initializing Gemini Client: {e}")
+                self._client = None
+
+    @property
+    def client(self) -> genai.Client | None:
+        """Get the initialized Gemini client."""
+        return self._client
+
+    async def generate_response(self, prompt: str, image_input: bytes | None = None) -> AsyncGenerator[str, None]:
         if not self.client:
-            yield "[Gemini Error] GEMINI_API_KEY/GOOGLE_API_KEY not set"
+            yield "[ERROR] GEMINI_API_KEY/GOOGLE_API_KEY not set"
             return
 
         try:
+            contents = [prompt]
+            if image_input:
+                contents.append(types.Part.from_bytes(data=image_input, mime_type="image/jpeg"))
+
             for chunk in self.client.models.generate_content_stream(
                 model=self.model,
                 config=GEMINI_JSON_CONFIG,
-                contents=prompt,
+                contents=contents,
             ):
                 if chunk.text:
                     yield chunk.text
         except Exception as e:
-            yield f"[Gemini Error] {str(e)}"
+            yield f"[ERROR] {str(e)}"
 
 
 class OpenAILLMService(LLMInterface):
@@ -76,16 +100,27 @@ class OpenAILLMService(LLMInterface):
         self.api_key = api_key or os.getenv("OPENAI_API_KEY", "")
         self.model = model
 
-    async def generate_response(self, prompt: str) -> AsyncGenerator[str, None]:
+    async def generate_response(self, prompt: str, image_input: bytes | None = None) -> AsyncGenerator[str, None]:
         if not self.api_key:
-            yield "[OpenAI Error] OPENAI_API_KEY not set"
+            yield "[ERROR] OPENAI_API_KEY not set"
             return
 
         try:
             client = OpenAI(api_key=self.api_key)
+
+            content_list = [{"type": "text", "text": prompt}]
+
+            if image_input:
+                import base64
+
+                base64_image = base64.b64encode(image_input).decode("utf-8")
+                content_list.append(
+                    {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{base64_image}"}}
+                )
+
             messages = [
                 {"role": "system", "content": SYSTEM_PROMPT + "\n\nRespond with valid JSON only."},
-                {"role": "user", "content": prompt},
+                {"role": "user", "content": content_list},
             ]
             stream = client.chat.completions.create(
                 model=self.model,
@@ -97,7 +132,7 @@ class OpenAILLMService(LLMInterface):
                 if chunk.choices[0].delta.content:
                     yield chunk.choices[0].delta.content
         except Exception as e:
-            yield f"[OpenAI Error] {str(e)}"
+            yield f"[ERROR] {str(e)}"
 
 
 def get_llm_service(model_id: str, api_keys: dict | None = None, model_variant: str | None = None) -> LLMInterface:
@@ -108,5 +143,7 @@ def get_llm_service(model_id: str, api_keys: dict | None = None, model_variant: 
         return GeminiLLMService(api_key=api_keys.get("gemini"), model=model_variant)
     elif model_id == "openai":
         return OpenAILLMService(api_key=api_keys.get("openai"), model=model_variant)
+    elif model_id == "skip":
+        return SkipService()
     else:
         raise ValueError("No valid LLM service found")
