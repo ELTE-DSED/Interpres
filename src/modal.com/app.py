@@ -56,7 +56,8 @@ app = modal.App("interpres-backend", image=image)
 
 
 @app.cls(gpu="T4", timeout=600, scaledown_window=60)
-class PaddleOCRService:
+class PaddleService:
+
     @modal.enter()
     def setup(self):
         """Pre-load PaddleOCR model."""
@@ -73,7 +74,7 @@ class PaddleOCRService:
         )
 
     @modal.method()
-    def ocr(self, image_data: bytes) -> list[str]:
+    def process_image(self, image_data: bytes) -> list[str]:
         """
         Run PaddleOCR on an image.
         Returns list of detected text lines.
@@ -106,22 +107,19 @@ class PaddleOCRService:
 
 
 @app.cls(gpu="T4", timeout=600, scaledown_window=60)
-class EmbeddingProcessor:
+class EmbeddingService:
     @modal.enter()
     def setup(self):
         from sentence_transformers import SentenceTransformer
         self.model = SentenceTransformer("all-MiniLM-L6-v2")
 
     @modal.method()
-    def generate_embeddings(self, texts: list[str]) -> list[list[float]]:
-        if not texts:
-            return []
+    def embed(self, texts: list[str]) -> list[list[float]]:
         return self.model.encode(texts).tolist()
 
 
 @app.cls(timeout=300, scaledown_window=60)
-class CrossEncoderReranker:
-    """Cross-encoder for re-ranking retrieved candidates. Runs on CPU."""
+class RerankingService:
     @modal.enter()
     def setup(self):
         from sentence_transformers import CrossEncoder
@@ -130,14 +128,12 @@ class CrossEncoderReranker:
     @modal.method()
     def rerank(self, query: str, documents: list[str]) -> list[float]:
         """Score query-document pairs. Returns relevance scores (higher = better)."""
-        if not documents:
-            return []
         pairs = [[query, doc] for doc in documents]
         scores = self.model.predict(pairs)
         return scores.tolist()
 
 
-def segment_image_with_kraken(image):
+def kraken_segment(image):
     """
     Segment image using Kraken 6.x (Python API).
     Helper for TrOCR services.
@@ -181,7 +177,7 @@ def segment_image_with_kraken(image):
 
 @app.cls(gpu="T4", timeout=600, scaledown_window=60)
 class TrOCRTridisService:
-    """TrOCR Tridis Service."""
+
     @modal.enter()
     def setup(self):
         import torch.nn as nn
@@ -217,13 +213,13 @@ class TrOCRTridisService:
             print(f"Failed to load Tridis weights: {e}")
 
     @modal.method()
-    def ocr(self, image_data: bytes) -> list[str]:
+    def process_image(self, image_data: bytes) -> list[str]:
         import io
         import torch
         from PIL import Image
 
         image = Image.open(io.BytesIO(image_data)).convert("RGB")
-        lines = segment_image_with_kraken(image)
+        lines = kraken_segment(image)
 
         results = []
         for line in lines:
@@ -262,7 +258,7 @@ class TrOCRMedievalService:
             print(f"Failed to load {model_id}: {e}")
 
     @modal.method()
-    def ocr(self, image_data: bytes, model_id: str = "trocr-medieval-base") -> list[str]:
+    def process_image(self, image_data: bytes, model_id: str = "trocr-medieval-base") -> list[str]:
         import io
 
         import torch
@@ -274,7 +270,7 @@ class TrOCRMedievalService:
             self._load_model(model_id)
 
         image = Image.open(io.BytesIO(image_data)).convert("RGB")
-        lines = segment_image_with_kraken(image)
+        lines = kraken_segment(image)
 
         results = []
         for line in lines:
@@ -289,8 +285,7 @@ class TrOCRMedievalService:
 
 
 @app.cls(gpu="T4", timeout=600, scaledown_window=60)
-class Qwen2VLService:
-    """Qwen2-VL Service."""
+class QwenService:
 
     @modal.enter()
     def setup(self):
@@ -304,7 +299,7 @@ class Qwen2VLService:
         print("Qwen2-VL loaded!")
 
     @modal.method()
-    def ocr(self, image_data: bytes) -> list[str]:
+    def process_image(self, image_data: bytes) -> list[str]:
         import base64
         import io
 
@@ -313,7 +308,7 @@ class Qwen2VLService:
         from qwen_vl_utils import process_vision_info
 
         image = Image.open(io.BytesIO(image_data)).convert("RGB")
-        lines = segment_image_with_kraken(image)
+        lines = kraken_segment(image)
 
         if not lines:
             return []
@@ -364,8 +359,7 @@ class Qwen2VLService:
 
 
 @app.cls(gpu="T4", timeout=600, scaledown_window=60)
-class ByT5CorrectionService:
-    """ByT5 OCR Correction Service — fixes OCR errors at character/byte level."""
+class CorrectionService:
 
     DEFAULT_MODEL = "wnkh/interpres-ocr-correction"
     MAX_LENGTH = 512
