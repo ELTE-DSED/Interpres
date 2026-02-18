@@ -18,51 +18,60 @@ title Class Diagram — Modal GPU Workers (Remote)
 
 ' ─── OCR Workers ───
 
-class PaddleOCRService <<@app.cls, GPU>> {
+class PaddleService <<@app.cls, GPU>> {
   + setup()
-  + ocr(image_data): list[str]
+  + ocr(image_data: bytes): list[str]
 }
 
 class TrOCRTridisService <<@app.cls, GPU>> {
   + setup()
-  + ocr(image_data): list[str]
+  + ocr(image_data: bytes): list[str]
 }
 
 class TrOCRMedievalService <<@app.cls, GPU>> {
+  - _load_model(self, repo_id: str)
   + setup()
-  + ocr(image_data, model_id): list[str]
+  + ocr(image_data: bytes, model_id: str): list[str]
 }
 
-class Qwen2VLService <<@app.cls, GPU>> {
+class QwenService <<@app.cls, GPU>> {
   + setup()
-  + ocr(image_data): list[str]
+  + ocr(image_data: bytes): list[str]
 }
 
 ' ─── Correction ───
 
-class ByT5CorrectionService <<@app.cls, GPU>> {
+class CorrectionService <<@app.cls, GPU>> {
+  - _load_model(self, repo_id: str)
   + setup()
-  + correct(texts, model_id): list[str]
+  + correct(texts: list[str], model_id: str): list[str]
 }
 
 ' ─── Embedding & Reranking ───
 
-class EmbeddingProcessor <<@app.cls, GPU>> {
+class EmbeddingService <<@app.cls, GPU>> {
   + setup()
-  + generate_embeddings(texts): list[list[float]]
+  + embed(texts: list[str]): list[list[float]]
 }
 
-class CrossEncoderReranker <<@app.cls, CPU>> {
+class RerankingService <<@app.cls, CPU>> {
   + setup()
-  + rerank(query, docs): list[float]
+  + rerank(query: str, docs: list[str]): list[float]
 }
 
-note as N1
-  All workers run on Modal Cloud
-  with serverless GPU (T4) scaling.
-  Cold start timeout: 60s.
-end note
+' ─── Positioning ───
 
-EmbeddingProcessor -[hidden]- CrossEncoderReranker
+CorrectionService -l[hidden]- TrOCRMedievalService
+
+TrOCRMedievalService -l[hidden]- TrOCRTridisService
+TrOCRMedievalService -u[hidden]- PaddleService
+TrOCRMedievalService -u[hidden]- QwenService
+
+CorrectionService -u[hidden]- QwenService
+CorrectionService -u[hidden]- EmbeddingService
+CorrectionService -r[hidden]- RerankingService
+
+QwenService -r[hidden]- EmbeddingService
+QwenService -l[hidden]- PaddleService
 
 @enduml
