@@ -53,7 +53,7 @@ GEMINI_JSON_CONFIG = types.GenerateContentConfig(
 )
 
 
-class GeminiLLMService(LLMInterface):
+class GeminiService(LLMInterface):
     def __init__(self, api_key: str | None = None, model: str | None = None):
         self.api_key = api_key
         self.model = model
@@ -95,7 +95,7 @@ class GeminiLLMService(LLMInterface):
             yield f"[ERROR] {str(e)}"
 
 
-class OpenAILLMService(LLMInterface):
+class GPTService(LLMInterface):
     def __init__(self, api_key: str | None = None, model: str | None = None):
         self.api_key = api_key or os.getenv("OPENAI_API_KEY", "")
         self.model = model
@@ -140,9 +140,9 @@ def get_llm_service(model_id: str, api_keys: dict | None = None, model_variant: 
     api_keys = api_keys or {}
 
     if model_id == "gemini":
-        return GeminiLLMService(api_key=api_keys.get("gemini"), model=model_variant)
+        return GeminiService(api_key=api_keys.get("gemini"), model=model_variant)
     elif model_id == "openai":
-        return OpenAILLMService(api_key=api_keys.get("openai"), model=model_variant)
+        return GPTService(api_key=api_keys.get("openai"), model=model_variant)
     elif model_id == "skip":
         return SkipService()
     else:
