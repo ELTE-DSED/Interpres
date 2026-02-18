@@ -18,25 +18,25 @@ class IsSkipInterface:
 
 class ModalInterface(IsSkipInterface):
     @property
-    def service_name(self) -> str:
+    def _service_name(self) -> str:
         return self.__class__.__name__
 
     def _get_service(self):
-        return modal.Cls.from_name(MODAL_APP_NAME, self.service_name)()
+        return modal.Cls.from_name(MODAL_APP_NAME, self._service_name)()
 
 
 class OCRInterface(ModalInterface, ABC):
     @abstractmethod
-    async def process(self, image_input: bytes, *args) -> list[str]:
+    async def process(self, image: bytes, *args) -> list[str]:
         """Process an image and return list of recognized text lines."""
-        if not isinstance(image_input, bytes):
-            return [f"[ERROR] Invalid image input type: {type(image_input)}. Please provide image as bytes."]
+        if not isinstance(image, bytes):
+            return [f"[ERROR] Invalid image input type: {type(image)}. Please provide image as bytes."]
 
         try:
             logger.info(f"Calling Modal service {self.service_name}.process with args={args}...")
 
             # Call remote method
-            result = await self._get_service().process.remote.aio(image_input, *args)
+            result = await self._get_service().process.remote.aio(image, *args)
             logger.info(f"Modal {self.service_name} completed successfully")
             return result
         except Exception as e:
@@ -92,7 +92,7 @@ class RAGInterface(ModalInterface, ABC):
 
 class LLMInterface(IsSkipInterface, ABC):
     @abstractmethod
-    async def generate(self, prompt: str, image_input: bytes | None = None) -> AsyncGenerator[str, None]:
+    async def generate(self, prompt: str, image: bytes | None = None) -> AsyncGenerator[str, None]:
         """Generate a response with streaming — yields text chunks as they're generated."""
         yield  # pragma: no cover
 

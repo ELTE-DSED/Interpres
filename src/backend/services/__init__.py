@@ -7,8 +7,8 @@ from .correction_services import (
     get_correction_service,
 )
 from .llm_services import (
-    GeminiLLMService,
-    OpenAILLMService,
+    GeminiService,
+    GPTService,
     get_llm_service,
 )
 from .models import get_available_models
@@ -40,8 +40,8 @@ __all__ = [
     "RAGService",
     "get_rag_service",
     # LLM
-    "GeminiLLMService",
-    "OpenAILLMService",
+    "GeminiService",
+    "GPTService",
     "get_llm_service",
     # Pipeline
     "Pipeline",
