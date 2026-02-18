@@ -10,7 +10,6 @@ from datetime import datetime
 from pathlib import Path
 
 import lancedb
-import modal
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel
 
@@ -30,6 +29,7 @@ from db import (
 from db.base import UPLOADS_PATH, get_session
 from db.models import CollectionDocument
 from routes.dependencies import get_current_user_required
+from services.rag_services import EmbeddingService
 from utils.text_processing import chunk_text, extract_text_from_file
 
 logger = logging.getLogger(__name__)
@@ -92,28 +92,23 @@ async def embed_document_background(document_id: str, file_path: str):
         logger.info(f"Document {document_id}: {len(text)} chars → {len(chunks)} chunks")
 
         # --- 4. Embed via Modal in batches ---
-        EmbeddingProcessor = modal.Cls.from_name("interpres-backend", "EmbeddingProcessor")
-        processor = EmbeddingProcessor()
-
         all_records = []
         chunk_texts = [c["text"] for c in chunks]
 
         for batch_start in range(0, len(chunk_texts), BATCH_SIZE):
             batch = chunk_texts[batch_start : batch_start + BATCH_SIZE]
-            embeddings = await processor.generate_embeddings.remote.aio(batch)
+            embeddings = await EmbeddingService().embed(texts=batch)
 
             for j, emb in enumerate(embeddings):
                 idx = batch_start + j
-                all_records.append(
-                    {
-                        "id": f"{document_id}_{idx}",
-                        "vector": emb,
-                        "text": chunk_texts[idx],
-                        "source": doc_filename or "uploaded",
-                        "document_id": document_id,
-                        "chunk_index": idx,
-                    }
-                )
+                all_records.append({
+                    "id": f"{document_id}_{idx}",
+                    "vector": emb,
+                    "text": chunk_texts[idx],
+                    "source": doc_filename or "uploaded",
+                    "document_id": document_id,
+                    "chunk_index": idx,
+                })
 
         # --- 5. Store in per-collection LanceDB table ---
         db = lancedb.connect(LANCEDB_PATH)
@@ -420,9 +415,8 @@ async def search_collections(payload: SearchRequest, user: dict = Depends(get_cu
 
     # --- 2. Embed query via Modal ---
     try:
-        EmbeddingProcessor = modal.Cls.from_name("interpres-backend", "EmbeddingProcessor")
-        processor = EmbeddingProcessor()
-        query_vecs = await processor.generate_embeddings.remote.aio([payload.query])
+        embedding_service = EmbeddingService()
+        query_vecs = await embedding_service.embed(texts=[payload.query])
         if not query_vecs:
             return []
         query_vec = query_vecs[0]

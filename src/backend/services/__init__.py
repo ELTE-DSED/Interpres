@@ -3,8 +3,7 @@ Services module - exports all service classes and factory functions.
 """
 
 from .correction_services import (
-    ByT5CorrectionService,
-    SkipCorrectionService,
+    CorrectionService,
     get_correction_service,
 )
 from .llm_services import (
@@ -14,10 +13,8 @@ from .llm_services import (
 )
 from .models import get_available_models
 from .ocr_services import (
-    GeminiService,
-    GPTService,
-    ModalPaddleOCRService,
-    Qwen2VLCATMuSService,
+    PaddleService,
+    QwenService,
     TrOCRMedievalService,
     TrOCRTridisService,
     get_ocr_service,
@@ -25,26 +22,22 @@ from .ocr_services import (
 from .pipeline import Pipeline, save_pipeline_result
 from .rag_services import (
     RAGService,
-    SkipRAGService,
     get_rag_service,
 )
+from .skip_service import SkipService
 
 __all__ = [
     # OCR
     "TrOCRTridisService",
     "TrOCRMedievalService",
-    "Qwen2VLCATMuSService",
-    "ModalPaddleOCRService",
-    "GeminiService",
-    "GPTService",
+    "QwenService",
+    "PaddleService",
     "get_ocr_service",
     # Correction
-    "SkipCorrectionService",
-    "ByT5CorrectionService",
+    "CorrectionService",
     "get_correction_service",
     # RAG
     "RAGService",
-    "SkipRAGService",
     "get_rag_service",
     # LLM
     "GeminiLLMService",
@@ -53,6 +46,7 @@ __all__ = [
     # Pipeline
     "Pipeline",
     "save_pipeline_result",
+    "SkipService",
     # Models
     "get_available_models",
 ]
