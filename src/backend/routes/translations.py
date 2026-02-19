@@ -10,6 +10,9 @@ from db import (
     get_translation,
     get_user_translation_count,
     get_user_translations,
+    share_translation,
+    unshare_translation,
+    get_shared_translation,
 )
 
 from .dependencies import get_current_user_id
@@ -33,24 +36,7 @@ async def list_translations(
     total = get_user_translation_count(user_id)
 
     return TranslationsListResponse(
-        translations=[
-            TranslationResponse(
-                id=t["id"],
-                image_name=t["image_name"],
-                image_path=t.get("image_path"),
-                ocr_model=t["ocr_model"],
-                correction_model=t["correction_model"],
-                llm_model=t["llm_model"],
-                ocr_text=t["ocr_text"],
-                corrected_text=t["corrected_text"],
-                rag_context=t["rag_context"],
-                llm_response=t["llm_response"],
-                prompt=t["prompt"],
-                final_prompt=t.get("final_prompt"),
-                created_at=str(t["created_at"]),
-            )
-            for t in translations
-        ],
+        translations=[TranslationResponse(**t) for t in translations],
         total=total,
         limit=limit,
         offset=offset,
@@ -71,21 +57,7 @@ async def get_translation_by_id(
     if not translation:
         raise HTTPException(status_code=404, detail="Translation not found")
 
-    return TranslationResponse(
-        id=translation["id"],
-        image_name=translation["image_name"],
-        image_path=translation.get("image_path"),
-        ocr_model=translation["ocr_model"],
-        correction_model=translation["correction_model"],
-        llm_model=translation["llm_model"],
-        ocr_text=translation["ocr_text"],
-        corrected_text=translation["corrected_text"],
-        rag_context=translation["rag_context"],
-        llm_response=translation["llm_response"],
-        prompt=translation["prompt"],
-        final_prompt=translation.get("final_prompt"),
-        created_at=str(translation["created_at"]),
-    )
+    return TranslationResponse(**translation)
 
 
 @router.delete("/translations/{translation_id}")
@@ -116,3 +88,50 @@ async def delete_all_translations_endpoint(
 
     deleted_count = delete_all_translations(user_id)
     return {"status": "deleted", "count": deleted_count}
+
+
+@router.post("/translations/{translation_id}/share")
+async def share_translation_endpoint(
+    translation_id: int,
+    request: Request = None,
+):
+    """Enable sharing for a translation."""
+    user_id = get_current_user_id(request)
+    if not user_id:
+        raise HTTPException(status_code=401, detail="Authentication required")
+
+    share_id = share_translation(translation_id, user_id)
+    if not share_id:
+        raise HTTPException(status_code=404, detail="Translation not found")
+
+    return {"status": "shared", "share_id": share_id}
+
+
+@router.post("/translations/{translation_id}/unshare")
+async def unshare_translation_endpoint(
+    translation_id: int,
+    request: Request = None,
+):
+    """Disable sharing for a translation."""
+    user_id = get_current_user_id(request)
+    if not user_id:
+        raise HTTPException(status_code=401, detail="Authentication required")
+
+    success = unshare_translation(translation_id, user_id)
+    if not success:
+        raise HTTPException(status_code=404, detail="Translation not found")
+
+    return {"status": "unshared"}
+
+
+@router.get("/public/translations/{share_id}", response_model=TranslationResponse)
+async def get_public_translation_endpoint(
+    share_id: str,
+):
+    """Get a shared translation by share_id (no auth required)."""
+    translation = get_shared_translation(share_id)
+    if not translation:
+        raise HTTPException(status_code=404, detail="Translation not found or not shared")
+
+    return TranslationResponse(**translation)
+
