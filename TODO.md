@@ -15,3 +15,6 @@ Find good dictionaries, databases to improve my vector database
     - [ ] Configure Watchtower for auto-updates from GHCR
     - [ ] Set up Nginx/Caddy as reverse proxy
     - [ ] Configure SSL (Let's Encrypt)
+
+- when a user delete the uploaded image, we should delete it in our database too
+- when user types some prompts into the prompt box in scriptorium, there is a litte thing to ask them whether they wanna save it into PROMPTS
