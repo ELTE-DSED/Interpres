@@ -51,6 +51,9 @@ from .translations import (
     get_user_translations,
     save_image_file,
     save_translation,
+    share_translation,
+    unshare_translation,
+    get_shared_translation,
 )
 
 # User operations
@@ -80,6 +83,9 @@ __all__ = [
     "delete_translation",
     "delete_all_translations",
     "get_user_translation_count",
+    "share_translation",
+    "unshare_translation",
+    "get_shared_translation",
     # Prompts
     "save_prompt",
     "get_user_prompts",

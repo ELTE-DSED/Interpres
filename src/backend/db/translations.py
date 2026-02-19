@@ -74,6 +74,36 @@ def save_translation(
         return translation.id
 
 
+def _format_translation(t: Translation) -> dict[str, Any]:
+    """Helper to consistently format Translation objects into dictionaries."""
+    t_dict = {
+        "id": t.id,
+        "user_id": t.user_id,
+        "image_name": t.image_name,
+        "image_path": t.image_path,
+        "ocr_model": t.ocr_model,
+        "correction_model": t.correction_model,
+        "rag_model": t.rag_model,
+        "llm_model": t.llm_model,
+        "ocr_text": t.ocr_text,
+        "corrected_text": t.corrected_text,
+        "llm_response": t.llm_response,
+        "prompt": t.prompt,
+        "final_prompt": t.final_prompt,
+        "note": t.note,
+        "created_at": t.created_at.isoformat() if t.created_at else None,
+        "is_shared": getattr(t, "is_shared", False),
+        "share_id": str(t.share_id) if getattr(t, "share_id", None) else None,
+    }
+
+    try:
+        t_dict["rag_context"] = json.loads(t.rag_context) if t.rag_context else []
+    except Exception:
+        t_dict["rag_context"] = []
+        
+    return t_dict
+
+
 def get_user_translations(user_id: str, limit: int = 50, offset: int = 0) -> list[dict[str, Any]]:
     """Get user's translation history, ordered by most recent first."""
     with get_session() as session:
@@ -86,34 +116,7 @@ def get_user_translations(user_id: str, limit: int = 50, offset: int = 0) -> lis
             .all()
         )
 
-        result = []
-        for t in translations:
-            t_dict = {
-                "id": t.id,
-                "user_id": t.user_id,
-                "image_name": t.image_name,
-                "image_path": t.image_path,
-                "ocr_model": t.ocr_model,
-                "correction_model": t.correction_model,
-                "rag_model": t.rag_model,
-                "llm_model": t.llm_model,
-                "ocr_text": t.ocr_text,
-                "corrected_text": t.corrected_text,
-                "llm_response": t.llm_response,
-                "prompt": t.prompt,
-                "final_prompt": t.final_prompt,
-                "note": t.note,
-                "created_at": t.created_at.isoformat() if t.created_at else None,
-            }
-
-            # Parse rag_context from JSON
-            try:
-                t_dict["rag_context"] = json.loads(t.rag_context) if t.rag_context else []
-            except Exception:
-                t_dict["rag_context"] = []
-
-            result.append(t_dict)
-        return result
+        return [_format_translation(t) for t in translations]
 
 
 def get_translation(translation_id: int, user_id: str) -> dict[str, Any] | None:
@@ -122,28 +125,7 @@ def get_translation(translation_id: int, user_id: str) -> dict[str, Any] | None:
         t = session.query(Translation).filter(Translation.id == translation_id, Translation.user_id == user_id).first()
 
         if t:
-            t_dict = {
-                "id": t.id,
-                "user_id": t.user_id,
-                "image_name": t.image_name,
-                "image_path": t.image_path,
-                "ocr_model": t.ocr_model,
-                "correction_model": t.correction_model,
-                "rag_model": t.rag_model,
-                "llm_model": t.llm_model,
-                "ocr_text": t.ocr_text,
-                "corrected_text": t.corrected_text,
-                "llm_response": t.llm_response,
-                "prompt": t.prompt,
-                "final_prompt": t.final_prompt,
-                "note": t.note,
-                "created_at": t.created_at.isoformat() if t.created_at else None,
-            }
-            try:
-                t_dict["rag_context"] = json.loads(t.rag_context) if t.rag_context else []
-            except Exception:
-                t_dict["rag_context"] = []
-            return t_dict
+            return _format_translation(t)
         return None
 
 
@@ -199,3 +181,47 @@ def get_user_translation_count(user_id: str) -> int:
     """Get total count of user's translations."""
     with get_session() as session:
         return session.query(func.count(Translation.id)).filter(Translation.user_id == user_id).scalar()
+
+
+def share_translation(translation_id: int, user_id: str) -> str | None:
+    """Enable sharing for a translation and return the generated share_id."""
+    with get_session() as session:
+        t = session.query(Translation).filter(Translation.id == translation_id, Translation.user_id == user_id).first()
+        if not t:
+            return None
+            
+        if not t.is_shared:
+            t.is_shared = True
+            if not t.share_id:
+                t.share_id = uuid.uuid4()
+            session.add(t)
+            session.flush()
+            
+        return str(t.share_id)
+
+
+def unshare_translation(translation_id: int, user_id: str) -> bool:
+    """Disable sharing for a translation."""
+    with get_session() as session:
+        t = session.query(Translation).filter(Translation.id == translation_id, Translation.user_id == user_id).first()
+        if not t:
+            return False
+            
+        t.is_shared = False
+        session.add(t)
+        return True
+
+
+def get_shared_translation(share_id: str) -> dict[str, Any] | None:
+    """Get a shared translation by its share_id."""
+    try:
+        parsed_uuid = uuid.UUID(share_id)
+    except ValueError:
+        return None
+        
+    with get_session() as session:
+        t = session.query(Translation).filter(Translation.share_id == parsed_uuid, Translation.is_shared == True).first()
+        if not t:
+            return None
+            
+        return _format_translation(t)

@@ -63,6 +63,8 @@ class Translation(Base):
     final_prompt: Mapped[str | None] = mapped_column(Text)
     note: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(TIMESTAMP, server_default=func.now())
+    is_shared: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    share_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), unique=True, nullable=True)
 
     user: Mapped["User"] = relationship(back_populates="translations")
 

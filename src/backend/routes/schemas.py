@@ -35,6 +35,8 @@ class TranslationResponse(BaseModel):
     prompt: str | None
     final_prompt: str | None  # Complete prompt with RAG context
     created_at: str
+    is_shared: bool = False
+    share_id: str | None = None
 
 
 class TranslationsListResponse(BaseModel):
