@@ -18,3 +18,4 @@ Find good dictionaries, databases to improve my vector database
 
 - when a user delete the uploaded image, we should delete it in our database too
 - when user types some prompts into the prompt box in scriptorium, there is a litte thing to ask them whether they wanna save it into PROMPTS
+- display the note from llm if any
