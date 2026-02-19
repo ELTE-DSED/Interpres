@@ -33,7 +33,7 @@ class OCRInterface(ModalInterface, ABC):
             return [f"[ERROR] Invalid image input type: {type(image)}. Please provide image as bytes."]
 
         try:
-            logger.info(f"Calling Modal service {self.service_name}.process with args={args}...")
+            logger.info(f"Calling Modal service {self._service_name}.process with args={args}...")
 
             # Call remote method
             result = await self._get_service().process.remote.aio(image, *args)
