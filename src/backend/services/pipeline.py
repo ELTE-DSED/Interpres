@@ -97,7 +97,7 @@ class Pipeline:
         def has_error(lines: list[str]) -> str | None:
             """Check if any line is an error message. Returns error string or None."""
             for line in lines:
-                if line.startswith("[") and ("Error]" in line or "Error:" in line):
+                if "[ERROR]" in line:
                     return line
             return None
 
@@ -157,7 +157,7 @@ class Pipeline:
                 yield {"stage": "rag", "status": "running"}
 
                 rag_queries = [ocr_text]
-                if self.correction.is_skip():
+                if not self.correction.is_skip():
                     rag_queries.append(corrected_text)
 
                 # Use structured retrieval (multi-query + table-tagged)
@@ -225,7 +225,7 @@ class Pipeline:
                 # Collect full LLM response silently (it's JSON, not user-facing)
                 llm_response = ""
                 async for chunk in self.llm.generate(full_prompt, image_input=image_input):
-                    if chunk.startswith("[") and ("Error]" in chunk or "Error:" in chunk):
+                    if "[ERROR]" in chunk:
                         yield {"stage": "llm", "status": "failed", "result": chunk}
                         return
                     llm_response += chunk
