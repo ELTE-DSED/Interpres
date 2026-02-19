@@ -100,7 +100,7 @@ def _format_translation(t: Translation) -> dict[str, Any]:
         t_dict["rag_context"] = json.loads(t.rag_context) if t.rag_context else []
     except Exception:
         t_dict["rag_context"] = []
-        
+
     return t_dict
 
 
@@ -189,14 +189,14 @@ def share_translation(translation_id: int, user_id: str) -> str | None:
         t = session.query(Translation).filter(Translation.id == translation_id, Translation.user_id == user_id).first()
         if not t:
             return None
-            
+
         if not t.is_shared:
             t.is_shared = True
             if not t.share_id:
                 t.share_id = uuid.uuid4()
             session.add(t)
             session.flush()
-            
+
         return str(t.share_id)
 
 
@@ -206,7 +206,7 @@ def unshare_translation(translation_id: int, user_id: str) -> bool:
         t = session.query(Translation).filter(Translation.id == translation_id, Translation.user_id == user_id).first()
         if not t:
             return False
-            
+
         t.is_shared = False
         session.add(t)
         return True
@@ -218,10 +218,10 @@ def get_shared_translation(share_id: str) -> dict[str, Any] | None:
         parsed_uuid = uuid.UUID(share_id)
     except ValueError:
         return None
-        
+
     with get_session() as session:
-        t = session.query(Translation).filter(Translation.share_id == parsed_uuid, Translation.is_shared == True).first()
+        t = session.query(Translation).filter(Translation.share_id == parsed_uuid, Translation.is_shared).first()
         if not t:
             return None
-            
+
         return _format_translation(t)
