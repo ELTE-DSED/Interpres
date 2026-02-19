@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { toast } from "sonner";
 import { API_URL } from "@/lib/types";
 
 interface ManuscriptCardProps {
@@ -11,8 +12,11 @@ interface ManuscriptCardProps {
     llmModel: string | null;
     llmResponse: string | null;
     createdAt: string;
+    isShared?: boolean;
+    shareId?: string | null;
     onExpand: (id: number) => void;
     onDelete: (id: number) => void;
+    onToggleShare?: (id: number, currentlyShared: boolean) => void;
 }
 
 
@@ -24,8 +28,11 @@ export default function ManuscriptCard({
     llmModel,
     llmResponse,
     createdAt,
+    isShared = false,
+    shareId = null,
     onExpand,
     onDelete,
+    onToggleShare,
 }: ManuscriptCardProps) {
     const [isHovered, setIsHovered] = useState(false);
 
@@ -129,7 +136,7 @@ export default function ManuscriptCard({
                 </p>
 
                 {/* Footer with date */}
-                <div className="flex items-center justify-between text-xs text-[var(--parchment-dark)]">
+                <div className={`flex items-center justify-between text-xs text-[var(--parchment-dark)] ${onToggleShare ? 'mb-3' : ''}`}>
                     <span>{formatDate(createdAt)}</span>
                     <span className="flex items-center gap-1 text-[var(--gold)]/60 group-hover:text-[var(--gold)] transition-colors">
                         <span>View</span>
@@ -138,6 +145,35 @@ export default function ManuscriptCard({
                         </svg>
                     </span>
                 </div>
+
+                {/* Sharing Footer */}
+                {onToggleShare && (
+                    <div className="pt-3 border-t border-[var(--border-ornate)] flex items-center justify-between" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex items-center gap-2">
+                            <button
+                                onClick={(e) => { e.stopPropagation(); onToggleShare(id, isShared); }}
+                                className={`w-8 h-4 rounded-full relative transition-colors ${isShared ? 'bg-[var(--gold)]' : 'bg-[#1a1510] border border-[var(--border-ornate)]'}`}
+                            >
+                                <div className={`absolute top-[1px] left-[1.5px] w-3 h-3 bg-[var(--parchment)] rounded-full transition-transform ${isShared ? 'translate-x-4' : 'translate-x-0'}`} />
+                            </button>
+                            <span className="text-xs text-[var(--parchment-dark)]">{isShared ? 'Public' : 'Private'}</span>
+                        </div>
+                        {isShared && shareId && (
+                            <button
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    const url = `${window.location.origin}/share/${shareId}`;
+                                    navigator.clipboard.writeText(url);
+                                    toast.success("Link copied to clipboard!");
+                                }}
+                                className="text-xs text-[var(--gold)] hover:text-white transition-colors flex items-center gap-1 bg-[var(--gold)]/10 px-2 py-1 rounded-md border border-[var(--gold)]/20"
+                            >
+                                <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>
+                                Copy Link
+                            </button>
+                        )}
+                    </div>
+                )}
             </div>
         </div>
     );

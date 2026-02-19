@@ -21,6 +21,8 @@ interface Translation {
     prompt: string | null;
     final_prompt: string | null;
     created_at: string;
+    is_shared: boolean;
+    share_id: string | null;
 }
 
 interface TranslationsResponse {
@@ -104,6 +106,43 @@ export default function HistoryPage() {
             },
             duration: 5000,
         });
+    };
+
+    const handleToggleShare = async (id: number, currentlyShared: boolean) => {
+        try {
+            const endpoint = currentlyShared ? 'unshare' : 'share';
+            const res = await fetch(`${API_URL}/translations/${id}/${endpoint}`, {
+                method: "POST",
+                credentials: "include",
+            });
+
+            if (!res.ok) throw new Error("Failed to toggle share status");
+
+            const data = await res.json();
+
+            // Optimistically update the translation in the list
+            setTranslations(prev => prev.map(t => {
+                if (t.id === id) {
+                    return {
+                        ...t,
+                        is_shared: !currentlyShared,
+                        share_id: currentlyShared ? null : data.share_id
+                    };
+                }
+                return t;
+            }));
+
+            if (!currentlyShared) {
+                toast.success("Translation is now public", {
+                    description: "You can copy the link from the card."
+                });
+            } else {
+                toast.success("Translation is private again");
+            }
+        } catch (err) {
+            toast.error("Failed to update sharing status");
+            console.error(err);
+        }
     };
 
     const handleExpand = (id: number) => {
@@ -194,8 +233,11 @@ export default function HistoryPage() {
                                 llmModel={t.llm_model}
                                 llmResponse={t.llm_response}
                                 createdAt={t.created_at}
+                                isShared={t.is_shared}
+                                shareId={t.share_id}
                                 onExpand={handleExpand}
                                 onDelete={handleDelete}
+                                onToggleShare={handleToggleShare}
                             />
                         ))}
                     </div>
