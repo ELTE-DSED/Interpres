@@ -1,0 +1,61 @@
+@startuml use_case_diagram
+left to right direction
+skinparam packageStyle rectangle
+
+' Aesthetics
+skinparam BackgroundColor #FCF5E5
+skinparam usecase {
+    BackgroundColor #FFF3E0
+    BorderColor #800020
+    ArrowColor #800020
+}
+skinparam actor {
+    BackgroundColor #FFF3E0
+    BorderColor #800020
+}
+skinparam TitleFontColor #800020
+skinparam TitleFontSize 20
+
+title Use Case Diagram for Interpres
+
+actor Scholar
+
+rectangle "Interpres Platform" {
+    usecase "Authenticate" as UC_Auth
+    
+    usecase "Manage Library" as UC_Collections
+    usecase "Create Document Collection" as UC_CreateCol
+    usecase "Manage Documents" as UC_Documents
+    usecase "View Document" as UC_ViewDoc
+    usecase "Upload Manuscript" as UC_UploadDoc
+
+    usecase "Translate Manuscript" as UC_Translate
+    usecase "Perform OCR" as UC_OCR
+    usecase "Correct Medieval Latin" as UC_Correct
+    usecase "Retrieve Context (RAG)" as UC_RAG
+    usecase "Generate Final Translation" as UC_Generate
+
+    usecase "Export Translation" as UC_Export
+}
+
+Scholar --> UC_Auth
+Scholar --> UC_Collections
+Scholar --> UC_Documents
+Scholar --> UC_Translate
+Scholar --> UC_Export
+
+UC_Collections ..> UC_Auth : <<include>>
+UC_Documents ..> UC_Auth : <<include>>
+UC_Translate ..> UC_Auth : <<include>>
+UC_Export ..> UC_Auth : <<include>>
+
+UC_Collections <|-- UC_CreateCol
+UC_Documents <|-- UC_UploadDoc
+UC_Documents <|-- UC_ViewDoc
+
+UC_Translate ..> UC_OCR : <<include>>
+UC_Translate ..> UC_Correct : <<include>>
+UC_Translate ..> UC_RAG : <<include>>
+UC_Translate ..> UC_Generate : <<include>>
+
+@enduml
