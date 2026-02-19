@@ -7,12 +7,12 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from db import (
     delete_all_translations,
     delete_translation,
+    get_shared_translation,
     get_translation,
     get_user_translation_count,
     get_user_translations,
     share_translation,
     unshare_translation,
-    get_shared_translation,
 )
 
 from .dependencies import get_current_user_id
@@ -134,4 +134,3 @@ async def get_public_translation_endpoint(
         raise HTTPException(status_code=404, detail="Translation not found or not shared")
 
     return TranslationResponse(**translation)
-
