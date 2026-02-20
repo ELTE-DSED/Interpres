@@ -18,6 +18,7 @@ interface Translation {
     llm_response: string | null;
     prompt: string | null;
     final_prompt: string | null;
+    note: string | null;
     created_at: string;
 }
 
