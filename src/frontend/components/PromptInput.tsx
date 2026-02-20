@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useRef, useEffect } from 'react';
-import { SavedPrompt } from '@/lib/types';
+import React, { useRef, useEffect, useState } from 'react';
+import { SavedPrompt, API_URL } from '@/lib/types';
+import { toast } from 'sonner';
 
 interface PromptInputProps {
     prompt: string;
@@ -9,6 +10,7 @@ interface PromptInputProps {
     savedPrompts: SavedPrompt[];
     isAuthenticated: boolean;
     loading: boolean;
+    onPromptSaved?: () => void; // Optional callback to refresh prompts
 }
 
 export const PromptInput: React.FC<PromptInputProps> = ({
@@ -17,16 +19,50 @@ export const PromptInput: React.FC<PromptInputProps> = ({
     savedPrompts,
     isAuthenticated,
     loading,
+    onPromptSaved,
 }) => {
     const promptTextareaRef = useRef<HTMLTextAreaElement>(null);
+    const [isSavingUserPrompt, setIsSavingUserPrompt] = useState(false);
+    const [newPromptTitle, setNewPromptTitle] = useState("");
+    const [isSaving, setIsSaving] = useState(false);
 
-    // Auto-resize when prompt changes externally (e.g., from saved prompts)
-    useEffect(() => {
+    const adjustHeight = () => {
         if (promptTextareaRef.current) {
             promptTextareaRef.current.style.height = 'auto';
             promptTextareaRef.current.style.height = Math.max(128, promptTextareaRef.current.scrollHeight) + 'px';
         }
+    };
+
+    // Auto-resize when prompt changes externally (e.g., from saved prompts)
+    useEffect(() => {
+        adjustHeight();
     }, [prompt]);
+
+    const handleSavePrompt = async () => {
+        if (!newPromptTitle.trim() || !prompt.trim()) return;
+
+        setIsSaving(true);
+        try {
+            const res = await fetch(`${API_URL}/prompts`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ title: newPromptTitle.trim(), content: prompt.trim() }),
+                credentials: "include",
+            });
+
+            if (!res.ok) throw new Error("Failed to save prompt");
+
+            toast.success("Prompt saved to gallery!");
+            setIsSavingUserPrompt(false);
+            setNewPromptTitle("");
+            if (onPromptSaved) onPromptSaved();
+        } catch (err) {
+            toast.error("Failed to save prompt. Please try again.");
+            console.error(err);
+        } finally {
+            setIsSaving(false);
+        }
+    };
 
     return (
         <div
@@ -37,9 +73,21 @@ export const PromptInput: React.FC<PromptInputProps> = ({
                 boxShadow: '0 4px 20px rgba(0, 0, 0, 0.4)',
             }}
         >
-            <label className="flex items-center gap-2 mb-3 text-sm font-medium" style={{ fontFamily: 'Cinzel, serif', color: '#c9a227' }}>
-                <span>✍</span> Enter Thy Query
-            </label>
+            <div className="flex items-center justify-between mb-3">
+                <label className="flex items-center gap-2 text-sm font-medium" style={{ fontFamily: 'Cinzel, serif', color: '#c9a227' }}>
+                    <span>✍</span> Enter Thy Query
+                </label>
+                {isAuthenticated && prompt.trim() && (
+                    <button
+                        onClick={() => setIsSavingUserPrompt(true)}
+                        className="text-xs hover:text-[var(--gold)] transition-colors"
+                        style={{ color: 'rgba(201, 162, 39, 0.7)', fontFamily: 'Cinzel, serif' }}
+                        disabled={loading}
+                    >
+                        + Save prompt
+                    </button>
+                )}
+            </div>
 
             {/* Prompt Picker - Only show if user has saved prompts */}
             {isAuthenticated && savedPrompts.length > 0 && (
@@ -78,11 +126,7 @@ export const PromptInput: React.FC<PromptInputProps> = ({
                 value={prompt}
                 onChange={(e) => {
                     setPrompt(e.target.value);
-                    // Auto-resize
-                    if (promptTextareaRef.current) {
-                        promptTextareaRef.current.style.height = 'auto';
-                        promptTextareaRef.current.style.height = Math.max(128, promptTextareaRef.current.scrollHeight) + 'px';
-                    }
+                    adjustHeight();
                 }}
                 disabled={loading}
                 placeholder="e.g., Translate this medieval Latin manuscript..."
@@ -97,6 +141,60 @@ export const PromptInput: React.FC<PromptInputProps> = ({
                     overflow: 'hidden',
                 }}
             />
+
+            {/* Save Prompt Modal */}
+            {isSavingUserPrompt && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+                    <div
+                        className="rounded-lg p-6 max-w-sm w-full"
+                        style={{
+                            background: 'linear-gradient(135deg, rgba(61, 41, 20, 0.95) 0%, rgba(43, 24, 16, 0.95) 100%)',
+                            border: '1px solid rgba(201, 162, 39, 0.5)',
+                            boxShadow: '0 8px 32px rgba(0, 0, 0, 0.5)',
+                        }}
+                    >
+                        <h3 className="text-lg font-bold mb-4" style={{ fontFamily: 'Cinzel, serif', color: '#c9a227' }}>
+                            Save Prompt
+                        </h3>
+
+                        <div className="space-y-4">
+                            <div>
+                                <label className="block text-sm font-medium mb-1 text-[var(--parchment-dark)]">Title</label>
+                                <input
+                                    type="text"
+                                    value={newPromptTitle}
+                                    onChange={(e) => setNewPromptTitle(e.target.value)}
+                                    placeholder="e.g., General Translation"
+                                    className="w-full px-3 py-2 rounded-lg text-sm bg-black/30 border border-[#c9a227]/30 text-[#f5f0e6] focus:outline-none focus:border-[#c9a227]/70"
+                                    autoFocus
+                                />
+                            </div>
+
+                            <div className="flex gap-3 mt-6">
+                                <button
+                                    onClick={() => setIsSavingUserPrompt(false)}
+                                    className="flex-1 py-2 px-4 rounded-lg text-sm hover:bg-black/20"
+                                    style={{ color: '#f5f0e6', border: '1px solid rgba(245, 240, 230, 0.2)' }}
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    onClick={handleSavePrompt}
+                                    disabled={!newPromptTitle.trim() || isSaving}
+                                    className="flex-1 py-2 px-4 rounded-lg text-sm font-medium disabled:opacity-50"
+                                    style={{
+                                        background: 'linear-gradient(135deg, #722f37 0%, #8b3a42 100%)',
+                                        color: '#f5f0e6',
+                                        border: '1px solid rgba(201, 162, 39, 0.4)'
+                                    }}
+                                >
+                                    {isSaving ? "Saving..." : "Save"}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };

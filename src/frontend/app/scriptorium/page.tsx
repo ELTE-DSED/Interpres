@@ -122,7 +122,7 @@ export default function Home() {
   }, []);
 
   // Fetch saved prompts when logged in
-  useEffect(() => {
+  const fetchSavedPrompts = useCallback(() => {
     if (user) {
       fetch(`${API_URL}/prompts`, {
         credentials: "include",
@@ -134,6 +134,10 @@ export default function Home() {
       setSavedPrompts([]);
     }
   }, [user]);
+
+  useEffect(() => {
+    fetchSavedPrompts();
+  }, [fetchSavedPrompts]);
 
   // Restore pending settings after login
   useEffect(() => {
@@ -513,7 +517,6 @@ export default function Home() {
                 user={user}
                 onLogin={handleLogin}
                 onLogout={handleLogout}
-                onOpenSettings={() => setShowSettings(true)}
               />
             </div>
           </div>
@@ -738,6 +741,15 @@ export default function Home() {
                   )}
                 </div>
 
+                <PromptInput
+                  prompt={prompt}
+                  setPrompt={setPrompt}
+                  savedPrompts={savedPrompts}
+                  isAuthenticated={isAuthenticated}
+                  loading={loading}
+                  onPromptSaved={fetchSavedPrompts}
+                />
+
                 {/* Upload & Prompt Card */}
                 <div
                   className="rounded-lg p-5"
@@ -747,13 +759,9 @@ export default function Home() {
                     boxShadow: '0 4px 20px rgba(0, 0, 0, 0.4)',
                   }}
                 >
-                  {/* Upload Section */}
                   <ImageUpload
-                    file={null} // Deprecated
-                    setFile={() => { }} // Deprecated
                     files={files}
                     setFiles={setFiles}
-                    multiple={true} // ALWAYS TRUE
                     imageUrl={imageUrl}
                     setImageUrl={setImageUrl}
                     urlLoading={urlLoading}
@@ -761,7 +769,6 @@ export default function Home() {
                     isDragging={isDragging}
                     setIsDragging={setIsDragging}
                   />
-
 
                   {/* Run Button */}
                   <button
@@ -864,6 +871,20 @@ export default function Home() {
                   output={partialResults.translation || (pipelineStatus.llm === 'running' ? '...' : result?.translation)}
                 />
 
+                {/* Translator Note */}
+                {(partialResults.note || result?.note) && (
+                  <div className="mt-4 p-4 rounded-lg bg-[var(--deep-brown)] border border-[var(--gold)]/20 shadow-inner">
+                    <h4 className="text-sm text-[var(--gold)]/80 mb-2 flex items-center gap-2" style={{ fontFamily: "var(--font-cinzel), serif" }}>
+                      <span>💡</span> Translator&apos;s Note
+                    </h4>
+                    <div className="text-sm text-[var(--parchment-dark)] italic" style={{ fontFamily: "var(--font-cormorant), serif" }}>
+                      <ReactMarkdown>
+                        {(partialResults.note || result?.note)!}
+                      </ReactMarkdown>
+                    </div>
+                  </div>
+                )}
+
                 {/* Final Prompt Display - Show complete prompt with RAG context */}
                 {finalPrompt && (
                   <div className="mt-6 p-6 bg-white dark:bg-gray-800 rounded-lg border-2 border-amber-600/30">
@@ -878,16 +899,6 @@ export default function Home() {
               </>
             )}
 
-            {/* Prompt Section - Only show if LLM is not skip and we are in single mode or batch mode config */}
-            {((!isBatchMode && llmModel !== "skip") || (isBatchMode && llmModel !== "skip")) && (
-              <PromptInput
-                prompt={prompt}
-                setPrompt={setPrompt}
-                savedPrompts={savedPrompts}
-                isAuthenticated={isAuthenticated}
-                loading={loading}
-              />
-            )}
           </div>
         </div>
 
