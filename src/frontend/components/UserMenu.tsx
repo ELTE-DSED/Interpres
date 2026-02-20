@@ -14,10 +14,9 @@ interface UserMenuProps {
     user: User | null;
     onLogin: () => void;
     onLogout: () => void;
-    onOpenSettings: () => void;
 }
 
-export default function UserMenu({ user, onLogin, onLogout, onOpenSettings }: UserMenuProps) {
+export default function UserMenu({ user, onLogin, onLogout }: UserMenuProps) {
     const [isOpen, setIsOpen] = useState(false);
 
     if (!user) {
