@@ -33,7 +33,7 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
             const fileName = imageUrl.split('/').pop() || 'image.jpg';
             const fetchedFile = new File([blob], fileName, { type: blob.type });
             if (setFiles) {
-                setFiles([fetchedFile]);
+                setFiles((prev: File[]) => [...(prev || []), fetchedFile]);
             }
             setImageUrl('');
         } catch {
