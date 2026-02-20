@@ -172,7 +172,7 @@ export const PromptInput: React.FC<PromptInputProps> = ({
 
                             <div className="flex gap-3 mt-6">
                                 <button
-                                    onClick={() => setIsSavingUserPrompt(false)}
+                                    onClick={() => { setIsSavingUserPrompt(false); setNewPromptTitle(""); }}
                                     className="flex-1 py-2 px-4 rounded-lg text-sm hover:bg-black/20"
                                     style={{ color: '#f5f0e6', border: '1px solid rgba(245, 240, 230, 0.2)' }}
                                 >

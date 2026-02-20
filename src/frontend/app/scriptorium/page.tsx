@@ -5,7 +5,6 @@ import Link from "next/link";
 import { toast } from "sonner";
 import PipelineStage from "@/components/PipelineStage";
 import UserMenu from "@/components/UserMenu";
-import ApiKeyModal from "@/components/ApiKeyModal";
 import BatchProgressPanel from "@/components/BatchProgressPanel";
 import { SelectDropdown, ModelVariantInput, SubModelSelect } from "@/components/FormControls";
 import { ImageUpload } from "@/components/ImageUpload";
@@ -59,7 +58,7 @@ export default function Home() {
 
   // Auth state
   const [user, setUser] = useState<User | null>(null);
-  const [showSettings, setShowSettings] = useState(false);
+
 
   // Saved prompts for picker
   const [savedPrompts, setSavedPrompts] = useState<SavedPrompt[]>([]);
@@ -908,15 +907,7 @@ export default function Home() {
         </footer>
       </div>
 
-      {/* API Key Settings Modal */}
-      {user && (
-        <ApiKeyModal
-          isOpen={showSettings}
-          onClose={() => setShowSettings(false)}
-          savedKeys={user.api_keys}
-          onKeysUpdated={fetchUser}
-        />
-      )}
+
     </div>
   );
 }
