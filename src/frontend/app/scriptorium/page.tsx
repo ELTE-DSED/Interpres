@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
-import Link from "next/link";
 import { toast } from "sonner";
 import PipelineStage from "@/components/PipelineStage";
 import UserMenu from "@/components/UserMenu";
@@ -906,8 +905,6 @@ export default function Home() {
           © Anno Domini MMXXVI Interpres. BSc Thesis Project.
         </footer>
       </div>
-
-
     </div>
   );
 }
