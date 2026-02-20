@@ -32,6 +32,7 @@ class TranslationResponse(BaseModel):
     corrected_text: str | None
     rag_context: list[str]
     llm_response: str | None
+    note: str | None = None
     prompt: str | None
     final_prompt: str | None  # Complete prompt with RAG context
     created_at: str

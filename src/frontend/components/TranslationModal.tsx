@@ -2,6 +2,7 @@
 
 import { useEffect, useCallback } from "react";
 import ReactMarkdown from "react-markdown";
+import Link from "next/link";
 import { API_URL } from "@/lib/types";
 
 export interface Translation {
@@ -17,6 +18,7 @@ export interface Translation {
     llm_response: string | null;
     prompt: string | null;
     final_prompt: string | null;
+    note: string | null;
     created_at: string;
 }
 
@@ -139,13 +141,27 @@ export function TranslationView({ translation, onClose, isModal = false }: Trans
                         </ReactMarkdown>
                     </div>
 
+                    {/* LLM Note section */}
+                    {translation.note && (
+                        <div className="mt-4 p-5 rounded-lg border shadow-inner" style={{ background: 'rgba(61, 41, 20, 0.6)', borderColor: 'rgba(201, 162, 39, 0.2)' }}>
+                            <h4 className="text-sm font-semibold mb-3 flex items-center gap-2" style={{ fontFamily: "var(--font-cinzel), serif", color: '#f5f0e6' }}>
+                                <span style={{ color: '#c9a227' }}>💡</span> Translator&apos;s Note
+                            </h4>
+                            <div className="prose prose-sm prose-invert max-w-none" style={{ color: '#d4c5a9', fontFamily: "var(--font-cormorant), serif" }}>
+                                <ReactMarkdown>
+                                    {translation.note}
+                                </ReactMarkdown>
+                            </div>
+                        </div>
+                    )}
+
                     {/* Prompt section */}
                     {translation.prompt && (
                         <div className="mt-6 pt-4 border-t border-[var(--border-ornate)]">
                             <h4 className="text-sm text-[var(--gold)]/80 mb-2" style={{ fontFamily: "var(--font-cinzel), serif" }}>
                                 Prompt Used
                             </h4>
-                            <p className="text-sm text-[var(--parchment-dark)] italic">
+                            <p className="text-sm" style={{ color: '#d4c5a9', fontFamily: "var(--font-cormorant), serif" }}>
                                 {translation.prompt}
                             </p>
                         </div>
@@ -153,14 +169,14 @@ export function TranslationView({ translation, onClose, isModal = false }: Trans
 
                     {/* RAG Context (if available) */}
                     {translation.rag_context && translation.rag_context.length > 0 && (
-                        <details className="mt-4 pb-6">
-                            <summary className="cursor-pointer text-[var(--gold)]/80 text-sm hover:text-[var(--gold)]" style={{ fontFamily: "var(--font-cinzel), serif" }}>
-                                Reference Context ({translation.rag_context.length} sources)
+                        <details className="mt-4 pb-6 group">
+                            <summary className="cursor-pointer text-sm hover:opacity-80 flex items-center gap-2" style={{ fontFamily: "var(--font-cinzel), serif", color: '#c9a227' }}>
+                                <span className="transform transition-transform group-open:rotate-90">▶</span> Reference Context ({translation.rag_context.length} sources)
                             </summary>
-                            <div className="mt-2 space-y-2">
+                            <div className="mt-4 space-y-3">
                                 {translation.rag_context.map((ctx, idx) => (
-                                    <div key={idx} className="p-2 rounded bg-[var(--ink)]/30 text-xs text-[var(--parchment-dark)]">
-                                        {ctx}
+                                    <div key={idx} className="p-4 rounded-lg border shadow-inner prose prose-sm prose-invert max-w-none" style={{ background: 'rgba(26, 21, 16, 0.4)', borderColor: 'rgba(201, 162, 39, 0.2)', color: '#d4c5a9', fontFamily: "var(--font-cormorant), serif" }}>
+                                        <ReactMarkdown>{ctx}</ReactMarkdown>
                                     </div>
                                 ))}
                             </div>
@@ -172,9 +188,9 @@ export function TranslationView({ translation, onClose, isModal = false }: Trans
                             <span className="text-[var(--parchment-dark)] text-sm italic" style={{ fontFamily: "var(--font-cormorant), serif" }}>
                                 Translated via Interpres
                             </span>
-                            <a href="/" className="text-[var(--gold)] text-sm hover:underline" style={{ fontFamily: "var(--font-cinzel), serif" }}>
+                            <Link href="/" className="text-[var(--gold)] text-sm hover:underline" style={{ fontFamily: "var(--font-cinzel), serif" }}>
                                 Enter the Scriptorium
-                            </a>
+                            </Link>
                         </div>
                     )}
                 </div>
