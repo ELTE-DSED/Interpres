@@ -37,7 +37,7 @@ class OCRInterface(ModalInterface, ABC):
 
             # Call remote method
             result = await self._get_service().process.remote.aio(image, *args)
-            logger.info(f"Modal {self.service_name} completed successfully")
+            logger.info(f"Modal {self._service_name} completed successfully")
             return result
         except Exception as e:
             logger.error(f"Modal call failed: {e}")
