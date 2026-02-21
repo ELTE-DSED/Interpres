@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import PipelineStage from "@/components/PipelineStage";
 import UserMenu from "@/components/UserMenu";
 import BatchProgressPanel from "@/components/BatchProgressPanel";
-import { SelectDropdown, ModelVariantInput, SubModelSelect } from "@/components/FormControls";
+import ModelConfigPanel from "@/components/ModelConfigPanel";
 import { ImageUpload } from "@/components/ImageUpload";
 import { PromptInput } from "@/components/PromptInput";
 import ReactMarkdown from "react-markdown";
@@ -17,6 +17,7 @@ import {
   SavedPrompt,
   PipelineStatus,
   PartialResults,
+  Collection,
   API_URL,
 } from "@/lib/types";
 
@@ -61,6 +62,10 @@ export default function Home() {
   // Saved prompts for picker
   const [savedPrompts, setSavedPrompts] = useState<SavedPrompt[]>([]);
 
+  // Collections state for RAG model
+  const [collections, setCollections] = useState<Collection[]>([]);
+  const [selectedCollections, setSelectedCollections] = useState<string[]>([]);
+
   // Final prompt display (with RAG context)
   const [finalPrompt, setFinalPrompt] = useState<string>("");
 
@@ -101,7 +106,6 @@ export default function Home() {
     }
   }, []);
 
-  // Fetch saved prompts when logged in
   const fetchSavedPrompts = useCallback(() => {
     if (user) {
       fetch(`${API_URL}/prompts`, {
@@ -115,12 +119,33 @@ export default function Home() {
     }
   }, [user]);
 
+  const fetchCollections = useCallback(() => {
+    if (user) {
+      fetch(`${API_URL}/api/collections/`, {
+        credentials: "include",
+      })
+        .then(res => res.json())
+        .then(data => {
+          const enabledCollections = data.filter((c: Collection) => c.is_enabled);
+          setCollections(enabledCollections);
+          setSelectedCollections(prev => prev.length === 0 ? enabledCollections.map((c: Collection) => c.id) : prev);
+        })
+        .catch(err => console.error("Failed to fetch collections:", err));
+    } else {
+      setCollections([]);
+      setSelectedCollections([]);
+    }
+  }, [user]);
+
   useEffect(() => {
     fetchSavedPrompts();
-  }, [fetchSavedPrompts]);
+    fetchCollections();
+  }, [fetchSavedPrompts, fetchCollections]);
 
   // Effect to update pipeline stage results from single file background job
   useEffect(() => {
+    // If we are actively streaming via SSE, do not overwrite live state with delayed DB state
+    if (abortControllerRef.current) return;
     if (batchJob && !isBatchMode) {
       if (batchJob.status === "completed") {
         const pResult = batchJob.result_json?.pipeline_result;
@@ -140,7 +165,12 @@ export default function Home() {
       } else if (batchJob.status === "failed") {
         console.error("Pipeline failed:", batchJob.result_json?.error);
         toast.error("Pipeline failed. Please try again.");
-        setPipelineStatus({ ocr: "error", correction: "error", rag: "error", llm: "error" });
+        setPipelineStatus(prev => ({
+          ocr: prev.ocr === 'running' ? 'error' : prev.ocr,
+          correction: prev.correction === 'running' ? 'error' : prev.correction,
+          rag: prev.rag === 'running' ? 'error' : prev.rag,
+          llm: prev.llm === 'running' ? 'error' : prev.llm
+        }));
         setLoading(false);
       } else if (batchJob.status === "processing" || batchJob.status === "queued") {
         if (batchJob.result_json?.pipeline_status) {
@@ -175,6 +205,7 @@ export default function Home() {
           if (settings.ocrModelVariant) setOcrModelVariant(settings.ocrModelVariant);
           if (settings.correctionModelVariant) setCorrectionModelVariant(settings.correctionModelVariant);
           if (settings.llmModelVariant) setLlmModelVariant(settings.llmModelVariant);
+          if (settings.selectedCollections) setSelectedCollections(settings.selectedCollections);
 
           if (settings.hasFiles) {
             toast.success("Settings restored! Please re-upload your image to continue.");
@@ -201,7 +232,8 @@ export default function Home() {
       ocrModelVariant,
       correctionModelVariant,
       llmModelVariant,
-      hasFiles: files.length > 0
+      hasFiles: files.length > 0,
+      selectedCollections
     };
     sessionStorage.setItem('pending_settings', JSON.stringify(settings));
     window.location.href = `${API_URL}/auth/login`;
@@ -251,6 +283,12 @@ export default function Home() {
     if (ocrModelVariant.trim()) formData.append("ocr_model_variant", ocrModelVariant.trim());
     if (correctionModelVariant.trim()) formData.append("correction_model_variant", correctionModelVariant.trim());
     if (llmModelVariant.trim()) formData.append("llm_model_variant", llmModelVariant.trim());
+
+    // Map selected IDs back to collection_keys for the backend
+    const selectedKeys = collections
+      .filter(c => selectedCollections.includes(c.id))
+      .map(c => c.collection_key);
+    formData.append("collection_names", JSON.stringify(selectedKeys));
   };
 
 
@@ -369,48 +407,65 @@ export default function Home() {
           if (line.startsWith('data: ')) {
             try {
               const event = JSON.parse(line.slice(6));
+              const { stage, status, result, chunk, message } = event;
 
-              if (event.stage === 'ocr') {
-                setPipelineStatus(prev => ({ ...prev, ocr: event.status }));
-                if (event.status === 'completed' || event.status === 'skipped') {
-                  setPartialResults(prev => ({ ...prev, ocr_text: event.result }));
-                }
-              } else if (event.stage === 'ocr_chunk') {
-                setPartialResults(prev => ({ ...prev, ocr_text: (prev.ocr_text || '') + event.chunk }));
-              } else if (event.stage === 'correction') {
-                setPipelineStatus(prev => ({ ...prev, correction: event.status }));
-                if (event.status === 'completed' || event.status === 'skipped') {
-                  setPartialResults(prev => ({ ...prev, corrected_text: event.result }));
-                }
-              } else if (event.stage === 'correction_chunk') {
-                setPartialResults(prev => ({ ...prev, corrected_text: (prev.corrected_text || '') + event.chunk }));
-              } else if (event.stage === 'rag') {
-                setPipelineStatus(prev => ({ ...prev, rag: event.status }));
-                if (event.status === 'completed' || event.status === 'skipped') {
-                  setPartialResults(prev => ({ ...prev, rag_context: event.result }));
-                }
-              } else if (event.stage === 'rag_chunk') {
-                setPartialResults(prev => ({ ...prev, rag_context: [(prev.rag_context?.[0] || '') + event.chunk] }));
-              } else if (event.stage === 'llm') {
-                setPipelineStatus(prev => ({ ...prev, llm: event.status }));
-                if (event.status === 'completed' || event.status === 'skipped') {
-                  const translation = typeof event.result === 'object' ? event.result.translation : event.result;
-                  const note = typeof event.result === 'object' ? event.result.note : '';
-                  setPartialResults(prev => ({ ...prev, translation, note }));
-                }
-              } else if (event.stage === 'llm_chunk') {
-                setPartialResults(prev => ({ ...prev, translation: (prev.translation || '') + event.chunk }));
-              } else if (event.stage === 'done') {
-                setResult(event.result);
-                if (event.result?.final_prompt) {
-                  setFinalPrompt(event.result.final_prompt);
-                }
+              // Stage status updates
+              const stageStatusHandlers: Record<string, () => void> = {
+                ocr: () => {
+                  setPipelineStatus(prev => ({ ...prev, ocr: status }));
+                  if (status === 'completed' || status === 'skipped') {
+                    setPartialResults(prev => ({ ...prev, ocr_text: result }));
+                  }
+                },
+                correction: () => {
+                  setPipelineStatus(prev => ({ ...prev, correction: status }));
+                  if (status === 'completed' || status === 'skipped') {
+                    setPartialResults(prev => ({ ...prev, corrected_text: result }));
+                  }
+                },
+                rag: () => {
+                  setPipelineStatus(prev => ({ ...prev, rag: status }));
+                  if (status === 'completed' || status === 'skipped') {
+                    setPartialResults(prev => ({ ...prev, rag_context: result }));
+                  }
+                },
+                llm: () => {
+                  setPipelineStatus(prev => ({ ...prev, llm: status }));
+                  if (status === 'completed' || status === 'skipped') {
+                    const translation = typeof result === 'object' ? result.translation : result;
+                    const note = typeof result === 'object' ? result.note : '';
+                    setPartialResults(prev => ({ ...prev, translation, note }));
+                  }
+                },
+              };
+
+              // Chunk streaming handlers
+              const chunkHandlers: Record<string, () => void> = {
+                ocr_chunk: () => setPartialResults(prev => ({ ...prev, ocr_text: (prev.ocr_text || '') + chunk })),
+                correction_chunk: () => setPartialResults(prev => ({ ...prev, corrected_text: (prev.corrected_text || '') + chunk })),
+                rag_chunk: () => setPartialResults(prev => ({ ...prev, rag_context: [(prev.rag_context?.[0] || '') + chunk] })),
+                llm_chunk: () => setPartialResults(prev => ({ ...prev, translation: (prev.translation || '') + chunk })),
+              };
+
+              // Terminal event handlers
+              if (stage === 'done') {
+                setResult(result);
+                if (result?.final_prompt) setFinalPrompt(result.final_prompt);
                 setLoading(false);
-              } else if (event.stage === 'error') {
-                setPipelineStatus({ ocr: 'error', correction: 'error', rag: 'error', llm: 'error' });
-                console.error("Pipeline error:", event.message);
+              } else if (stage === 'error') {
+                setPipelineStatus(prev => ({
+                  ocr: prev.ocr === 'running' ? 'error' : prev.ocr,
+                  correction: prev.correction === 'running' ? 'error' : prev.correction,
+                  rag: prev.rag === 'running' ? 'error' : prev.rag,
+                  llm: prev.llm === 'running' ? 'error' : prev.llm
+                }));
+                console.error("Pipeline error:", message);
                 toast.error("Pipeline failed. Please try again.");
                 setLoading(false);
+              } else if (stageStatusHandlers[stage]) {
+                stageStatusHandlers[stage]();
+              } else if (chunkHandlers[stage]) {
+                chunkHandlers[stage]();
               }
             } catch (e) {
               console.error("Error parsing SSE:", e, line);
@@ -433,6 +488,7 @@ export default function Home() {
         }
         setLoading(false);
       }
+    } finally {
       abortControllerRef.current = null;
     }
   };
@@ -605,90 +661,36 @@ export default function Home() {
               <>
                 {/* Removed Mode Toggle - Unified UI */}
 
-                {/* Model Selection Card */}
-                <div
-                  className="rounded-lg p-5"
-                  style={{
-                    background: 'linear-gradient(135deg, rgba(61, 41, 20, 0.9) 0%, rgba(43, 24, 16, 0.9) 100%)',
-                    border: '1px solid rgba(201, 162, 39, 0.3)',
-                    boxShadow: '0 4px 20px rgba(0, 0, 0, 0.4)',
-                  }}
-                >
-                  <h2 className="text-lg font-semibold mb-4 flex items-center gap-2" style={{ fontFamily: 'Cinzel, serif', color: '#f5f0e6' }}>
-                    <span style={{ color: '#c9a227' }}>⚙</span> Model Configuration
-                  </h2>
-
-                  {availableModels ? (
-                    <>
-                      <SelectDropdown label="OCR Model" value={ocrModel} onChange={setOcrModel} options={availableModels.ocr} icon="📜" disabled={loading} />
-
-                      {/* Show model input for API models (Gemini/GPT) */}
-                      {selectedOcrModel?.accepts_model_input && (
-                        <ModelVariantInput
-                          label="Model Name"
-                          value={ocrModelVariant}
-                          onChange={setOcrModelVariant}
-                          placeholder="Enter model name"
-                          defaultValue={selectedOcrModel?.default_model}
-                          disabled={loading}
-                        />
-                      )}
-
-                      {/* Show sub-model dropdown for models with variants (TrOCR Medieval) */}
-                      {selectedOcrModel?.sub_models && selectedOcrModel.sub_models.length > 0 && (
-                        <SubModelSelect
-                          label="Script Variant"
-                          value={ocrModelVariant}
-                          onChange={setOcrModelVariant}
-                          options={selectedOcrModel.sub_models}
-                          disabled={loading}
-                        />
-                      )}
-
-                      <SelectDropdown label="Correction Model" value={correctionModel} onChange={setCorrectionModel} options={availableModels.correction} icon="✒" disabled={loading} />
-
-                      {/* Show sub-model dropdown for correction models with variants (ByT5) */}
-                      {(selectedCorrectionModel?.sub_models?.length ?? 0) > 0 && (
-                        <SubModelSelect
-                          label="Correction Variant"
-                          value={correctionModelVariant}
-                          onChange={setCorrectionModelVariant}
-                          options={selectedCorrectionModel!.sub_models!}
-                          disabled={loading}
-                        />
-                      )}
-
-                      <SelectDropdown label="RAG Retrieval" value={ragModel} onChange={setRagModel} options={availableModels.rag} icon="📚" disabled={loading} />
-
-                      <SelectDropdown label="LLM Model" value={llmModel} onChange={setLlmModel} options={availableModels.llm} icon="🔮" disabled={loading} />
-
-                      {/* Show model input for API LLM models */}
-                      {selectedLlmModel?.accepts_model_input && (
-                        <ModelVariantInput
-                          label="Model Name"
-                          value={llmModelVariant}
-                          onChange={setLlmModelVariant}
-                          placeholder="Enter model name"
-                          defaultValue={selectedLlmModel?.default_model}
-                          disabled={loading}
-                        />
-                      )}
-
-                      {/* Show sub-model dropdown for LLM models (Gemini/OpenAI) */}
-                      {selectedLlmModel?.sub_models && selectedLlmModel.sub_models.length > 0 && (
-                        <SubModelSelect
-                          label="Model Variant"
-                          value={llmModelVariant}
-                          onChange={setLlmModelVariant}
-                          options={selectedLlmModel.sub_models}
-                          disabled={loading}
-                        />
-                      )}
-                    </>
-                  ) : (
+                {availableModels ? (
+                  <ModelConfigPanel
+                    availableModels={availableModels}
+                    loading={loading}
+                    ocrModel={ocrModel} setOcrModel={setOcrModel}
+                    correctionModel={correctionModel} setCorrectionModel={setCorrectionModel}
+                    ragModel={ragModel} setRagModel={setRagModel}
+                    llmModel={llmModel} setLlmModel={setLlmModel}
+                    ocrModelVariant={ocrModelVariant} setOcrModelVariant={setOcrModelVariant}
+                    correctionModelVariant={correctionModelVariant} setCorrectionModelVariant={setCorrectionModelVariant}
+                    llmModelVariant={llmModelVariant} setLlmModelVariant={setLlmModelVariant}
+                    selectedOcrModel={selectedOcrModel}
+                    selectedCorrectionModel={selectedCorrectionModel}
+                    selectedLlmModel={selectedLlmModel}
+                    collections={collections}
+                    selectedCollections={selectedCollections}
+                    setSelectedCollections={setSelectedCollections}
+                  />
+                ) : (
+                  <div
+                    className="rounded-lg p-5"
+                    style={{
+                      background: 'linear-gradient(135deg, rgba(61, 41, 20, 0.9) 0%, rgba(43, 24, 16, 0.9) 100%)',
+                      border: '1px solid rgba(201, 162, 39, 0.3)',
+                      boxShadow: '0 4px 20px rgba(0, 0, 0, 0.4)',
+                    }}
+                  >
                     <p className="text-sm italic" style={{ color: '#8b7355' }}>Loading models...</p>
-                  )}
-                </div>
+                  </div>
+                )}
 
                 <PromptInput
                   prompt={prompt}
