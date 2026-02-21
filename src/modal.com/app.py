@@ -1,14 +1,10 @@
 import os
-from pathlib import Path
 
 import modal
+from dotenv import load_dotenv  # noqa: E402
 
-# Paths only needed locally during `modal deploy` — on remote containers __file__ is /root/app.py
-if not os.environ.get("MODAL_IS_REMOTE"):
-    _ROOT = Path(__file__).resolve().parents[2]
-    _BACKEND = str(_ROOT / "src" / "backend")
-else:
-    _BACKEND = "/root"
+load_dotenv()  # Load .env file
+
 
 # Define the image with all ML dependencies
 # We use a slim Debian image with Python 3.11 (required for PyTorch cu118 compatibility)
@@ -18,9 +14,7 @@ image = (
     .apt_install("libgl1", "libglib2.0-0", "git", "poppler-utils")
     # Install PyTorch with CUDA 11.8 (must match PaddlePaddle's CUDA version)
     .uv_pip_install(
-        "torch==2.0.1+cu118", 
-        "torchvision==0.15.2+cu118", 
-        index_url="https://download.pytorch.org/whl/cu118"
+        "torch==2.0.1+cu118", "torchvision==0.15.2+cu118", index_url="https://download.pytorch.org/whl/cu118"
     )
     # Install PaddlePaddle GPU with CUDA 11.8
     .uv_pip_install("paddlepaddle-gpu==3.2.0", index_url="https://www.paddlepaddle.org.cn/packages/stable/cu118/")
@@ -35,29 +29,12 @@ image = (
         "kraken",
         "google-genai",
     )
-    # Add local backend code — copies src/backend/* into /root (on PYTHONPATH)
-    .add_local_dir(
-        str(_BACKEND),
-        remote_path="/root",
-        ignore=[
-            "**/.*",
-            "**/__pycache__",
-            "**/data",
-            "**/backend.egg-info",
-            "**/Dockerfile",
-            "**/pyproject.toml",
-            "**/uv.lock",
-            "**/main.py",
-            "**/README.md",
-        ],
-    )
 )
-app = modal.App("interpres-backend", image=image)
+app = modal.App(os.environ.get("MODAL_APP_NAME"), image=image)
 
 
-@app.cls(gpu="T4", timeout=600, scaledown_window=60)
+@app.cls(gpu="T4", timeout=600, scaledown_window=300)
 class PaddleService:
-
     @modal.enter()
     def setup(self):
         """Pre-load PaddleOCR model."""
@@ -111,6 +88,7 @@ class EmbeddingService:
     @modal.enter()
     def setup(self):
         from sentence_transformers import SentenceTransformer
+
         self.model = SentenceTransformer("all-MiniLM-L6-v2")
 
     @modal.method()
@@ -123,6 +101,7 @@ class RerankingService:
     @modal.enter()
     def setup(self):
         from sentence_transformers import CrossEncoder
+
         self.model = CrossEncoder("cross-encoder/ms-marco-MiniLM-L-6-v2")
 
     @modal.method()
@@ -177,7 +156,6 @@ def segment(image):
 
 @app.cls(gpu="T4", timeout=600, scaledown_window=60)
 class TrOCRTridisService:
-
     @modal.enter()
     def setup(self):
         import torch.nn as nn
@@ -191,8 +169,7 @@ class TrOCRTridisService:
 
         try:
             safetensors_path = hf_hub_download(
-                repo_id="magistermilitum/tridis_v2_HTR_historical_manuscripts", 
-                filename="model.safetensors"
+                repo_id="magistermilitum/tridis_v2_HTR_historical_manuscripts", filename="model.safetensors"
             )
             state_dict = load_file(safetensors_path)
 
@@ -215,6 +192,7 @@ class TrOCRTridisService:
     @modal.method()
     def process(self, image_data: bytes) -> list[str]:
         import io
+
         import torch
         from PIL import Image
 
@@ -286,7 +264,6 @@ class TrOCRMedievalService:
 
 @app.cls(gpu="T4", timeout=600, scaledown_window=60)
 class QwenService:
-
     @modal.enter()
     def setup(self):
         import torch
@@ -321,15 +298,17 @@ class QwenService:
             img_str = base64.b64encode(buffered.getvalue()).decode("utf-8")
             image_url = f"data:image/jpeg;base64,{img_str}"
 
-            all_messages.append([
-                {
-                    "role": "user",
-                    "content": [
-                        {"type": "image", "image": image_url},
-                        {"type": "text", "text": "Convert this image to text."},
-                    ],
-                }
-            ])
+            all_messages.append(
+                [
+                    {
+                        "role": "user",
+                        "content": [
+                            {"type": "image", "image": image_url},
+                            {"type": "text", "text": "Convert this image to text."},
+                        ],
+                    }
+                ]
+            )
 
         # Batch tokenize
         texts = [
@@ -360,7 +339,6 @@ class QwenService:
 
 @app.cls(gpu="T4", timeout=600, scaledown_window=60)
 class CorrectionService:
-
     DEFAULT_MODEL = "wnkh/interpres-ocr-correction"
     MAX_LENGTH = 512
     NUM_BEAMS = 4
