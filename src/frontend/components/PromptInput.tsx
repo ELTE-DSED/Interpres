@@ -74,7 +74,7 @@ export const PromptInput: React.FC<PromptInputProps> = ({
             }}
         >
             <div className="flex items-center justify-between mb-3">
-                <label className="flex items-center gap-2 text-sm font-medium" style={{ fontFamily: 'Cinzel, serif', color: '#c9a227' }}>
+                <label htmlFor="prompt-query" className="flex items-center gap-2 text-sm font-medium" style={{ fontFamily: 'Cinzel, serif', color: '#c9a227' }}>
                     <span>✍</span> Enter Thy Query
                 </label>
                 {isAuthenticated && prompt.trim() && (
@@ -122,6 +122,7 @@ export const PromptInput: React.FC<PromptInputProps> = ({
             )}
 
             <textarea
+                id="prompt-query"
                 ref={promptTextareaRef}
                 value={prompt}
                 onChange={(e) => {
@@ -159,14 +160,14 @@ export const PromptInput: React.FC<PromptInputProps> = ({
 
                         <div className="space-y-4">
                             <div>
-                                <label className="block text-sm font-medium mb-1 text-[var(--parchment-dark)]">Title</label>
+                                <label htmlFor="prompt-title" className="block text-sm font-medium mb-1 text-[var(--parchment-dark)]">Title</label>
                                 <input
+                                    id="prompt-title"
                                     type="text"
                                     value={newPromptTitle}
                                     onChange={(e) => setNewPromptTitle(e.target.value)}
                                     placeholder="e.g., General Translation"
                                     className="w-full px-3 py-2 rounded-lg text-sm bg-black/30 border border-[#c9a227]/30 text-[#f5f0e6] focus:outline-none focus:border-[#c9a227]/70"
-                                    autoFocus
                                 />
                             </div>
 

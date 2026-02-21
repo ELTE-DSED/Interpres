@@ -102,9 +102,9 @@ export default function ModelConfigPanel({
 
                     {ragModel === "lancedb" && collections.length > 0 && (
                         <div className="mb-4 ml-4 pl-4" style={{ borderLeft: '2px solid rgba(201, 162, 39, 0.3)' }}>
-                            <label className="block mb-2 text-xs font-medium" style={{ color: '#8b7355', fontFamily: 'Cinzel, serif' }}>
+                            <span className="block mb-2 text-xs font-medium" style={{ color: '#8b7355', fontFamily: 'Cinzel, serif' }}>
                                 Select Knowledge Bases
-                            </label>
+                            </span>
                             <div className="space-y-2">
                                 {collections.map(c => (
                                     <label key={c.id} className={`flex items-start gap-2 text-sm ${loading ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer hover:text-[var(--gold)]'} transition-colors`} style={{ color: selectedCollections.includes(c.id) ? '#f5f0e6' : '#a39b8b' }}>
