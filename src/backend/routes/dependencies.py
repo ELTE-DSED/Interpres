@@ -3,13 +3,12 @@ Shared dependencies and utilities for routes.
 """
 
 import os
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from authlib.integrations.starlette_client import OAuth
+from db import get_user
 from fastapi import Request
 from jose import JWTError, jwt
-
-from db import get_api_key, get_user
 
 # JWT Configuration
 SECRET_KEY = os.getenv("JWT_SECRET_KEY", "your-secret-key-change-in-production")
@@ -34,7 +33,7 @@ oauth.register(
 def create_access_token(data: dict, expires_delta: timedelta | None = None):
     """Create a JWT access token."""
     to_encode = data.copy()
-    expire = datetime.utcnow() + (expires_delta or timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES))
+    expire = datetime.now(UTC) + (expires_delta or timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES))
     to_encode.update({"exp": expire})
     return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
 
@@ -61,16 +60,13 @@ def get_current_user_id(request: Request) -> str | None:
 
 
 def get_user_api_keys_from_db(user_id: str | None) -> dict:
-    """Get all API keys for a user from database."""
+    """Get all active decrypted API keys for a user in a single DB query."""
     if not user_id:
         return {}
 
-    keys = {}
-    for provider in ["gemini", "openai"]:
-        key = get_api_key(user_id, provider)
-        if key:
-            keys[provider] = key
-    return keys
+    from db.api_keys import get_active_api_keys_batch
+
+    return get_active_api_keys_batch(user_id)
 
 
 def get_current_user_optional(request: Request) -> dict | None:
@@ -95,3 +91,42 @@ def get_current_user_required(request: Request) -> dict:
     if not user:
         raise HTTPException(status_code=401, detail="Not authenticated")
     return user
+
+
+def get_current_user_id_required(request: Request) -> str:
+    """Extract user ID from token, raising 401 if not authenticated."""
+    from fastapi import HTTPException
+
+    user_id = get_current_user_id(request)
+    if not user_id:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    return user_id
+
+
+def build_pipeline_config(
+    user_id: str,
+    *,
+    ocr_model: str,
+    correction_model: str,
+    rag_model: str,
+    llm_model: str,
+    ocr_model_variant: str | None,
+    correction_model_variant: str | None,
+    llm_model_variant: str | None,
+    collection_names: str | None,
+) -> dict:
+    """Build a pipeline config dict from Form params. Shared by pipeline and jobs routes."""
+    import json
+
+    api_keys = get_user_api_keys_from_db(user_id)
+    return {
+        "ocr_model": ocr_model,
+        "correction_model": correction_model,
+        "rag_model": rag_model,
+        "llm_model": llm_model,
+        "api_keys": api_keys,
+        "ocr_model_variant": ocr_model_variant,
+        "correction_model_variant": correction_model_variant,
+        "llm_model_variant": llm_model_variant,
+        "collection_names": json.loads(collection_names) if collection_names else None,
+    }
