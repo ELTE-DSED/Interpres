@@ -163,7 +163,7 @@ class Pipeline:
                 # Use structured retrieval (multi-query + table-tagged)
                 rag_results = await asyncio.wait_for(
                     self.rag.retrieve(rag_queries, collection_names=collection_names),
-                    timeout=60,
+                    timeout=120,
                 )
                 context_docs = [f"**[Source: {r['source']}]** {r['text']}" for r in rag_results]
 

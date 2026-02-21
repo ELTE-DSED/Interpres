@@ -81,13 +81,10 @@ class RAGInterface(ModalInterface, ABC):
         pass
 
     def _get_tables_to_search(self, collection_names: list[str] | None) -> list[str]:
-        """Combine default tables with user-specific collection keys."""
-        tables = list(self.DEFAULT_TABLES)
-        if collection_names:
-            for name in collection_names:
-                if name not in tables:
-                    tables.append(name)
-        return tables
+        """Combine default tables with user-specific collection keys if None passed, otherwise exact match."""
+        if collection_names is not None:
+            return collection_names
+        return list(self.DEFAULT_TABLES)
 
 
 class LLMInterface(IsSkipInterface, ABC):
@@ -107,7 +104,7 @@ class RerankingInterface(ModalInterface, ABC):
             doc_texts = [c["text"] for c in candidates]
             scores = await asyncio.wait_for(
                 self._get_service().rerank.remote.aio(query, doc_texts),
-                timeout=30,  # fail fast on cold start, don't block pipeline
+                timeout=90,
             )
 
             for i, candidate in enumerate(candidates):
