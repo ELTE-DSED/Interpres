@@ -91,4 +91,16 @@ export interface Job {
     };
 }
 
+export interface Collection {
+    id: string;
+    name: string;
+    description: string | null;
+    scope: string;
+    embedding_model: string;
+    collection_key: string;
+    is_enabled: boolean;
+    document_count: number;
+    created_at: string | null;
+}
+
 export const API_URL = process.env.NEXT_PUBLIC_API_URL;
