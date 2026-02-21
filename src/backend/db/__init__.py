@@ -33,6 +33,14 @@ from .collections import (
     update_document_status,
 )
 
+# Job operations
+from .jobs import (
+    create_job,
+    get_job,
+    get_user_jobs,
+    update_job_status,
+)
+
 # Prompt operations
 from .prompts import (
     delete_prompt,
@@ -106,4 +114,9 @@ __all__ = [
     "update_document_status",
     "delete_document_record",
     "seed_global_collections",
+    # Jobs
+    "create_job",
+    "get_job",
+    "get_user_jobs",
+    "update_job_status",
 ]
