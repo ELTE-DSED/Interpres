@@ -99,14 +99,21 @@ class GPTService(LLMInterface):
     def __init__(self, api_key: str | None = None, model: str | None = None):
         self.api_key = api_key or os.getenv("OPENAI_API_KEY", "")
         self.model = model
+        self._client: OpenAI | None = None
+
+        if self.api_key:
+            try:
+                self._client = OpenAI(api_key=self.api_key)
+            except Exception as e:
+                _logger.error(f"Error initializing OpenAI Client: {e}")
 
     async def generate(self, prompt: str, image_input: bytes | None = None) -> AsyncGenerator[str, None]:
-        if not self.api_key:
+        if not self._client:
             yield "[ERROR] OPENAI_API_KEY not set"
             return
 
         try:
-            client = OpenAI(api_key=self.api_key)
+            client = self._client
 
             content_list = [{"type": "text", "text": prompt}]
 
