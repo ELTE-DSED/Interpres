@@ -24,6 +24,27 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/jobs", tags=["jobs"])
 
 
+@router.get("")
+async def list_jobs(request: Request, db: Session = Depends(get_db)):
+    """List jobs for the current user."""
+    user_id = get_current_user_id(request)
+    if not user_id:
+        raise HTTPException(status_code=401, detail="Authentication required to view jobs")
+
+    jobs = db.query(Job).filter(Job.user_id == user_id).order_by(Job.created_at.desc()).limit(5).all()
+
+    return [
+        {
+            "id": str(job.id),
+            "status": job.status,
+            "created_at": job.created_at,
+            "updated_at": job.updated_at,
+            "result_json": job.result_json,
+        }
+        for job in jobs
+    ]
+
+
 # Helper for background processing
 async def process_batch_background(
     job_id: str, user_id: str, files: list[dict[str, Any]], prompt: str, pipeline_config: dict[str, Any]
@@ -121,6 +142,7 @@ async def process_batch_background(
                         prompt=prompt,
                         ocr_model=ocr_variant or ocr_model,
                         correction_model=correction_model,
+                        rag_model=rag_model,
                         llm_model=llm_variant or llm_model,
                     )
 
@@ -129,7 +151,9 @@ async def process_batch_background(
 
                 except Exception as e:
                     logger.error(f"Error processing {filename}: {e}")
-                    completed_results.append({"filename": filename, "status": "failed", "error": str(e)})
+                    completed_results.append(
+                        {"filename": filename, "status": "failed", "error": "Pipeline failed. Please try again."}
+                    )
                 finally:
                     processing_files.discard(filename)
                     update_job_progress(completed_results, processing_files, len(files))
@@ -163,7 +187,7 @@ async def process_batch_background(
             job = session.query(Job).filter(Job.id == uuid.UUID(job_id)).first()
             if job:
                 job.status = "failed"
-                job.result_json = {"error": str(e)}
+                job.result_json = {"error": "Batch job failed. Please try again."}
                 session.commit()
 
 
@@ -260,11 +284,11 @@ async def get_job_status(job_id: str, request: Request, db: Session = Depends(ge
         raise HTTPException(status_code=403, detail="Not authorized to view this job")
 
     return {
-        "job_id": str(job.id),
+        "id": str(job.id),
         "status": job.status,
         "created_at": job.created_at,
         "updated_at": job.updated_at,
-        "result": job.result_json,
+        "result_json": job.result_json,
     }
 
 
@@ -289,12 +313,7 @@ async def cancel_job(job_id: str, request: Request, db: Session = Depends(get_db
     if job.user_id != user_id:
         raise HTTPException(status_code=403, detail="Not authorized to cancel this job")
 
-    if job.status in ["completed", "failed", "cancelled"]:
-        raise HTTPException(status_code=400, detail=f"Job already {job.status}")
-
-    # Set status to 'cancelled'. The background task checks this.
-    job.status = "cancelled"
-    job.updated_at = datetime.utcnow()
+    # Always allow hard-deletion of a job regardless of its state
+    db.delete(job)
     db.commit()
-
-    return {"job_id": str(job.id), "status": "cancelled", "message": "Job cancellation requested."}
+    return {"job_id": str(job.id), "status": "deleted", "message": "Job deleted successfully."}
