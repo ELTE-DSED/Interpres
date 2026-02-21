@@ -1,18 +1,44 @@
 [project]
-name = "interpres-workspace"
-version = "0.1.0"
-description = "Interpres Workspace"
+name = "interpres"
+version = "0.2.0"
+description = "Interpres - Medieval Manuscript Transcription & Analysis"
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "authlib>=1.6.6",
+    "cryptography>=46.0.3",
+    "fastapi[standard]>=0.127.0",
+    "httpx>=0.28.1",
+    "itsdangerous>=2.2.0",
+    "pydantic>=2.12.5",
+    "python-dotenv>=1.2.1",
+    "python-jose[cryptography]>=3.5.0",
+    "python-multipart>=0.0.21",
+    "uvicorn>=0.40.0",
+    "pillow>=10.0.0",
+    "modal",
+    "lancedb",
+    "pandas",
+    "psycopg2-binary>=2.9.11",
+    "sqlalchemy>=2.0.45",
+    "google-genai",
+    "openai",
+    "pypdf>=5.1.0",
+    "typer>=0.21.1",
+    "boto3>=1.42.54",
+    "google-cloud-storage>=3.9.0",
+]
 
-[tool.uv.workspace]
-members = ["src/backend"]
+[dependency-groups]
+dev = [
+    "pytest>=8.0.0",
+    "ruff>=0.9.0",
+]
 
 [tool.ruff]
 line-length = 120
 target-version = "py312"
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B"]
-ignore = []
+select = ["E", "F", "B", "I", "UP"]
+ignore = ["B008"] # Ignore Depends() usage in defaults (FastAPI)
