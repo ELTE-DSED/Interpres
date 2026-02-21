@@ -149,3 +149,18 @@ def delete_api_key_by_id(user_id: str, key_id: int) -> bool:
     with get_session() as session:
         deleted = session.query(ApiKey).filter(ApiKey.id == key_id, ApiKey.user_id == user_id).delete()
         return deleted > 0
+
+
+def get_active_api_keys_batch(user_id: str) -> dict[str, str]:
+    """Get all active decrypted API keys for a user in a single query."""
+    with get_session() as session:
+        keys = session.query(ApiKey).filter(ApiKey.user_id == user_id, ApiKey.is_active.is_(True)).all()
+
+        fernet = get_fernet()
+        result = {}
+        for k in keys:
+            try:
+                result[k.provider] = fernet.decrypt(k.encrypted_key.encode()).decode()
+            except Exception:
+                pass
+        return result
