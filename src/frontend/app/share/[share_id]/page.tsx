@@ -1,5 +1,11 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { TranslationView, Translation } from "@/components/TranslationModal";
+
+export const metadata: Metadata = {
+    title: "Shared Translation — Interpres",
+    description: "View a shared medieval manuscript transcription and translation.",
+};
 
 // Since this is a server component, we need the full URL or internal URL to the backend.
 // In docker, backend is accessible at http://backend:8000

@@ -3,6 +3,8 @@
 import Link from "next/link";
 import Image from "next/image";
 
+// Metadata is defined in app/layout.tsx (root) for this page
+
 export default function LandingPage() {
   return (
     <div className="min-h-screen bg-[#0d0a07] text-[#f5f0e6]">
@@ -214,9 +216,9 @@ export default function LandingPage() {
                 title: "Archive & History",
                 description: "Save all your transcriptions with full metadata. Search, filter, and export your research anytime.",
               },
-            ].map((feature, idx) => (
+            ].map((feature) => (
               <div
-                key={idx}
+                key={feature.title}
                 className="group p-6 rounded-xl transition-all duration-300 cursor-pointer hover:scale-105"
                 style={{
                   background: 'linear-gradient(135deg, rgba(42, 32, 21, 0.8) 0%, rgba(26, 21, 16, 0.8) 100%)',
@@ -277,8 +279,8 @@ export default function LandingPage() {
                 title: "Review",
                 description: "Get your transcription with the original text, translation, and historical context.",
               },
-            ].map((item, idx) => (
-              <div key={idx} className="text-center">
+            ].map((item) => (
+              <div key={item.step} className="text-center">
                 <div
                   className="w-20 h-20 mx-auto mb-6 rounded-full flex items-center justify-center text-3xl font-bold"
                   style={{
