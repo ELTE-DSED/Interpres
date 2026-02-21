@@ -6,18 +6,17 @@ import asyncio
 import base64
 import logging
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
-
-from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Request, UploadFile
-from sqlalchemy.orm import Session
 
 from db.base import get_db, get_session
 from db.models import Job
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Request, UploadFile
 from services.pipeline import save_pipeline_result
 from services.rag_services import get_user_collection_names
+from sqlalchemy.orm import Session
 
-from .dependencies import get_current_user_id, get_user_api_keys_from_db
+from .dependencies import build_pipeline_config, get_current_user_id, get_current_user_id_required
 
 logger = logging.getLogger(__name__)
 
@@ -27,9 +26,7 @@ router = APIRouter(prefix="/jobs", tags=["jobs"])
 @router.get("")
 async def list_jobs(request: Request, db: Session = Depends(get_db)):
     """List jobs for the current user."""
-    user_id = get_current_user_id(request)
-    if not user_id:
-        raise HTTPException(status_code=401, detail="Authentication required to view jobs")
+    user_id = get_current_user_id_required(request)
 
     jobs = db.query(Job).filter(Job.user_id == user_id).order_by(Job.created_at.desc()).limit(5).all()
 
@@ -74,6 +71,7 @@ async def process_batch_background(
     ocr_variant = pipeline_config.get("ocr_model_variant")
     correction_variant = pipeline_config.get("correction_model_variant")
     llm_variant = pipeline_config.get("llm_model_variant")
+    collection_names_override = pipeline_config.get("collection_names")
 
     # Helper to check cancellation
     def check_if_cancelled() -> bool:
@@ -90,7 +88,7 @@ async def process_batch_background(
                     "items": completed,
                     "progress": {"current": len(completed), "total": total, "processing_files": list(processing)},
                 }
-                job.updated_at = datetime.utcnow()
+                job.updated_at = datetime.now(UTC)
                 session.commit()
 
     try:
@@ -129,7 +127,10 @@ async def process_batch_background(
                         llm_model_variant=llm_variant,
                     )
 
-                    user_cols = get_user_collection_names(user_id)
+                    if collection_names_override is not None:
+                        user_cols = collection_names_override
+                    else:
+                        user_cols = get_user_collection_names(user_id)
 
                     pipeline_result = await pipe.run(image_input=image_bytes, prompt=prompt, collection_names=user_cols)
 
@@ -178,7 +179,7 @@ async def process_batch_background(
                     "items": completed_results,
                     "progress": {"current": len(completed_results), "total": len(files), "processing_files": []},
                 }
-                job.updated_at = datetime.utcnow()
+                job.updated_at = datetime.now(UTC)
                 session.commit()
 
     except Exception as e:
@@ -202,6 +203,7 @@ async def create_batch_job(
     ocr_model_variant: str | None = Form(None),
     correction_model_variant: str | None = Form(None),
     llm_model_variant: str | None = Form(None),
+    collection_names: str | None = Form(None),
     background_tasks: BackgroundTasks = None,  # Inject background tasks
     request: Request = None,
     db: Session = Depends(get_db),
@@ -210,12 +212,7 @@ async def create_batch_job(
     Create a batch processing job.
     Accepts multiple files and starts a background task (orchestrated locally, executed on Modal) to process them.
     """
-    user_id = get_current_user_id(request)
-    if not user_id:
-        raise HTTPException(status_code=401, detail="Authentication required for batch jobs")
-
-    # Get user's API keys
-    api_keys = get_user_api_keys_from_db(user_id)
+    user_id = get_current_user_id_required(request)
 
     # Read all files to memory
     file_data = []
@@ -229,24 +226,25 @@ async def create_batch_job(
         id=job_id,
         user_id=user_id,
         status="queued",
-        created_at=datetime.utcnow(),
-        updated_at=datetime.utcnow(),
+        created_at=datetime.now(UTC),
+        updated_at=datetime.now(UTC),
         result_json={},
     )
     db.add(new_job)
     db.commit()
 
     # Prepare pipeline config
-    pipeline_config = {
-        "ocr_model": ocr_model,
-        "correction_model": correction_model,
-        "rag_model": rag_model,
-        "llm_model": llm_model,
-        "api_keys": api_keys,
-        "ocr_model_variant": ocr_model_variant,
-        "correction_model_variant": correction_model_variant,
-        "llm_model_variant": llm_model_variant,
-    }
+    pipeline_config = build_pipeline_config(
+        user_id,
+        ocr_model=ocr_model,
+        correction_model=correction_model,
+        rag_model=rag_model,
+        llm_model=llm_model,
+        ocr_model_variant=ocr_model_variant,
+        correction_model_variant=correction_model_variant,
+        llm_model_variant=llm_model_variant,
+        collection_names=collection_names,
+    )
 
     # Start Background Task
     if background_tasks:

@@ -2,8 +2,6 @@
 Translation history management endpoints.
 """
 
-from fastapi import APIRouter, HTTPException, Query, Request
-
 from db import (
     delete_all_translations,
     delete_translation,
@@ -14,8 +12,9 @@ from db import (
     share_translation,
     unshare_translation,
 )
+from fastapi import APIRouter, HTTPException, Query, Request
 
-from .dependencies import get_current_user_id
+from .dependencies import get_current_user_id_required
 from .schemas import TranslationResponse, TranslationsListResponse
 
 router = APIRouter()
@@ -28,9 +27,7 @@ async def list_translations(
     request: Request = None,
 ):
     """Get user's translation history."""
-    user_id = get_current_user_id(request)
-    if not user_id:
-        raise HTTPException(status_code=401, detail="Authentication required")
+    user_id = get_current_user_id_required(request)
 
     translations = get_user_translations(user_id, limit=limit, offset=offset)
     total = get_user_translation_count(user_id)
@@ -49,9 +46,7 @@ async def get_translation_by_id(
     request: Request = None,
 ):
     """Get a specific translation by ID."""
-    user_id = get_current_user_id(request)
-    if not user_id:
-        raise HTTPException(status_code=401, detail="Authentication required")
+    user_id = get_current_user_id_required(request)
 
     translation = get_translation(translation_id, user_id)
     if not translation:
@@ -66,9 +61,7 @@ async def delete_translation_by_id(
     request: Request = None,
 ):
     """Delete a translation from history."""
-    user_id = get_current_user_id(request)
-    if not user_id:
-        raise HTTPException(status_code=401, detail="Authentication required")
+    user_id = get_current_user_id_required(request)
 
     deleted = delete_translation(translation_id, user_id)
     if not deleted:
@@ -82,9 +75,7 @@ async def delete_all_translations_endpoint(
     request: Request = None,
 ):
     """Delete all translations for the authenticated user."""
-    user_id = get_current_user_id(request)
-    if not user_id:
-        raise HTTPException(status_code=401, detail="Authentication required")
+    user_id = get_current_user_id_required(request)
 
     deleted_count = delete_all_translations(user_id)
     return {"status": "deleted", "count": deleted_count}
@@ -96,9 +87,7 @@ async def share_translation_endpoint(
     request: Request = None,
 ):
     """Enable sharing for a translation."""
-    user_id = get_current_user_id(request)
-    if not user_id:
-        raise HTTPException(status_code=401, detail="Authentication required")
+    user_id = get_current_user_id_required(request)
 
     share_id = share_translation(translation_id, user_id)
     if not share_id:
@@ -113,9 +102,7 @@ async def unshare_translation_endpoint(
     request: Request = None,
 ):
     """Disable sharing for a translation."""
-    user_id = get_current_user_id(request)
-    if not user_id:
-        raise HTTPException(status_code=401, detail="Authentication required")
+    user_id = get_current_user_id_required(request)
 
     success = unshare_translation(translation_id, user_id)
     if not success:

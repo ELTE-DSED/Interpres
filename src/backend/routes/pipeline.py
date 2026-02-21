@@ -6,20 +6,19 @@ import asyncio
 import json
 import logging
 import uuid
-from datetime import datetime
-
-from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import StreamingResponse
-from sqlalchemy.orm import Session
+from datetime import UTC, datetime
 
 from db.base import get_db, get_session
 from db.models import Job
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import StreamingResponse
 from services import event_bus
 from services.models import get_available_models
 from services.pipeline import Pipeline, save_pipeline_result
 from services.rag_services import get_user_collection_names
+from sqlalchemy.orm import Session
 
-from .dependencies import get_current_user_id, get_user_api_keys_from_db
+from .dependencies import build_pipeline_config, get_current_user_id, get_current_user_id_required
 from .schemas import ModelsResponse
 
 logger = logging.getLogger(__name__)
@@ -41,7 +40,7 @@ def _update_job(job_id: str, mutate):
         if not job:
             return
         mutate(job)
-        job.updated_at = datetime.utcnow()
+        job.updated_at = datetime.now(UTC)
         session.commit()
 
 
@@ -61,6 +60,7 @@ async def process_pipeline_background(
         correction_variant = pipeline_config.get("correction_model_variant")
         llm_variant = pipeline_config.get("llm_model_variant")
         api_keys = pipeline_config.get("api_keys", {})
+        collection_names_override = pipeline_config.get("collection_names")
 
         pipeline = Pipeline.from_model_ids(
             ocr_model=ocr_model,
@@ -75,7 +75,10 @@ async def process_pipeline_background(
 
         collection_names = None
         if user_id and rag_model == "lancedb":
-            collection_names = get_user_collection_names(user_id)
+            if collection_names_override is not None:
+                collection_names = collection_names_override
+            else:
+                collection_names = get_user_collection_names(user_id)
 
         pipeline_status = {"ocr": "idle", "correction": "idle", "rag": "idle", "llm": "idle"}
         partial_results = {}
@@ -182,14 +185,12 @@ async def start_pipeline(
     ocr_model_variant: str | None = Form(None),
     correction_model_variant: str | None = Form(None),
     llm_model_variant: str | None = Form(None),
+    collection_names: str | None = Form(None),
     request: Request = None,
 ):
     """Start the pipeline as a background job and immediately return the job ID."""
-    user_id = get_current_user_id(request)
-    if not user_id:
-        raise HTTPException(status_code=401, detail="Authentication required to run pipeline")
+    user_id = get_current_user_id_required(request)
 
-    api_keys = get_user_api_keys_from_db(user_id)
     image_name = image.filename or "uploaded_image"
     image_bytes = await image.read()
 
@@ -198,23 +199,24 @@ async def start_pipeline(
         id=job_id,
         user_id=user_id,
         status="queued",
-        created_at=datetime.utcnow(),
-        updated_at=datetime.utcnow(),
+        created_at=datetime.now(UTC),
+        updated_at=datetime.now(UTC),
         result_json={},
     )
     db.add(new_job)
     db.commit()
 
-    pipeline_config = {
-        "ocr_model": ocr_model,
-        "correction_model": correction_model,
-        "rag_model": rag_model,
-        "llm_model": llm_model,
-        "api_keys": api_keys,
-        "ocr_model_variant": ocr_model_variant,
-        "correction_model_variant": correction_model_variant,
-        "llm_model_variant": llm_model_variant,
-    }
+    pipeline_config = build_pipeline_config(
+        user_id,
+        ocr_model=ocr_model,
+        correction_model=correction_model,
+        rag_model=rag_model,
+        llm_model=llm_model,
+        ocr_model_variant=ocr_model_variant,
+        correction_model_variant=correction_model_variant,
+        llm_model_variant=llm_model_variant,
+        collection_names=collection_names,
+    )
 
     background_tasks.add_task(
         process_pipeline_background,
