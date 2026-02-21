@@ -9,3 +9,4 @@ lancedb
 **/surya/train/
 **.ruff_cache
 **.egg-info
+google_credentials.json
