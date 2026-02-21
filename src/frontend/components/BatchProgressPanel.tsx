@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Job, JobResult, API_URL } from "@/lib/types";
+import { Job, API_URL } from "@/lib/types";
 import TranslationModal from "@/components/TranslationModal";
 
 interface Translation {
@@ -32,8 +32,9 @@ export default function BatchProgressPanel({ job, files, onReset }: BatchProgres
     const [selectedTranslation, setSelectedTranslation] = useState<Translation | null>(null);
     const [loadingTranslationId, setLoadingTranslationId] = useState<string | null>(null);
 
-    const completedItems = job.result?.items || [];
-    const progress = job.result?.progress;
+    const items = job.result_json?.items;
+    const completedItems = useMemo(() => items || [], [items]);
+    const progress = job.result_json?.progress;
     const totalFiles = progress?.total || files.length;
     const currentIndex = progress?.current || completedItems.length;
     const percentComplete = totalFiles > 0 ? Math.round((currentIndex / totalFiles) * 100) : 0;
@@ -82,7 +83,7 @@ export default function BatchProgressPanel({ job, files, onReset }: BatchProgres
                 translationId: undefined
             };
         });
-    }, [files, completedItems, progress, job.status]);
+    }, [files, completedItems, progress]);
 
     const isComplete = job.status === "completed";
     const isFailed = job.status === "failed";

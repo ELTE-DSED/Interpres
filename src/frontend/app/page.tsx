@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 
 export default function LandingPage() {
   return (
@@ -17,9 +18,11 @@ export default function LandingPage() {
           >
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-lg overflow-hidden shadow-lg">
-                <img
+                <Image
                   src="/images/logo.png"
                   alt="Interpres Logo"
+                  width={40}
+                  height={40}
                   className="w-full h-full object-cover"
                 />
               </div>
@@ -339,9 +342,11 @@ export default function LandingPage() {
         <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-lg overflow-hidden shadow-lg">
-              <img
+              <Image
                 src="/images/logo.png"
                 alt="Interpres Logo"
+                width={32}
+                height={32}
                 className="w-full h-full object-cover"
               />
             </div>

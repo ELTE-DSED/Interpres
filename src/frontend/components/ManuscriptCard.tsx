@@ -24,7 +24,6 @@ export default function ManuscriptCard({
     id,
     imageName,
     imagePath,
-    ocrModel,
     llmModel,
     llmResponse,
     createdAt,
@@ -77,6 +76,7 @@ export default function ManuscriptCard({
             <div className="relative h-40 overflow-hidden">
                 {imagePath ? (
                     <>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                             src={`${API_URL}/uploads/${imagePath}`}
                             alt={imageName || "Manuscript"}

@@ -2,9 +2,10 @@
 
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { API_URL } from "@/lib/types";
+import PageHeader from "@/components/PageHeader";
+import UserMenu from "@/components/UserMenu";
 
 interface Collection {
     id: string;
@@ -19,7 +20,6 @@ interface Collection {
 
 
 export default function LibraryPage() {
-    const router = useRouter();
     const [collections, setCollections] = useState<Collection[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -30,10 +30,6 @@ export default function LibraryPage() {
     const [newCollectionDescription, setNewCollectionDescription] = useState("");
 
     const [isCreating, setIsCreating] = useState(false);
-
-    // ...
-
-
 
     const fetchCollections = useCallback(async () => {
         setLoading(true);
@@ -123,7 +119,7 @@ export default function LibraryPage() {
                 console.error("Failed to toggle");
                 toast.error("Failed to toggle collection status");
             }
-        } catch (err) {
+        } catch {
             setCollections(cols => cols.map(c => c.id === id ? { ...c, is_enabled: currentState } : c));
             toast.error("Failed to toggle collection status");
         }
@@ -145,7 +141,7 @@ export default function LibraryPage() {
                         });
                         fetchCollections();
                         toast.success("Collection deleted");
-                    } catch (err) {
+                    } catch {
                         toast.error("Failed to delete");
                     }
                 }
@@ -159,136 +155,178 @@ export default function LibraryPage() {
     };
 
     return (
-        <div className="max-w-7xl mx-auto p-6 md:p-8">
-            <div className="flex items-center justify-between mb-8">
-                <div>
+        <div
+            className="min-h-screen relative p-6 md:p-8"
+            style={{
+                background: `
+          linear-gradient(180deg, rgba(26, 21, 16, 0.95) 0%, rgba(26, 21, 16, 0.85) 50%, rgba(26, 21, 16, 0.95) 100%),
+          url('/medieval-bg.png')
+        `,
+                backgroundSize: 'cover',
+                backgroundPosition: 'center',
+                backgroundAttachment: 'fixed',
+            }}
+        >
+            {/* Ornate corner decorations */}
+            <div className="fixed top-0 left-0 w-32 h-32 opacity-30 pointer-events-none"
+                style={{
+                    background: 'radial-gradient(circle at top left, rgba(201, 162, 39, 0.3) 0%, transparent 70%)',
+                }}
+            />
+            <div className="fixed bottom-0 right-0 w-32 h-32 opacity-30 pointer-events-none"
+                style={{
+                    background: 'radial-gradient(circle at bottom right, rgba(201, 162, 39, 0.3) 0%, transparent 70%)',
+                }}
+            />
+
+            <div className="relative z-10 max-w-7xl mx-auto">
+                <div className="flex items-center justify-between mb-8">
+                    <PageHeader title="BIBLIOTHECA" />
+                    <UserMenu />
+                </div>
+
+                {/* Hero Header */}
+                <div className="text-center mb-12">
                     <h1
-                        className="text-3xl text-[var(--gold)]"
-                        style={{ fontFamily: "var(--font-cinzel), 'Cinzel', serif" }}
+                        className="text-5xl md:text-6xl font-bold mb-3 tracking-wider"
+                        style={{
+                            fontFamily: "var(--font-cinzel), 'Cinzel', serif",
+                            color: '#c9a227',
+                            textShadow: '0 2px 20px rgba(201, 162, 39, 0.3)',
+                        }}
                     >
-                        Knowledge Library
+                        KNOWLEDGE LIBRARY
                     </h1>
-                    <p className="text-[var(--parchment-dark)] mt-1" style={{ fontFamily: "var(--font-cormorant), serif" }}>
+                    <p className="text-lg md:text-xl italic" style={{ color: '#8b7355', fontFamily: "var(--font-cormorant), serif" }}>
                         Manage context collections for RAG translations.
                     </p>
-                </div>
 
-                <button
-                    onClick={() => setIsCreateModalOpen(true)}
-                    className="flex items-center gap-2 px-4 py-2 bg-[var(--gold)]/10 border border-[var(--gold)]/50 rounded-lg text-[var(--gold)] hover:bg-[var(--gold)]/20 transition-all"
-                >
-                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-                    </svg>
-                    <span>New Collection</span>
-                </button>
-            </div>
+                    {/* Gold divider */}
+                    <div
+                        className="max-w-xs mx-auto mt-4 mb-8 h-0.5"
+                        style={{ background: 'linear-gradient(90deg, transparent 0%, #c9a227 50%, transparent 100%)' }}
+                    />
 
-            {error && (
-                <div className="text-center py-20 flex flex-col items-center gap-6">
-                    <p className="text-[var(--burgundy)] text-lg">{error}</p>
-                    {error.includes("log in") && (
+                    <div className="flex justify-center">
                         <button
-                            onClick={handleLogin}
-                            className="flex items-center gap-2 px-6 py-3 bg-[var(--gold)]/10 border border-[var(--gold)] rounded-lg text-[var(--gold)] hover:bg-[var(--gold)]/20 transition-all font-semibold"
-                            style={{ fontFamily: "var(--font-cinzel), serif" }}
+                            onClick={() => setIsCreateModalOpen(true)}
+                            className="flex items-center gap-2 px-6 py-3 bg-[var(--gold)]/10 border border-[var(--gold)]/50 rounded-lg text-[var(--gold)] hover:bg-[var(--gold)]/20 transition-all font-semibold"
+                            style={{ fontFamily: "'Cinzel', serif" }}
                         >
                             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1" />
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
                             </svg>
-                            <span>Log In Now</span>
+                            New Collection
                         </button>
-                    )}
-                </div>
-            )}
-
-            {loading && (
-                <div className="flex items-center justify-center py-20">
-                    <div className="w-12 h-12 border-2 border-[var(--gold)]/30 border-t-[var(--gold)] rounded-full animate-spin" />
-                </div>
-            )}
-
-            {!loading && (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                    {/* Render Global Collections First */}
-                    {collections.filter(c => c.scope === "global").map(c => (
-                        <CollectionCard key={c.id} collection={c} onToggle={toggleEnabled} />
-                    ))}
-
-                    {/* Render Private Collections */}
-                    {collections.filter(c => c.scope !== "global").map(c => (
-                        <CollectionCard
-                            key={c.id}
-                            collection={c}
-                            onToggle={toggleEnabled}
-                            onDelete={handleDelete}
-                        />
-                    ))}
-                </div>
-            )}
-
-            {/* Create Modal */}
-            {isCreateModalOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-                    <div className="w-full max-w-md bg-[#1a1510] border border-[var(--border-ornate)] rounded-xl p-6 shadow-2xl">
-                        <h3 className="text-xl text-[var(--gold)] mb-4" style={{ fontFamily: "var(--font-cinzel), serif" }}>
-                            Create Collection
-                        </h3>
-                        <form onSubmit={handleCreateCollection}>
-                            <div className="space-y-4">
-                                <div className="mb-4">
-                                    <label className="block text-sm text-[var(--parchment-dark)] mb-1">
-                                        Collection Name
-                                    </label>
-                                    <input
-                                        type="text"
-                                        value={newCollectionName}
-                                        onChange={(e) => setNewCollectionName(e.target.value)}
-                                        className="w-full bg-[#0d0a07] border border-[var(--border-ornate)] rounded p-2 text-[var(--parchment)] focus:border-[var(--gold)] outline-none"
-                                        placeholder="e.g. My Medieval Texts"
-                                        required
-                                    />
-                                </div>
-
-
-
-                                <div className="mb-4">
-                                    <label className="block text-sm text-[var(--parchment-dark)] mb-1">
-                                        Description (Optional)
-                                    </label>
-                                    <textarea
-                                        value={newCollectionDescription}
-                                        onChange={(e) => setNewCollectionDescription(e.target.value)}
-                                        className="w-full bg-[#0d0a07] border border-[var(--border-ornate)] rounded p-2 text-[var(--parchment)] focus:border-[var(--gold)] outline-none"
-                                        placeholder="Describe the contents..."
-                                        rows={3}
-                                    />
-                                </div>
-                            </div>
-                            <div className="flex justify-end gap-3 mt-6">
-                                <button
-                                    type="button"
-                                    onClick={() => setIsCreateModalOpen(false)}
-                                    className="px-4 py-2 text-[var(--parchment-dark)] hover:text-[var(--parchment)]"
-                                >
-                                    Cancel
-                                </button>
-                                <button
-                                    type="submit"
-                                    disabled={isCreating}
-                                    className="px-4 py-2 bg-[var(--gold)] text-[#0d0a07] font-semibold rounded hover:bg-[var(--gold-light)] transition-colors disabled:opacity-50"
-                                >
-                                    {isCreating ? "Creating..." : "Create"}
-                                </button>
-                            </div>
-                        </form>
                     </div>
                 </div>
-            )}
+
+                {error && (
+                    <div className="text-center py-20 flex flex-col items-center gap-6">
+                        <p className="text-[var(--burgundy)] text-lg">{error}</p>
+                        {error.includes("log in") && (
+                            <button
+                                onClick={handleLogin}
+                                className="flex items-center gap-2 px-6 py-3 bg-[var(--gold)]/10 border border-[var(--gold)] rounded-lg text-[var(--gold)] hover:bg-[var(--gold)]/20 transition-all font-semibold"
+                                style={{ fontFamily: "var(--font-cinzel), serif" }}
+                            >
+                                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1" />
+                                </svg>
+                                <span>Log In Now</span>
+                            </button>
+                        )}
+                    </div>
+                )}
+
+                {loading && (
+                    <div className="flex items-center justify-center py-20">
+                        <div className="w-12 h-12 border-2 border-[var(--gold)]/30 border-t-[var(--gold)] rounded-full animate-spin" />
+                    </div>
+                )}
+
+                {!loading && (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        {/* Render Global Collections First */}
+                        {collections.filter(c => c.scope === "global").map(c => (
+                            <CollectionCard key={c.id} collection={c} onToggle={toggleEnabled} />
+                        ))}
+
+                        {/* Render Private Collections */}
+                        {collections.filter(c => c.scope !== "global").map(c => (
+                            <CollectionCard
+                                key={c.id}
+                                collection={c}
+                                onToggle={toggleEnabled}
+                                onDelete={handleDelete}
+                            />
+                        ))}
+                    </div>
+                )}
+
+                {/* Create Modal */}
+                {isCreateModalOpen && (
+                    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+                        <div className="w-full max-w-md bg-[#1a1510] border border-[var(--border-ornate)] rounded-xl p-6 shadow-2xl">
+                            <h3 className="text-xl text-[var(--gold)] mb-4" style={{ fontFamily: "var(--font-cinzel), serif" }}>
+                                Create Collection
+                            </h3>
+                            <form onSubmit={handleCreateCollection}>
+                                <div className="space-y-4">
+                                    <div className="mb-4">
+                                        <label className="block text-sm text-[var(--parchment-dark)] mb-1">
+                                            Collection Name
+                                        </label>
+                                        <input
+                                            type="text"
+                                            value={newCollectionName}
+                                            onChange={(e) => setNewCollectionName(e.target.value)}
+                                            className="w-full bg-[#0d0a07] border border-[var(--border-ornate)] rounded p-2 text-[var(--parchment)] focus:border-[var(--gold)] outline-none"
+                                            placeholder="e.g. My Medieval Texts"
+                                            required
+                                        />
+                                    </div>
+
+
+
+                                    <div className="mb-4">
+                                        <label className="block text-sm text-[var(--parchment-dark)] mb-1">
+                                            Description (Optional)
+                                        </label>
+                                        <textarea
+                                            value={newCollectionDescription}
+                                            onChange={(e) => setNewCollectionDescription(e.target.value)}
+                                            className="w-full bg-[#0d0a07] border border-[var(--border-ornate)] rounded p-2 text-[var(--parchment)] focus:border-[var(--gold)] outline-none"
+                                            placeholder="Describe the contents..."
+                                            rows={3}
+                                        />
+                                    </div>
+                                </div>
+                                <div className="flex justify-end gap-3 mt-6">
+                                    <button
+                                        type="button"
+                                        onClick={() => setIsCreateModalOpen(false)}
+                                        className="px-4 py-2 text-[var(--parchment-dark)] hover:text-[var(--parchment)]"
+                                    >
+                                        Cancel
+                                    </button>
+                                    <button
+                                        type="submit"
+                                        disabled={isCreating}
+                                        className="px-4 py-2 bg-[var(--gold)] text-[#0d0a07] font-semibold rounded hover:bg-[var(--gold-light)] transition-colors disabled:opacity-50"
+                                    >
+                                        {isCreating ? "Creating..." : "Create"}
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                )}
+            </div>
         </div>
+
     );
 }
-
 function CollectionCard({ collection, onToggle, onDelete }: {
     collection: Collection,
     onToggle: (id: string, current: boolean) => void,
