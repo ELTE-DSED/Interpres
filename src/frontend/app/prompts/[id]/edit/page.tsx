@@ -126,7 +126,6 @@ export default function EditPromptPage() {
                             onChange={(e) => setTitle(e.target.value)}
                             placeholder="e.g., Latin Translation, Paleography Analysis"
                             required
-                            autoFocus
                             className="w-full px-4 py-3 rounded-lg bg-[var(--ink)] border border-[var(--border-ornate)] text-[var(--text-light)] placeholder-[var(--parchment-dark)] focus:border-[var(--gold)] focus:outline-none focus:ring-2 focus:ring-[var(--gold)]/20 transition-all"
                             style={{ fontFamily: "var(--font-cormorant), serif", fontSize: "1.1rem" }}
                         />

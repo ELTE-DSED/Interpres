@@ -93,47 +93,6 @@ export default function PipelineStage({ title, status, output, stepNumber }: Pip
         }
     };
 
-    const renderOutput = () => {
-        if (!output) {
-            return (
-                <div className="flex items-center justify-center h-full">
-                    <span className="text-sm italic" style={{ color: '#8b7355', fontFamily: 'Cormorant Garamond, serif' }}>
-                        Awaiting thy command...
-                    </span>
-                </div>
-            );
-        }
-        // Show animated dots when loading
-        if (output === '...') {
-            return (
-                <div className="flex items-center h-full">
-                    <span className="text-sm" style={{ color: '#c9a227', fontFamily: 'Cormorant Garamond, serif' }}>
-                        <AnimatedDots />
-                    </span>
-                </div>
-            );
-        }
-        if (Array.isArray(output)) {
-            return (
-                <ul className="space-y-2">
-                    {output.map((item, idx) => (
-                        <li key={idx} className="flex items-start gap-2 text-sm" style={{ color: '#d4c5a9', fontFamily: 'var(--font-manuscript)' }}>
-                            <span style={{ color: '#c9a227' }}>❧</span>
-                            <span>{item}</span>
-                        </li>
-                    ))}
-                </ul>
-            );
-        }
-        // Render as markdown
-        return (
-            <div className="prose prose-sm prose-invert max-w-none" style={{ color: '#d4c5a9', fontFamily: 'var(--font-manuscript)' }}>
-                <ReactMarkdown>{output}</ReactMarkdown>
-            </div>
-        );
-    };
-
-    // Roman numerals for step numbers
     const romanNumerals = ['I', 'II', 'III', 'IV', 'V', 'VI'];
 
     return (
@@ -205,15 +164,46 @@ export default function PipelineStage({ title, status, output, stepNumber }: Pip
                 className="p-4 min-h-[80px] overflow-auto"
                 style={{ background: 'rgba(26, 21, 16, 0.4)' }}
             >
-                {renderOutput()}
+                <OutputDisplay output={output} />
             </div>
+        </div>
+    );
+}
 
-            <style jsx>{`
-        @keyframes pulse {
-          0%, 100% { box-shadow: 0 0 15px rgba(201, 162, 39, 0.2); }
-          50% { box-shadow: 0 0 30px rgba(201, 162, 39, 0.4); }
-        }
-      `}</style>
+function OutputDisplay({ output }: { output?: string | string[] }) {
+    if (!output) {
+        return (
+            <div className="flex items-center justify-center h-full">
+                <span className="text-sm italic" style={{ color: '#8b7355', fontFamily: 'Cormorant Garamond, serif' }}>
+                    Awaiting thy command...
+                </span>
+            </div>
+        );
+    }
+    if (output === '...') {
+        return (
+            <div className="flex items-center h-full">
+                <span className="text-sm" style={{ color: '#c9a227', fontFamily: 'Cormorant Garamond, serif' }}>
+                    <AnimatedDots />
+                </span>
+            </div>
+        );
+    }
+    if (Array.isArray(output)) {
+        return (
+            <ul className="space-y-2">
+                {output.map((item, i) => (
+                    <li key={`${i}-${item.slice(0, 20)}`} className="flex items-start gap-2 text-sm" style={{ color: '#d4c5a9', fontFamily: 'var(--font-manuscript)' }}>
+                        <span style={{ color: '#c9a227' }}>❧</span>
+                        <span>{item}</span>
+                    </li>
+                ))}
+            </ul>
+        );
+    }
+    return (
+        <div className="prose prose-sm prose-invert max-w-none" style={{ color: '#d4c5a9', fontFamily: 'var(--font-manuscript)' }}>
+            <ReactMarkdown>{output}</ReactMarkdown>
         </div>
     );
 }
