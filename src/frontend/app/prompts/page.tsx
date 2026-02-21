@@ -195,9 +195,6 @@ export default function PromptsPage() {
                         <p className="text-[var(--parchment-dark)] mb-6" style={{ fontFamily: "var(--font-cormorant), serif" }}>
                             Create reusable prompt templates for your transcription work
                         </p>
-                        <Link href="/prompts/new" className="btn-primary">
-                            Create Your First Prompt
-                        </Link>
                     </div>
                 )}
 

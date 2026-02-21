@@ -182,13 +182,17 @@ export default function JobsDashboard() {
                             <div className="animate-spin w-10 h-10 border-4 border-[#c9a227] border-t-transparent rounded-full" />
                         </div>
                     ) : jobs.length === 0 ? (
-                        <div className="text-center py-20 bg-[#1a1510] rounded-xl border border-[#2a2218]">
-                            <span className="text-4xl block mb-4">📜</span>
+                        <div className="text-center py-20">
+                            <div className="w-24 h-24 mx-auto mb-6 rounded-full bg-[var(--deep-brown)] flex items-center justify-center">
+                                <svg className="w-12 h-12 text-[var(--parchment-dark)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M8 21h12a2 2 0 0 0 2-2v-2H10v2a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v3h4" />
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M19 17V5a2 2 0 0 0-2-2H4" />
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M12 9h4" />
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M12 13h4" />
+                                </svg>
+                            </div>
                             <h3 className="text-xl text-[#c9a227] mb-2" style={{ fontFamily: "'Cinzel', serif" }}>No Jobs Found</h3>
                             <p className="text-[#8b7355]">You haven&apos;t run any transcriptions yet.</p>
-                            <Link href="/scriptorium" className="mt-6 inline-block px-6 py-2 bg-[var(--deep-brown)] border border-[var(--gold)]/30 text-[var(--gold)] rounded hover:bg-[var(--gold)]/10 transition">
-                                Go to Scriptorium
-                            </Link>
                         </div>
                     ) : (
                         <div className="space-y-4">
