@@ -7,9 +7,9 @@ Pipeline: over-fetch (15/table) → deduplicate → re-rank (cross-encoder) → 
 import logging
 import os
 
-import lancedb
-
 from db.collections import get_enabled_collections_for_user
+
+import lancedb
 
 from .interfaces import EmbeddingInterface, RAGInterface, RerankingInterface
 from .skip_service import SkipService
@@ -18,6 +18,10 @@ _logger = logging.getLogger(__name__)
 
 APP_NAME = os.environ.get("MODAL_APP_NAME")
 LANCEDB_PATH = os.environ.get("LANCEDB_PATH")
+
+
+# Global DB connection cache to avoid reconnecting to S3 on every request
+_db_instance = None
 
 
 class RerankingService(RerankingInterface):
@@ -31,13 +35,19 @@ class EmbeddingService(EmbeddingInterface):
 
 
 class RAGService(RAGInterface):
-    TIMEOUT_SECONDS = 60
     OVERFETCH_LIMIT = 15
     FINAL_LIMIT = 3
 
     def __init__(self):
         self.reranking_service = RerankingService()
         self.embedding_service = EmbeddingService()
+
+    def _get_db(self):
+        global _db_instance
+        if _db_instance is None:
+            _logger.info("Initializing global LanceDB connection to S3...")
+            _db_instance = lancedb.connect(LANCEDB_PATH)
+        return _db_instance
 
     async def retrieve(
         self,
@@ -61,8 +71,8 @@ class RAGService(RAGInterface):
         if not tables:
             return []
 
-        # Local LanceDB search
-        db = lancedb.connect(LANCEDB_PATH)
+        # Use cached LanceDB connection
+        db = self._get_db()
         existing_tables = set(db.table_names())
 
         all_results = []
