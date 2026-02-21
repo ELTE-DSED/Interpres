@@ -1,5 +1,33 @@
 import { useState, useEffect, useRef } from "react";
-import { Job, API_URL } from "./types";
+import { Job, API_URL, User } from "./types";
+
+export function useUser() {
+    const [user, setUser] = useState<User | null>(null);
+    const [authLoading, setAuthLoading] = useState(true);
+
+    useEffect(() => {
+        fetch(`${API_URL}/auth/me`, { credentials: "include" })
+            .then(res => res.ok ? res.json() : Promise.reject())
+            .then(data => {
+                setUser(data);
+                setAuthLoading(false);
+            })
+            .catch(() => {
+                setUser(null);
+                setAuthLoading(false);
+            });
+    }, []);
+
+    const handleLogin = () => {
+        window.location.href = `${API_URL}/auth/login`;
+    };
+
+    const handleLogout = () => {
+        window.location.href = `${API_URL}/auth/logout`;
+    };
+
+    return { user, authLoading, isAuthenticated: !!user, handleLogin, handleLogout };
+}
 
 export function useJobPolling(initialJobId: string | null = null) {
     const [jobId, setJobId] = useState<string | null>(initialJobId);

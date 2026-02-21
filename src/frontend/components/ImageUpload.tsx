@@ -12,6 +12,7 @@ interface ImageUploadProps {
     setUrlLoading: (loading: boolean) => void;
     isDragging: boolean;
     setIsDragging: (dragging: boolean) => void;
+    disabled?: boolean;
 }
 
 export const ImageUpload: React.FC<ImageUploadProps> = ({
@@ -23,6 +24,7 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
     setUrlLoading,
     isDragging,
     setIsDragging,
+    disabled = false,
 }) => {
     const handleLoadFromUrl = async () => {
         if (!imageUrl.trim()) return;
@@ -61,17 +63,17 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
 
             {/* Drag & Drop / Click Upload Area */}
             <label
-                className={`flex flex-col items-center justify-center w-full h-28 rounded-lg cursor-pointer transition-all ${isDragging ? 'scale-[1.02]' : ''}`}
+                className={`flex flex-col items-center justify-center w-full h-28 rounded-lg transition-all ${isDragging && !disabled ? 'scale-[1.02]' : ''} ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
                 style={{
-                    background: isDragging ? 'rgba(107, 142, 35, 0.2)' : 'rgba(26, 21, 16, 0.6)',
-                    border: isDragging ? '2px dashed rgba(107, 142, 35, 0.6)' : '2px dashed rgba(201, 162, 39, 0.4)',
+                    background: isDragging && !disabled ? 'rgba(107, 142, 35, 0.2)' : 'rgba(26, 21, 16, 0.6)',
+                    border: isDragging && !disabled ? '2px dashed rgba(107, 142, 35, 0.6)' : '2px dashed rgba(201, 162, 39, 0.4)',
                 }}
-                onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
+                onDragOver={(e) => { e.preventDefault(); if (!disabled) setIsDragging(true); }}
                 onDragLeave={(e) => { e.preventDefault(); setIsDragging(false); }}
                 onDrop={(e) => {
                     e.preventDefault();
                     setIsDragging(false);
-                    handleFiles(e.dataTransfer.files);
+                    if (!disabled) handleFiles(e.dataTransfer.files);
                 }}
             >
                 <div className="flex flex-col items-center justify-center py-4">
@@ -87,6 +89,7 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
                     className="hidden"
                     accept="image/*"
                     multiple={true}
+                    disabled={disabled}
                     onChange={(e) => handleFiles(e.target.files)}
                 />
             </label>
@@ -98,8 +101,9 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
                         type="text"
                         value={imageUrl}
                         onChange={(e) => setImageUrl(e.target.value)}
+                        disabled={disabled}
                         placeholder="Or paste image URL here..."
-                        className="flex-1 px-3 py-2 rounded-lg text-sm focus:outline-none"
+                        className="flex-1 px-3 py-2 rounded-lg text-sm focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed"
                         style={{
                             background: 'rgba(26, 21, 16, 0.6)',
                             border: '1px solid rgba(201, 162, 39, 0.3)',
@@ -109,7 +113,7 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
                     />
                     <button
                         onClick={handleLoadFromUrl}
-                        disabled={!imageUrl.trim() || urlLoading}
+                        disabled={!imageUrl.trim() || urlLoading || disabled}
                         className="px-4 py-2 rounded-lg text-sm font-medium transition-all disabled:opacity-50"
                         style={{
                             background: 'rgba(107, 142, 35, 0.3)',
@@ -129,10 +133,12 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
                     {files.map((f, i) => (
                         <div key={i} className="px-2 py-1 rounded text-xs bg-amber-900/40 text-amber-200 border border-amber-700/50 flex items-center gap-2">
                             {f.name}
-                            <button onClick={(e) => {
-                                e.preventDefault();
-                                if (setFiles) setFiles(files.filter((_, idx) => idx !== i));
-                            }} className="hover:text-amber-100">×</button>
+                            {!disabled && (
+                                <button onClick={(e) => {
+                                    e.preventDefault();
+                                    if (setFiles) setFiles(files.filter((_, idx) => idx !== i));
+                                }} className="hover:text-amber-100">×</button>
+                            )}
                         </div>
                     ))}
                 </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { toast } from "sonner";
 import PipelineStage from "@/components/PipelineStage";
 import UserMenu from "@/components/UserMenu";
@@ -9,15 +9,15 @@ import { SelectDropdown, ModelVariantInput, SubModelSelect } from "@/components/
 import { ImageUpload } from "@/components/ImageUpload";
 import { PromptInput } from "@/components/PromptInput";
 import ReactMarkdown from "react-markdown";
-import { useJobPolling } from "@/lib/hooks"; // Import custom hook
+import { useUser, useJobPolling } from "@/lib/hooks";
+import PageHeader from "@/components/PageHeader";
 import {
   PipelineResult,
   AvailableModels,
-  User,
   SavedPrompt,
   PipelineStatus,
   PartialResults,
-  API_URL
+  API_URL,
 } from "@/lib/types";
 
 
@@ -55,9 +55,8 @@ export default function Home() {
   const [correctionModelVariant, setCorrectionModelVariant] = useState("");
   const [llmModelVariant, setLlmModelVariant] = useState("");
 
-  // Auth state
-  const [user, setUser] = useState<User | null>(null);
-
+  // Auth (delegated to useUser hook, custom handleLogin below)
+  const { user, isAuthenticated, handleLogout } = useUser();
 
   // Saved prompts for picker
   const [savedPrompts, setSavedPrompts] = useState<SavedPrompt[]>([]);
@@ -72,35 +71,18 @@ export default function Home() {
   const { job: batchJob, setJobId: setPollingJobId } = useJobPolling(currentJobId);
 
   // Derived mode state
-  const isBatchMode = currentJobId !== null || (files.length > 1);
-  const isAuthenticated = !!user;
+  const isBatchMode = files.length > 1 || batchJob?.result_json?.items;
 
   // Clean URL params on mount (e.g. after OAuth redirect)
   useEffect(() => {
     const urlParams = new URLSearchParams(window.location.search);
     if (urlParams.has("error")) {
-      // Handle OAuth error
       console.error("OAuth error:", urlParams.get("error"));
     }
-    // Clean URL
     if (window.location.search) {
       window.history.replaceState({}, "", "/scriptorium");
     }
   }, []);
-
-  // Fetch user info via cookie-based auth
-  const fetchUser = useCallback(() => {
-    fetch(`${API_URL}/auth/me`, {
-      credentials: "include",
-    })
-      .then(res => res.ok ? res.json() : Promise.reject())
-      .then(data => setUser(data))
-      .catch(() => {
-        setUser(null);
-      });
-  }, []);
-
-  useEffect(() => { fetchUser(); }, [fetchUser]);
 
   // Fetch available models
   useEffect(() => {
@@ -136,6 +118,47 @@ export default function Home() {
   useEffect(() => {
     fetchSavedPrompts();
   }, [fetchSavedPrompts]);
+
+  // Effect to update pipeline stage results from single file background job
+  useEffect(() => {
+    if (batchJob && !isBatchMode) {
+      if (batchJob.status === "completed") {
+        const pResult = batchJob.result_json?.pipeline_result;
+        if (pResult) {
+          setResult(pResult);
+          setPartialResults({
+            ocr_text: pResult.ocr_text,
+            corrected_text: pResult.corrected_text,
+            rag_context: pResult.rag_context,
+            translation: pResult.translation,
+            note: pResult.note,
+          });
+          setPipelineStatus({ ocr: "completed", correction: "completed", rag: "completed", llm: "completed" });
+          if (pResult.final_prompt) setFinalPrompt(pResult.final_prompt);
+        }
+        setLoading(false);
+      } else if (batchJob.status === "failed") {
+        console.error("Pipeline failed:", batchJob.result_json?.error);
+        toast.error("Pipeline failed. Please try again.");
+        setPipelineStatus({ ocr: "error", correction: "error", rag: "error", llm: "error" });
+        setLoading(false);
+      } else if (batchJob.status === "processing" || batchJob.status === "queued") {
+        if (batchJob.result_json?.pipeline_status) {
+          setPipelineStatus(batchJob.result_json.pipeline_status);
+        } else {
+          setPipelineStatus(prev => {
+            if (prev.ocr !== 'idle' || prev.correction !== 'idle' || prev.rag !== 'idle' || prev.llm !== 'idle') {
+              return prev;
+            }
+            return { ocr: "running", correction: "idle", rag: "idle", llm: "idle" };
+          });
+        }
+        if (batchJob.result_json?.partial_results) {
+          setPartialResults(batchJob.result_json.partial_results);
+        }
+      }
+    }
+  }, [batchJob, isBatchMode]);
 
   // Restore pending settings after login
   useEffect(() => {
@@ -184,47 +207,51 @@ export default function Home() {
     window.location.href = `${API_URL}/auth/login`;
   };
 
-  const handleLogout = () => {
-    // Clear the HttpOnly cookie via the backend
-    window.location.href = `${API_URL}/auth/logout`;
-  };
-
-  // Check if selected model accepts model input or has sub-models
-  const getSelectedOcrModel = () => availableModels?.ocr.find(m => m.id === ocrModel);
-  const getSelectedCorrectionModel = () => availableModels?.correction.find(m => m.id === correctionModel);
-  const getSelectedLlmModel = () => availableModels?.llm.find(m => m.id === llmModel);
+  // Memoized model lookups (replaces getSelected*Model() functions)
+  const selectedOcrModel = useMemo(() => availableModels?.ocr.find(m => m.id === ocrModel), [availableModels, ocrModel]);
+  const selectedCorrectionModel = useMemo(() => availableModels?.correction.find(m => m.id === correctionModel), [availableModels, correctionModel]);
+  const selectedLlmModel = useMemo(() => availableModels?.llm.find(m => m.id === llmModel), [availableModels, llmModel]);
 
   // Reset variant when model changes
   useEffect(() => {
-    const selectedOcr = getSelectedOcrModel();
-    if (selectedOcr?.default_model) {
-      setOcrModelVariant(selectedOcr.default_model);
-    } else if (selectedOcr?.sub_models?.length) {
-      setOcrModelVariant(selectedOcr.sub_models[0].id);
+    if (selectedOcrModel?.default_model) {
+      setOcrModelVariant(selectedOcrModel.default_model);
+    } else if (selectedOcrModel?.sub_models?.length) {
+      setOcrModelVariant(selectedOcrModel.sub_models[0].id);
     } else {
       setOcrModelVariant("");
     }
-  }, [ocrModel, availableModels]);
+  }, [selectedOcrModel]);
 
   useEffect(() => {
-    const selectedCorrection = getSelectedCorrectionModel();
-    if (selectedCorrection?.default_model) {
-      setCorrectionModelVariant(selectedCorrection.default_model);
-    } else if (selectedCorrection?.sub_models?.length) {
-      setCorrectionModelVariant(selectedCorrection.sub_models[0].id);
+    if (selectedCorrectionModel?.default_model) {
+      setCorrectionModelVariant(selectedCorrectionModel.default_model);
+    } else if (selectedCorrectionModel?.sub_models?.length) {
+      setCorrectionModelVariant(selectedCorrectionModel.sub_models[0].id);
     } else {
       setCorrectionModelVariant("");
     }
-  }, [correctionModel, availableModels]);
+  }, [selectedCorrectionModel]);
 
   useEffect(() => {
-    const selectedLlm = getSelectedLlmModel();
-    if (selectedLlm?.default_model) {
-      setLlmModelVariant(selectedLlm.default_model);
+    if (selectedLlmModel?.default_model) {
+      setLlmModelVariant(selectedLlmModel.default_model);
     } else {
       setLlmModelVariant("");
     }
-  }, [llmModel, availableModels]);
+  }, [selectedLlmModel]);
+
+  // Shared helper: append model selection fields to FormData
+  const appendModelFields = (formData: FormData) => {
+    formData.append("prompt", prompt);
+    formData.append("ocr_model", ocrModel);
+    formData.append("correction_model", correctionModel);
+    formData.append("rag_model", ragModel);
+    formData.append("llm_model", llmModel);
+    if (ocrModelVariant.trim()) formData.append("ocr_model_variant", ocrModelVariant.trim());
+    if (correctionModelVariant.trim()) formData.append("correction_model_variant", correctionModelVariant.trim());
+    if (llmModelVariant.trim()) formData.append("llm_model_variant", llmModelVariant.trim());
+  };
 
 
   const startBatchJob = async () => {
@@ -242,15 +269,7 @@ export default function Home() {
 
     const formData = new FormData();
     files.forEach(f => formData.append("files", f));
-    formData.append("prompt", prompt);
-    formData.append("ocr_model", ocrModel);
-    formData.append("correction_model", correctionModel);
-    formData.append("rag_model", ragModel);
-    formData.append("llm_model", llmModel);
-
-    if (ocrModelVariant.trim()) formData.append("ocr_model_variant", ocrModelVariant.trim());
-    if (correctionModelVariant.trim()) formData.append("correction_model_variant", correctionModelVariant.trim());
-    if (llmModelVariant.trim()) formData.append("llm_model_variant", llmModelVariant.trim());
+    appendModelFields(formData);
 
     try {
       const res = await fetch(`${API_URL}/jobs/batch`, {
@@ -289,55 +308,51 @@ export default function Home() {
       return;
     }
 
-    // Create new abort controller
+    // Create new abort controller (only controls SSE read, NOT the pipeline itself)
     abortControllerRef.current = new AbortController();
 
     setLoading(true);
     setResult(null);
-    setPartialResults({}); // Reset partial results
-    setFinalPrompt(""); // Clear old final prompt
-    // Set OCR to running immediately - other stages will update via SSE
+    setPartialResults({});
+    setFinalPrompt("");
     setPipelineStatus({ ocr: 'running', correction: 'idle', rag: 'idle', llm: 'idle' });
 
     const formData = new FormData();
-    formData.append("image", files[0]); // Use first file
-    formData.append("prompt", prompt);
-    formData.append("ocr_model", ocrModel);
-    formData.append("correction_model", correctionModel);
-    formData.append("rag_model", ragModel);
-    formData.append("llm_model", llmModel);
-
-    // Add model variants if specified
-    if (ocrModelVariant.trim()) {
-      formData.append("ocr_model_variant", ocrModelVariant.trim());
-    }
-    if (correctionModelVariant.trim()) {
-      formData.append("correction_model_variant", correctionModelVariant.trim());
-    }
-    if (llmModelVariant.trim()) {
-      formData.append("llm_model_variant", llmModelVariant.trim());
-    }
+    formData.append("image", files[0]);
+    appendModelFields(formData);
 
     try {
-
-      // Use streaming endpoint
-      const res = await fetch(`${API_URL}/pipeline/run`, {
+      // Step 1: Start the pipeline as a background job
+      const startRes = await fetch(`${API_URL}/pipeline/start`, {
         method: "POST",
         body: formData,
+        credentials: "include",
+      });
+
+      if (startRes.status === 401) {
+        throw new Error("Authentication required. Please log in.");
+      }
+      if (!startRes.ok) throw new Error("Failed to start pipeline");
+
+      const { job_id } = await startRes.json();
+      setCurrentJobId(job_id);
+      setPollingJobId(job_id); // DB polling fallback (works even if SSE disconnects)
+
+      // Step 2: Connect to SSE stream for live word-by-word updates
+      const sseRes = await fetch(`${API_URL}/pipeline/stream/${job_id}`, {
         credentials: "include",
         signal: abortControllerRef.current.signal,
       });
 
-      if (res.status === 401) {
-        throw new Error("Authentication required. Please log in.");
+      if (!sseRes.ok) {
+        // SSE failed to connect — fall back to DB polling only
+        console.warn("SSE stream unavailable, falling back to DB polling");
+        return;
       }
 
-      if (!res.ok) throw new Error("Failed to run pipeline");
-
-      const reader = res.body?.getReader();
+      const reader = sseRes.body?.getReader();
       const decoder = new TextDecoder();
-
-      if (!reader) throw new Error("No response body");
+      if (!reader) return;
 
       let buffer = '';
 
@@ -347,125 +362,81 @@ export default function Home() {
 
         buffer += decoder.decode(value, { stream: true });
 
-        // Process complete SSE events
         const lines = buffer.split('\n\n');
-        buffer = lines.pop() || ''; // Keep incomplete event in buffer
+        buffer = lines.pop() || '';
 
         for (const line of lines) {
           if (line.startsWith('data: ')) {
             try {
               const event = JSON.parse(line.slice(6));
-              console.log('SSE Event received:', event);
 
-              // Update pipeline status and partial results based on stage
               if (event.stage === 'ocr') {
-                setPipelineStatus(prev => ({ ...prev, ocr: event.status === 'failed' ? 'error' : event.status }));
+                setPipelineStatus(prev => ({ ...prev, ocr: event.status }));
                 if (event.status === 'completed' || event.status === 'skipped') {
                   setPartialResults(prev => ({ ...prev, ocr_text: event.result }));
                 }
               } else if (event.stage === 'ocr_chunk') {
-                // Stream OCR text
-                setPartialResults(prev => ({
-                  ...prev,
-                  ocr_text: (prev.ocr_text || '') + event.chunk
-                }));
+                setPartialResults(prev => ({ ...prev, ocr_text: (prev.ocr_text || '') + event.chunk }));
               } else if (event.stage === 'correction') {
-                setPipelineStatus(prev => ({ ...prev, correction: event.status === 'failed' ? 'error' : event.status }));
+                setPipelineStatus(prev => ({ ...prev, correction: event.status }));
                 if (event.status === 'completed' || event.status === 'skipped') {
                   setPartialResults(prev => ({ ...prev, corrected_text: event.result }));
                 }
               } else if (event.stage === 'correction_chunk') {
-                // Stream correction text
-                setPartialResults(prev => ({
-                  ...prev,
-                  corrected_text: (prev.corrected_text || '') + event.chunk
-                }));
+                setPartialResults(prev => ({ ...prev, corrected_text: (prev.corrected_text || '') + event.chunk }));
               } else if (event.stage === 'rag') {
-                setPipelineStatus(prev => ({ ...prev, rag: event.status === 'failed' ? 'error' : event.status }));
+                setPipelineStatus(prev => ({ ...prev, rag: event.status }));
                 if (event.status === 'completed' || event.status === 'skipped') {
                   setPartialResults(prev => ({ ...prev, rag_context: event.result }));
                 }
               } else if (event.stage === 'rag_chunk') {
-                // Stream RAG context - store as string temporarily
-                setPartialResults(prev => ({
-                  ...prev,
-                  rag_context: [(prev.rag_context?.[0] || '') + event.chunk]
-                }));
+                setPartialResults(prev => ({ ...prev, rag_context: [(prev.rag_context?.[0] || '') + event.chunk] }));
               } else if (event.stage === 'llm') {
-                setPipelineStatus(prev => ({ ...prev, llm: event.status === 'failed' ? 'error' : event.status }));
+                setPipelineStatus(prev => ({ ...prev, llm: event.status }));
                 if (event.status === 'completed' || event.status === 'skipped') {
-                  // Backend sends { translation, note } object
                   const translation = typeof event.result === 'object' ? event.result.translation : event.result;
                   const note = typeof event.result === 'object' ? event.result.note : '';
                   setPartialResults(prev => ({ ...prev, translation, note }));
                 }
               } else if (event.stage === 'llm_chunk') {
-                // Stream parsed translation text (not raw JSON)
-                setPartialResults(prev => ({
-                  ...prev,
-                  translation: (prev.translation || '') + event.chunk
-                }));
+                setPartialResults(prev => ({ ...prev, translation: (prev.translation || '') + event.chunk }));
               } else if (event.stage === 'done') {
                 setResult(event.result);
-                // Save final prompt for display
                 if (event.result?.final_prompt) {
                   setFinalPrompt(event.result.final_prompt);
                 }
-              } else if (event.stage === 'saved') {
-                // Translation saved, update result with ID
-                setResult(prev => prev ? { ...prev, translation_id: event.translation_id } : prev);
-              } else if (event.stage === 'error' || event.status === 'failed') {
-                // Handle explicit error event
-                const errorMsg = event.message || event.result || "Pipeline processing failed";
-                console.error("Pipeline error:", errorMsg);
-                toast.error(`Error: ${errorMsg}`);
-                // Update status to failed for the current stage if possible, or all remaining?
-                if (event.stage && event.stage !== 'error') {
-                  setPipelineStatus(prev => ({ ...prev, [event.stage]: 'error' }));
-                }
-                // Set loading false happens in finally block. We can break loop?
-                // But we want to consume stream to end usually. But if error, likely end of stream.
+                setLoading(false);
+              } else if (event.stage === 'error') {
+                setPipelineStatus({ ocr: 'error', correction: 'error', rag: 'error', llm: 'error' });
+                console.error("Pipeline error:", event.message);
+                toast.error("Pipeline failed. Please try again.");
+                setLoading(false);
               }
             } catch (e) {
-              console.error('Failed to parse SSE event:', e);
+              console.error("Error parsing SSE:", e, line);
             }
           }
         }
       }
     } catch (error) {
       if (error instanceof Error && error.name === 'AbortError') {
-        console.log('Pipeline stopped by user');
-        // Reset status on abort
-        setPipelineStatus({ ocr: 'idle', correction: 'idle', rag: 'idle', llm: 'idle' });
+        // User navigated away or manually stopped — pipeline keeps running in background
+        console.log('SSE stream disconnected (pipeline continues in background)');
       } else {
         console.error(error);
         if (error instanceof Error && error.message.includes("Authentication required")) {
           toast.error("Session expired or invalid. Please log in again.");
-          handleLogout(); // Force logout cleanup
-          handleLogin(); // Redirect to login
+          handleLogout();
+          handleLogin();
         } else {
-          toast.error("Error running pipeline. Is the backend running?");
+          toast.error("Error starting pipeline. Is the backend running?");
         }
+        setLoading(false);
       }
-    } finally {
-      setLoading(false);
       abortControllerRef.current = null;
     }
   };
 
-  const handleStopPipeline = () => {
-    if (abortControllerRef.current) {
-      abortControllerRef.current.abort();
-    }
-  };
-
-  // Get model options
-  const ocrOptions = availableModels?.ocr || [];
-  const correctionOptions = availableModels?.correction || [];
-  const llmOptions = availableModels?.llm || [];
-
-  const selectedOcrModel = ocrOptions.find(m => m.id === ocrModel);
-  const selectedLlmModel = llmOptions.find(m => m.id === llmModel);
 
   return (
     <div
@@ -496,26 +467,10 @@ export default function Home() {
         {/* Header */}
         <header className="mb-8">
           <div className="flex items-center justify-between mb-4">
-            <div
-              className="inline-flex items-center gap-2 px-5 py-2 rounded-sm"
-              style={{
-                background: 'rgba(61, 41, 20, 0.6)',
-                border: '1px solid rgba(201, 162, 39, 0.3)',
-              }}
-            >
-              <span style={{ color: '#c9a227' }}>✦</span>
-              <span className="text-sm" style={{ color: '#c9a227', fontFamily: 'Cinzel, serif', letterSpacing: '0.1em' }}>
-                SCRIPTORUM DIGITALE
-              </span>
-              <span style={{ color: '#c9a227' }}>✦</span>
-            </div>
+            <PageHeader title="SCRIPTORUM DIGITALE" />
 
             <div className="flex items-center gap-3">
-              <UserMenu
-                user={user}
-                onLogin={handleLogin}
-                onLogout={handleLogout}
-              />
+              <UserMenu />
             </div>
           </div>
 
@@ -547,7 +502,7 @@ export default function Home() {
           <div className="lg:col-span-1 space-y-4">
 
             {/* Show Job Active Summary when batch is running/completed */}
-            {currentJobId && batchJob ? (
+            {currentJobId && batchJob && isBatchMode ? (
               <div
                 className="rounded-lg p-5"
                 style={{
@@ -567,12 +522,8 @@ export default function Home() {
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span>Files:</span>
-                    <span>{files.length} manuscripts</span>
-                  </div>
-                  <div className="flex justify-between">
                     <span>Progress:</span>
-                    <span>{batchJob.result?.progress?.current || batchJob.result?.items?.length || 0}/{batchJob.result?.progress?.total || files.length}</span>
+                    <span>{batchJob.result_json?.progress?.current || batchJob.result_json?.items?.length || 0}/{batchJob.result_json?.progress?.total || 0}</span>
                   </div>
                 </div>
                 {batchJob.status === 'processing' || batchJob.status === 'queued' ? (
@@ -672,24 +623,24 @@ export default function Home() {
                       <SelectDropdown label="OCR Model" value={ocrModel} onChange={setOcrModel} options={availableModels.ocr} icon="📜" disabled={loading} />
 
                       {/* Show model input for API models (Gemini/GPT) */}
-                      {getSelectedOcrModel()?.accepts_model_input && (
+                      {selectedOcrModel?.accepts_model_input && (
                         <ModelVariantInput
                           label="Model Name"
                           value={ocrModelVariant}
                           onChange={setOcrModelVariant}
                           placeholder="Enter model name"
-                          defaultValue={getSelectedOcrModel()?.default_model}
+                          defaultValue={selectedOcrModel?.default_model}
                           disabled={loading}
                         />
                       )}
 
                       {/* Show sub-model dropdown for models with variants (TrOCR Medieval) */}
-                      {getSelectedOcrModel()?.sub_models && getSelectedOcrModel()!.sub_models!.length > 0 && (
+                      {selectedOcrModel?.sub_models && selectedOcrModel.sub_models.length > 0 && (
                         <SubModelSelect
                           label="Script Variant"
                           value={ocrModelVariant}
                           onChange={setOcrModelVariant}
-                          options={getSelectedOcrModel()!.sub_models!}
+                          options={selectedOcrModel.sub_models}
                           disabled={loading}
                         />
                       )}
@@ -697,12 +648,12 @@ export default function Home() {
                       <SelectDropdown label="Correction Model" value={correctionModel} onChange={setCorrectionModel} options={availableModels.correction} icon="✒" disabled={loading} />
 
                       {/* Show sub-model dropdown for correction models with variants (ByT5) */}
-                      {(getSelectedCorrectionModel()?.sub_models?.length ?? 0) > 0 && (
+                      {(selectedCorrectionModel?.sub_models?.length ?? 0) > 0 && (
                         <SubModelSelect
                           label="Correction Variant"
                           value={correctionModelVariant}
                           onChange={setCorrectionModelVariant}
-                          options={getSelectedCorrectionModel()!.sub_models!}
+                          options={selectedCorrectionModel!.sub_models!}
                           disabled={loading}
                         />
                       )}
@@ -712,24 +663,24 @@ export default function Home() {
                       <SelectDropdown label="LLM Model" value={llmModel} onChange={setLlmModel} options={availableModels.llm} icon="🔮" disabled={loading} />
 
                       {/* Show model input for API LLM models */}
-                      {getSelectedLlmModel()?.accepts_model_input && (
+                      {selectedLlmModel?.accepts_model_input && (
                         <ModelVariantInput
                           label="Model Name"
                           value={llmModelVariant}
                           onChange={setLlmModelVariant}
                           placeholder="Enter model name"
-                          defaultValue={getSelectedLlmModel()?.default_model}
+                          defaultValue={selectedLlmModel?.default_model}
                           disabled={loading}
                         />
                       )}
 
                       {/* Show sub-model dropdown for LLM models (Gemini/OpenAI) */}
-                      {getSelectedLlmModel()?.sub_models && getSelectedLlmModel()!.sub_models!.length > 0 && (
+                      {selectedLlmModel?.sub_models && selectedLlmModel.sub_models.length > 0 && (
                         <SubModelSelect
                           label="Model Variant"
                           value={llmModelVariant}
                           onChange={setLlmModelVariant}
-                          options={getSelectedLlmModel()!.sub_models!}
+                          options={selectedLlmModel.sub_models}
                           disabled={loading}
                         />
                       )}
@@ -766,6 +717,7 @@ export default function Home() {
                     setUrlLoading={setUrlLoading}
                     isDragging={isDragging}
                     setIsDragging={setIsDragging}
+                    disabled={loading}
                   />
 
                   {/* Run Button */}
@@ -798,28 +750,6 @@ export default function Home() {
                       </span>
                     )}
                   </button>
-
-                  {/* Stop Button (Only for single mode stream) */}
-                  {loading && files.length === 1 && (
-                    <button
-                      onClick={handleStopPipeline}
-                      disabled={!loading}
-                      className="w-full py-3 mt-2 rounded-lg font-semibold transition-all disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
-                      style={{
-                        fontFamily: 'Cinzel, serif',
-                        letterSpacing: '0.1em',
-                        background: loading
-                          ? 'rgba(114, 47, 55, 0.6)'
-                          : 'rgba(61, 41, 20, 0.4)',
-                        color: '#f5f0e6',
-                        border: '1px solid rgba(114, 47, 55, 0.4)',
-                      }}
-                    >
-                      <span className="flex items-center justify-center gap-2">
-                        ■ STOP
-                      </span>
-                    </button>
-                  )}
                 </div>
               </>
             )}
@@ -885,11 +815,15 @@ export default function Home() {
 
                 {/* Final Prompt Display - Show complete prompt with RAG context */}
                 {finalPrompt && (
-                  <div className="mt-6 p-6 bg-white dark:bg-gray-800 rounded-lg border-2 border-amber-600/30">
-                    <h3 className="text-xl font-semibold mb-3 text-amber-800 dark:text-amber-200">
-                      Final Prompt (with RAG Context)
+                  <div className="mt-6 p-6 rounded-lg" style={{
+                    background: 'linear-gradient(135deg, rgba(61, 41, 20, 0.9) 0%, rgba(43, 24, 16, 0.9) 100%)',
+                    border: '1px solid rgba(201, 162, 39, 0.3)',
+                    boxShadow: '0 4px 20px rgba(0, 0, 0, 0.4)',
+                  }}>
+                    <h3 className="text-lg font-semibold mb-3 flex items-center gap-2" style={{ fontFamily: 'Cinzel, serif', color: '#c9a227' }}>
+                      <span>📋</span> Final Prompt (with RAG Context)
                     </h3>
-                    <div className="prose prose-sm dark:prose-invert max-w-none">
+                    <div className="prose prose-sm max-w-none text-[var(--parchment-dark)]" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
                       <ReactMarkdown>{finalPrompt}</ReactMarkdown>
                     </div>
                   </div>

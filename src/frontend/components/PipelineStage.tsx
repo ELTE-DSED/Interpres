@@ -67,6 +67,7 @@ export default function PipelineStage({ title, status, output, stepNumber }: Pip
                     icon: '⊘',
                 };
             case 'error':
+            default:
                 return {
                     borderColor: 'rgba(114, 47, 55, 0.5)',
                     bgColor: 'rgba(114, 47, 55, 0.2)',

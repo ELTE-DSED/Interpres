@@ -47,10 +47,10 @@ export interface SavedPrompt {
 }
 
 export interface PipelineStatus {
-    ocr: 'idle' | 'running' | 'completed' | 'skipped';
-    correction: 'idle' | 'running' | 'completed' | 'skipped';
-    rag: 'idle' | 'running' | 'completed' | 'skipped';
-    llm: 'idle' | 'running' | 'completed' | 'skipped';
+    ocr: 'idle' | 'running' | 'completed' | 'skipped' | 'error';
+    correction: 'idle' | 'running' | 'completed' | 'skipped' | 'error';
+    rag: 'idle' | 'running' | 'completed' | 'skipped' | 'error';
+    llm: 'idle' | 'running' | 'completed' | 'skipped' | 'error';
 }
 
 export interface PartialResults {
@@ -77,14 +77,17 @@ export interface JobProgress {
 }
 
 export interface Job {
-    job_id: string;
+    id: string;
     status: 'queued' | 'processing' | 'completed' | 'failed' | 'cancelling' | 'cancelled';
     created_at: string;
     updated_at: string;
-    result?: {
+    result_json?: {
         items?: JobResult[];
         progress?: JobProgress;
         error?: string;
+        pipeline_result?: PipelineResult;
+        pipeline_status?: PipelineStatus;
+        partial_results?: PartialResults;
     };
 }
 
