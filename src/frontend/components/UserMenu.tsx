@@ -1,28 +1,16 @@
 "use client";
 
 import { useState } from "react";
+import { useUser } from "@/lib/hooks";
 
-interface User {
-    id: string;
-    email: string;
-    name?: string;
-    picture?: string;
-    api_keys: Record<string, boolean>;
-}
-
-interface UserMenuProps {
-    user: User | null;
-    onLogin: () => void;
-    onLogout: () => void;
-}
-
-export default function UserMenu({ user, onLogin, onLogout }: UserMenuProps) {
+export default function UserMenu() {
+    const { user, handleLogin, handleLogout } = useUser();
     const [isOpen, setIsOpen] = useState(false);
 
     if (!user) {
         return (
             <button
-                onClick={onLogin}
+                onClick={handleLogin}
                 className="flex items-center gap-2 px-4 py-2 rounded-lg transition-all hover:scale-105"
                 style={{
                     background: 'linear-gradient(135deg, rgba(61, 41, 20, 0.9) 0%, rgba(43, 24, 16, 0.9) 100%)',
@@ -53,6 +41,7 @@ export default function UserMenu({ user, onLogin, onLogout }: UserMenuProps) {
                 }}
             >
                 {user.picture ? (
+                    // eslint-disable-next-line @next/next/no-img-element
                     <img
                         src={user.picture}
                         alt={user.name || "User"}
@@ -97,22 +86,9 @@ export default function UserMenu({ user, onLogin, onLogout }: UserMenuProps) {
                         <p className="text-xs" style={{ color: '#8b7355' }}>{user.email}</p>
                     </div>
 
-                    {/* Settings */}
-                    <a
-                        href="/settings/api-keys"
-                        onClick={() => setIsOpen(false)}
-                        className="w-full px-4 py-3 text-left text-sm hover:bg-black/20 transition-colors flex items-center gap-2"
-                        style={{ color: '#d4c5a9', fontFamily: 'Cinzel, serif', borderBottom: '1px solid rgba(201, 162, 39, 0.2)' }}
-                    >
-                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
-                        </svg>
-                        API Keys
-                    </a>
-
                     {/* Switch Account */}
                     <button
-                        onClick={() => { setIsOpen(false); onLogout(); onLogin(); }}
+                        onClick={() => { setIsOpen(false); handleLogout(); handleLogin(); }}
                         className="w-full px-4 py-3 text-left text-sm hover:bg-black/20 transition-colors flex items-center gap-2"
                         style={{ color: '#d4c5a9', fontFamily: 'Cinzel, serif', borderBottom: '1px solid rgba(201, 162, 39, 0.2)' }}
                     >
@@ -121,7 +97,7 @@ export default function UserMenu({ user, onLogin, onLogout }: UserMenuProps) {
 
                     {/* Logout */}
                     <button
-                        onClick={() => { setIsOpen(false); onLogout(); }}
+                        onClick={() => { setIsOpen(false); handleLogout(); }}
                         className="w-full px-4 py-3 text-left text-sm hover:bg-black/20 transition-colors"
                         style={{ color: '#722f37', fontFamily: 'Cinzel, serif' }}
                     >
