@@ -1,10 +1,11 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
 import { API_URL } from "@/lib/types";
+import PageHeader from "@/components/PageHeader";
 
 interface Collection {
     id: string;
@@ -27,7 +28,6 @@ interface Document {
 
 export default function CollectionDetailPage() {
     const params = useParams();
-    const router = useRouter();
     const id = params.id as string;
 
     const [collection, setCollection] = useState<Collection | null>(null);
@@ -143,7 +143,7 @@ export default function CollectionDetailPage() {
                         });
                         setDocuments(docs => docs.filter(d => d.id !== docId));
                         toast.success("Document removed");
-                    } catch (err) {
+                    } catch {
                         toast.error("Failed to delete document");
                     }
                 }
@@ -192,6 +192,10 @@ export default function CollectionDetailPage() {
 
     return (
         <div className="max-w-7xl mx-auto p-6 md:p-8">
+            <div className="flex items-center justify-between mb-2">
+                <PageHeader title="BIBLIOTHECA" />
+            </div>
+
             {/* Breadcrumb */}
             <div className="flex items-center gap-2 text-sm text-[var(--parchment-dark)] mb-6">
                 <Link href="/library" className="hover:text-[var(--gold)] transition-colors">Library</Link>

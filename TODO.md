@@ -15,3 +15,5 @@ Find good dictionaries, databases to improve my vector database
     - [ ] Configure Watchtower for auto-updates from GHCR
     - [ ] Set up Nginx/Caddy as reverse proxy
     - [ ] Configure SSL (Let's Encrypt)
+
+- user should be able to not use 2 global database (latin_texts and latin_dictionary), currently visible via UI but doesn't affecting yet

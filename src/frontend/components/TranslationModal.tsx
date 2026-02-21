@@ -95,6 +95,7 @@ export function TranslationView({ translation, onClose, isModal = false }: Trans
                 <div className="lg:w-1/2 p-6 border-b lg:border-b-0 lg:border-r border-[var(--border-ornate)] overflow-y-auto">
                     <div className="relative aspect-[3/4] rounded-xl overflow-hidden bg-[var(--deep-brown)]">
                         {translation.image_path ? (
+                            // eslint-disable-next-line @next/next/no-img-element
                             <img
                                 src={`${API_URL}/uploads/${translation.image_path}`}
                                 alt={translation.image_name || "Manuscript"}
