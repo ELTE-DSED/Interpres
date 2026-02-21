@@ -16,4 +16,5 @@ Find good dictionaries, databases to improve my vector database
     - [ ] Set up Nginx/Caddy as reverse proxy
     - [ ] Configure SSL (Let's Encrypt)
 
-- user should be able to not use 2 global database (latin_texts and latin_dictionary), currently visible via UI but doesn't affecting yet
+- [x] user should be able to not use 2 global database (latin_texts and latin_dictionary), currently visible via UI but doesn't affecting yet
+- [x] when a step is failed, we should displayed that failed step only, not all finished/skipped step as failed
