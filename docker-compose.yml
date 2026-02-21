@@ -35,10 +35,15 @@ services:
     build:
       context: ./src/frontend
       dockerfile: Dockerfile
+      target: dev
       args:
         - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
     ports:
       - "3000:3000"
+    volumes:
+      - ./src/frontend:/app
+      - /app/node_modules
+      - /app/.next
     env_file:
       - .env
     depends_on:

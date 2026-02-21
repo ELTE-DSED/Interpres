@@ -5,10 +5,16 @@ Pipeline execution endpoints.
 import asyncio
 import json
 import logging
+import uuid
+from datetime import datetime
 
-from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import StreamingResponse
+from sqlalchemy.orm import Session
 
+from db.base import get_db, get_session
+from db.models import Job
+from services import event_bus
 from services.models import get_available_models
 from services.pipeline import Pipeline, save_pipeline_result
 from services.rag_services import get_user_collection_names
@@ -28,8 +34,145 @@ async def get_models():
     return ModelsResponse(ocr=models["ocr"], correction=models["correction"], llm=models["llm"], rag=models["rag"])
 
 
-@router.post("/pipeline/run")
-async def run_pipeline(
+def _update_job(job_id: str, mutate):
+    """Fetch a Job by ID in a new session, apply `mutate(job)`, and commit."""
+    with get_session() as session:
+        job = session.query(Job).filter(Job.id == uuid.UUID(job_id)).first()
+        if not job:
+            return
+        mutate(job)
+        job.updated_at = datetime.utcnow()
+        session.commit()
+
+
+async def process_pipeline_background(
+    job_id: str, user_id: str, image_bytes: bytes, image_name: str, prompt: str, pipeline_config: dict
+):
+    logger.info(f"Starting background pipeline job {job_id}")
+
+    _update_job(job_id, lambda j: setattr(j, "status", "processing"))
+
+    try:
+        ocr_model = pipeline_config.get("ocr_model", "paddleocr")
+        correction_model = pipeline_config.get("correction_model", "skip")
+        rag_model = pipeline_config.get("rag_model", "lancedb")
+        llm_model = pipeline_config.get("llm_model", "gemini")
+        ocr_variant = pipeline_config.get("ocr_model_variant")
+        correction_variant = pipeline_config.get("correction_model_variant")
+        llm_variant = pipeline_config.get("llm_model_variant")
+        api_keys = pipeline_config.get("api_keys", {})
+
+        pipeline = Pipeline.from_model_ids(
+            ocr_model=ocr_model,
+            correction_model=correction_model,
+            rag_model=rag_model,
+            llm_model=llm_model,
+            api_keys=api_keys,
+            ocr_model_variant=ocr_variant,
+            correction_model_variant=correction_variant,
+            llm_model_variant=llm_variant,
+        )
+
+        collection_names = None
+        if user_id and rag_model == "lancedb":
+            collection_names = get_user_collection_names(user_id)
+
+        pipeline_status = {"ocr": "idle", "correction": "idle", "rag": "idle", "llm": "idle"}
+        partial_results = {}
+        final_result = None
+
+        async for event in pipeline.stream(image_input=image_bytes, prompt=prompt, collection_names=collection_names):
+            stage = event.get("stage")
+            status = event.get("status")
+            result_payload = event.get("result")
+
+            # Broadcast to any SSE subscribers
+            event_bus.publish(job_id, event)
+
+            if stage in pipeline_status and status:
+                pipeline_status[stage] = status
+                if status in ["completed", "skipped", "error"] and result_payload is not None:
+                    if stage == "ocr":
+                        partial_results["ocr_text"] = result_payload
+                    elif stage == "correction":
+                        partial_results["corrected_text"] = result_payload
+                    elif stage == "rag":
+                        partial_results["rag_context"] = result_payload
+                    elif stage == "llm":
+                        if isinstance(result_payload, dict):
+                            partial_results["translation"] = result_payload.get("translation")
+                            partial_results["note"] = result_payload.get("note")
+                        else:
+                            partial_results["translation"] = result_payload
+
+                # Update job state in DB on major stage transitions
+                def _update_progress(j):
+                    current = dict(j.result_json or {})
+                    current["pipeline_status"] = pipeline_status
+                    current["partial_results"] = partial_results
+                    j.result_json = current
+
+                _update_job(job_id, _update_progress)
+
+            if stage == "done":
+                final_result = result_payload
+            elif status == "error":
+                error_msg = event.get("message") or result_payload or "Pipeline failed"
+                raise RuntimeError(str(error_msg))
+
+        if not final_result:
+            raise RuntimeError("Pipeline finished without returning a result.")
+
+        translation_id = None
+        if user_id and final_result:
+            translation_id = save_pipeline_result(
+                user_id=user_id,
+                image_name=image_name,
+                image_data=image_bytes,
+                pipeline_result=final_result,
+                prompt=prompt,
+                ocr_model=ocr_variant or ocr_model,
+                correction_model=correction_model,
+                rag_model=rag_model,
+                llm_model=llm_variant or llm_model,
+            )
+
+        def _mark_completed(j):
+            j.status = "completed"
+            current = dict(j.result_json or {})
+            current["pipeline_result"] = final_result
+            current["translation_id"] = translation_id
+            for k in pipeline_status:
+                if current.get("pipeline_status", {}).get(k) not in ["skipped", "error"]:
+                    current.setdefault("pipeline_status", {})[k] = "completed"
+            j.result_json = current
+
+        _update_job(job_id, _mark_completed)
+
+        # Publish saved event (done was already published via the stream loop above)
+        event_bus.publish(job_id, {"stage": "saved", "translation_id": translation_id})
+
+    except Exception as e:
+        logger.error(f"Job {job_id} failed: {e}")
+        error_msg = str(e)
+        event_bus.publish(job_id, {"stage": "error", "message": error_msg})
+
+        def _mark_failed(j):
+            j.status = "failed"
+            current = dict(j.result_json or {})
+            current["error"] = "Pipeline failed. Please try again."
+            j.result_json = current
+
+        _update_job(job_id, _mark_failed)
+
+    finally:
+        event_bus.cleanup(job_id)
+
+
+@router.post("/pipeline/start")
+async def start_pipeline(
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
     prompt: str = Form(""),
     image: UploadFile = File(...),
     ocr_model: str = Form("paddleocr"),
@@ -41,8 +184,7 @@ async def run_pipeline(
     llm_model_variant: str | None = Form(None),
     request: Request = None,
 ):
-    """Run the pipeline with streaming. Pipeline runs locally with Modal for OCR/embeddings."""
-
+    """Start the pipeline as a background job and immediately return the job ID."""
     user_id = get_current_user_id(request)
     if not user_id:
         raise HTTPException(status_code=401, detail="Authentication required to run pipeline")
@@ -51,49 +193,77 @@ async def run_pipeline(
     image_name = image.filename or "uploaded_image"
     image_bytes = await image.read()
 
-    async def event_generator():
-        final_result = None
+    job_id = uuid.uuid4()
+    new_job = Job(
+        id=job_id,
+        user_id=user_id,
+        status="queued",
+        created_at=datetime.utcnow(),
+        updated_at=datetime.utcnow(),
+        result_json={},
+    )
+    db.add(new_job)
+    db.commit()
 
-        # Pipeline always runs locally - individual services (OCR, RAG) call Modal internally
-        logger.info("Running local streaming pipeline...")
-        pipeline = Pipeline.from_model_ids(
-            ocr_model=ocr_model,
-            correction_model=correction_model,
-            rag_model=rag_model,
-            llm_model=llm_model,
-            api_keys=api_keys,
-            ocr_model_variant=ocr_model_variant,
-            correction_model_variant=correction_model_variant,
-            llm_model_variant=llm_model_variant,
-        )
+    pipeline_config = {
+        "ocr_model": ocr_model,
+        "correction_model": correction_model,
+        "rag_model": rag_model,
+        "llm_model": llm_model,
+        "api_keys": api_keys,
+        "ocr_model_variant": ocr_model_variant,
+        "correction_model_variant": correction_model_variant,
+        "llm_model_variant": llm_model_variant,
+    }
 
-        collection_names = None
-        if user_id and rag_model == "lancedb":
-            collection_names = get_user_collection_names(user_id)
+    background_tasks.add_task(
+        process_pipeline_background,
+        job_id=str(job_id),
+        user_id=user_id,
+        image_bytes=image_bytes,
+        image_name=image_name,
+        prompt=prompt,
+        pipeline_config=pipeline_config,
+    )
 
-        async for event in pipeline.stream(image_input=image_bytes, prompt=prompt, collection_names=collection_names):
-            if event.get("stage") == "done":
-                final_result = event.get("result")
-            yield f"data: {json.dumps(event)}\n\n"
-            await asyncio.sleep(0)
+    return {"job_id": str(job_id), "status": "queued", "message": "Pipeline background job started"}
 
-        # Save translation
-        if user_id and final_result:
-            translation_id = save_pipeline_result(
-                user_id=user_id,
-                image_name=image_name,
-                image_data=image_bytes,
-                pipeline_result=final_result,
-                prompt=prompt,
-                ocr_model=ocr_model_variant or ocr_model,
-                correction_model=correction_model,
-                rag_model=rag_model,
-                llm_model=llm_model_variant or llm_model,
-            )
-            yield f"data: {json.dumps({'stage': 'saved', 'translation_id': translation_id})}\n\n"
+
+@router.get("/pipeline/stream/{job_id}")
+async def stream_pipeline(job_id: str, request: Request):
+    """SSE endpoint to stream pipeline events for a running job.
+
+    Reads from the in-memory event bus. Safe to disconnect and reconnect;
+    the pipeline keeps running in the background regardless.
+    """
+    user_id = get_current_user_id(request)
+    if not user_id:
+        raise HTTPException(status_code=401, detail="Authentication required")
+
+    async def sse_reader():
+        queue = event_bus.subscribe(job_id)
+        try:
+            while True:
+                try:
+                    event = await asyncio.wait_for(queue.get(), timeout=30)
+                except TimeoutError:
+                    # Send keepalive comment to prevent proxy/browser timeout
+                    yield ": keepalive\n\n"
+                    continue
+
+                yield f"data: {json.dumps(event)}\n\n"
+
+                # Stop streaming after terminal events
+                stage = event.get("stage")
+                if stage in ("done", "error", "saved"):
+                    break
+        except asyncio.CancelledError:
+            pass  # Client disconnected — pipeline continues in background
+        finally:
+            event_bus.unsubscribe(job_id, queue)
 
     return StreamingResponse(
-        event_generator(),
+        sse_reader(),
         media_type="text/event-stream",
         headers={
             "Cache-Control": "no-cache, no-store, must-revalidate",
