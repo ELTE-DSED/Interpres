@@ -7,6 +7,7 @@ on:
       - "src/frontend/**"
       - ".github/workflows/react-doctor.yml"
   pull_request:
+    branches: ["main"]
     paths:
       - "src/frontend/**"
       - ".github/workflows/react-doctor.yml"
