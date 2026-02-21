@@ -114,51 +114,26 @@ RAG_MODELS: dict[str, ModelConfig] = {
 }
 
 
+def _serialize_models(models: dict[str, ModelConfig]) -> list[dict]:
+    """Convert a dict of ModelConfig to a list of serializable dicts."""
+    return [
+        {
+            "id": m.id,
+            "name": m.name,
+            "description": m.description,
+            "accepts_model_input": m.accepts_model_input,
+            "default_model": m.default_model,
+            "sub_models": m.sub_models,
+        }
+        for m in models.values()
+    ]
+
+
 def get_available_models() -> dict[str, list[dict]]:
     """Return all available models grouped by type."""
     return {
-        "ocr": [
-            {
-                "id": m.id,
-                "name": m.name,
-                "description": m.description,
-                "accepts_model_input": m.accepts_model_input,
-                "default_model": m.default_model,
-                "sub_models": m.sub_models,
-            }
-            for m in OCR_MODELS.values()
-        ],
-        "correction": [
-            {
-                "id": m.id,
-                "name": m.name,
-                "description": m.description,
-                "accepts_model_input": m.accepts_model_input,
-                "default_model": m.default_model,
-                "sub_models": m.sub_models,
-            }
-            for m in CORRECTION_MODELS.values()
-        ],
-        "rag": [
-            {
-                "id": m.id,
-                "name": m.name,
-                "description": m.description,
-                "accepts_model_input": m.accepts_model_input,
-                "default_model": m.default_model,
-                "sub_models": m.sub_models,
-            }
-            for m in RAG_MODELS.values()
-        ],
-        "llm": [
-            {
-                "id": m.id,
-                "name": m.name,
-                "description": m.description,
-                "accepts_model_input": m.accepts_model_input,
-                "default_model": m.default_model,
-                "sub_models": m.sub_models,
-            }
-            for m in LLM_MODELS.values()
-        ],
+        "ocr": _serialize_models(OCR_MODELS),
+        "correction": _serialize_models(CORRECTION_MODELS),
+        "rag": _serialize_models(RAG_MODELS),
+        "llm": _serialize_models(LLM_MODELS),
     }
