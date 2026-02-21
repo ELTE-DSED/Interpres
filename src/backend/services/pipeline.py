@@ -6,6 +6,7 @@ and persists results to the database.
 import asyncio
 import json
 import logging
+import traceback
 from typing import Any
 
 from db.translations import save_translation
@@ -65,9 +66,8 @@ class Pipeline:
         async for event in self.stream(image_input, prompt, collection_names):
             if event.get("stage") == "done":
                 final_result = event.get("result")
-            elif event.get("status") == "failed" or event.get("stage") == "error":
-                # Capture error details
-                error_message = event.get("message") or event.get("result") or event.get("error") or "Unknown error"
+            elif event.get("status") == "error" or event.get("stage") == "error":
+                error_message = event.get("message") or event.get("result") or "Unknown error"
 
         if error_message:
             raise RuntimeError(f"Pipeline failed: {error_message}")
@@ -113,7 +113,7 @@ class Pipeline:
 
                 error = has_error(ocr_lines)
                 if error:
-                    yield {"stage": "ocr", "status": "failed", "result": error}
+                    yield {"stage": "ocr", "status": "error", "result": error}
                     return
 
                 ocr_text = " ".join(ocr_lines)
@@ -136,7 +136,7 @@ class Pipeline:
 
                 error = has_error(corrected_lines)
                 if error:
-                    yield {"stage": "correction", "status": "failed", "result": error}
+                    yield {"stage": "correction", "status": "error", "result": error}
                     return
 
                 corrected_text = " ".join(corrected_lines)
@@ -226,7 +226,7 @@ class Pipeline:
                 llm_response = ""
                 async for chunk in self.llm.generate(full_prompt, image_input=image_input):
                     if "[ERROR]" in chunk:
-                        yield {"stage": "llm", "status": "failed", "result": chunk}
+                        yield {"stage": "llm", "status": "error", "result": chunk}
                         return
                     llm_response += chunk
 
@@ -274,7 +274,8 @@ class Pipeline:
             }
 
         except Exception as e:
-            yield {"stage": "error", "status": "failed", "message": str(e)}
+            _logger.error(f"Pipeline stream exception: {traceback.format_exc()}")
+            yield {"stage": "error", "status": "error", "message": f"{type(e).__name__}: {str(e)}"}
             return
 
 
