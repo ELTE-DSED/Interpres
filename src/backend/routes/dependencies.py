@@ -8,8 +8,7 @@ from datetime import UTC, datetime, timedelta
 from authlib.integrations.starlette_client import OAuth
 from fastapi import Request
 from jose import JWTError, jwt
-
-from db import get_user
+from src.backend.db import get_user
 
 # JWT Configuration
 SECRET_KEY = os.getenv("JWT_SECRET_KEY", "your-secret-key-change-in-production")
@@ -65,7 +64,7 @@ def get_user_api_keys_from_db(user_id: str | None) -> dict:
     if not user_id:
         return {}
 
-    from db.api_keys import get_active_api_keys_batch
+    from src.backend.db.api_keys import get_active_api_keys_batch
 
     return get_active_api_keys_batch(user_id)
 

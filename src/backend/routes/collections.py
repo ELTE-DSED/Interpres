@@ -12,8 +12,7 @@ from pathlib import Path
 import lancedb
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel
-
-from db import (
+from src.backend.db import (
     create_collection,
     create_document,
     delete_collection,
@@ -26,11 +25,11 @@ from db import (
     update_collection,
     update_document_status,
 )
-from db.base import UPLOADS_PATH, get_session
-from db.models import CollectionDocument
-from routes.dependencies import get_current_user_required
-from services.rag_services import EmbeddingService
-from utils.text_processing import chunk_text, extract_text_from_file
+from src.backend.db.base import UPLOADS_PATH, get_session
+from src.backend.db.models import CollectionDocument
+from src.backend.routes.dependencies import get_current_user_required
+from src.backend.services.rag_services import EmbeddingService
+from src.backend.utils.text_processing import chunk_text, extract_text_from_file
 
 logger = logging.getLogger(__name__)
 

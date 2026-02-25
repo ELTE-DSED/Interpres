@@ -9,7 +9,7 @@ import logging
 import traceback
 from typing import Any
 
-from db.translations import save_translation
+from src.backend.db.translations import save_translation
 
 from .correction_services import get_correction_service
 from .interfaces import CorrectionInterface, LLMInterface, OCRInterface, RAGInterface

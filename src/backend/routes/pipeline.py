@@ -11,13 +11,12 @@ from datetime import UTC, datetime
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
-
-from db.base import get_db, get_session
-from db.models import Job
-from services import event_bus
-from services.models import get_available_models
-from services.pipeline import Pipeline, save_pipeline_result
-from services.rag_services import get_user_collection_names
+from src.backend.db.base import get_db, get_session
+from src.backend.db.models import Job
+from src.backend.services import event_bus
+from src.backend.services.models import get_available_models
+from src.backend.services.pipeline import Pipeline, save_pipeline_result
+from src.backend.services.rag_services import get_user_collection_names
 
 from .dependencies import build_pipeline_config, get_current_user_id, get_current_user_id_required
 from .schemas import ModelsResponse

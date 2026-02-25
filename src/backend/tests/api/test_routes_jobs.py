@@ -29,7 +29,7 @@ def test_list_jobs(client, db_session):
     print(f"GET /api/jobs (auth) -> {res.status_code} : {res.text}")
 
 
-@patch("routes.jobs.BackgroundTasks.add_task")
+@patch("src.backend.routes.jobs.BackgroundTasks.add_task")
 def test_create_batch_job(mock_add_task, client, db_session):
     """Test launching a multi-file batch extraction workflow."""
     user_id = "job_creator"
@@ -86,7 +86,7 @@ def test_jobs_authorization_guards(client, db_session):
 @pytest.mark.asyncio
 async def test_process_batch_background():
     """Test the heavy async execution pipeline background method directly."""
-    from routes.jobs import process_batch_background
+    from src.backend.routes.jobs import process_batch_background
 
     job_id = str(uuid4())
     user_id = "test_user_id"
@@ -106,10 +106,10 @@ async def test_process_batch_background():
     mock_job.status = "queued"
 
     with (
-        patch("routes.jobs.get_session") as mock_session_ctx,
-        patch("services.pipeline.Pipeline.from_model_ids") as mock_pipe_cls,
-        patch("routes.jobs.get_user_collection_names") as mock_user_cols,
-        patch("routes.jobs.save_pipeline_result") as mock_save,
+        patch("src.backend.routes.jobs.get_session") as mock_session_ctx,
+        patch("src.backend.services.pipeline.Pipeline.from_model_ids") as mock_pipe_cls,
+        patch("src.backend.routes.jobs.get_user_collection_names") as mock_user_cols,
+        patch("src.backend.routes.jobs.save_pipeline_result") as mock_save,
     ):
         # Setup session mock
         mock_session = mock_session_ctx.return_value.__enter__.return_value

@@ -11,16 +11,15 @@ from contextlib import asynccontextmanager  # noqa: E402
 
 from fastapi import FastAPI  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
+from src.backend.routes import router  # noqa: E402
 from starlette.middleware.sessions import SessionMiddleware  # noqa: E402
-
-from routes import router  # noqa: E402
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Application lifespan events."""
     # Startup
-    from db.collections import seed_global_collections
+    from src.backend.db.collections import seed_global_collections
 
     try:
         seed_global_collections()

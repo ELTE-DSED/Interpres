@@ -6,8 +6,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
-
-from db import UPLOADS_PATH
+from src.backend.db import UPLOADS_PATH
 
 router = APIRouter()
 
