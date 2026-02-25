@@ -9,6 +9,10 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 
+import lancedb
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile
+from pydantic import BaseModel
+
 from db import (
     create_collection,
     create_document,
@@ -24,13 +28,9 @@ from db import (
 )
 from db.base import UPLOADS_PATH, get_session
 from db.models import CollectionDocument
-from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile
-from pydantic import BaseModel
+from routes.dependencies import get_current_user_required
 from services.rag_services import EmbeddingService
 from utils.text_processing import chunk_text, extract_text_from_file
-
-import lancedb
-from routes.dependencies import get_current_user_required
 
 logger = logging.getLogger(__name__)
 

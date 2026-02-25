@@ -2,7 +2,6 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
 
 import pytest
-
 from src.backend.db.collections import create_collection
 from src.backend.db.models import CollectionDocument, VectorCollection
 from src.backend.db.users import create_or_update_user

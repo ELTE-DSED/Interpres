@@ -3,7 +3,6 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
 
 import pytest
-
 from src.backend.db.users import create_or_update_user
 from src.backend.routes.dependencies import create_access_token
 

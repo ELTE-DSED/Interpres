@@ -1,7 +1,6 @@
 from unittest.mock import AsyncMock, patch
 
 import pytest
-
 from src.backend.services.correction_services import (
     CorrectionService,
     get_correction_service,

@@ -2,7 +2,6 @@ import asyncio
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-
 from src.backend.services.interfaces import (
     CorrectionInterface,
     EmbeddingInterface,

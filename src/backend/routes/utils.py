@@ -4,9 +4,10 @@ Utility endpoints (health check, file serving).
 
 from pathlib import Path
 
-from db import UPLOADS_PATH
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
+
+from db import UPLOADS_PATH
 
 router = APIRouter()
 

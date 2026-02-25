@@ -1,7 +1,6 @@
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-
 from src.backend.services.rag_services import (
     RAGService,
     get_rag_service,
