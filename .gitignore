@@ -6,7 +6,15 @@
 lancedb
 **/__pycache__/
 
+# Python
+.coverage
+.coverage.*
+**/.pytest_cache/
+**/.ruff_cache/
+**/.ipynb_checkpoints/
+**/htmlcov/
+**.egg-info/
+
+# Manuscripts / Data
 **/surya/train/
-**.ruff_cache
-**.egg-info
 google_credentials.json
