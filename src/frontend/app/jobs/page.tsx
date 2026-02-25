@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import ReactMarkdown from "react-markdown";
 import UserMenu from "@/components/UserMenu";
@@ -83,6 +83,11 @@ export default function JobsDashboard() {
         });
     };
 
+    const jobsRef = useRef(jobs);
+    useEffect(() => {
+        jobsRef.current = jobs;
+    }, [jobs]);
+
     // Poll for job updates if there are active jobs
     useEffect(() => {
         if (!isAuthenticated) return;
@@ -90,14 +95,10 @@ export default function JobsDashboard() {
         fetchJobs();
 
         const interval = setInterval(() => {
-            // Only fetch again if there's a task that is not completed/failed/cancelled
-            setJobs(prevJobs => {
-                const hasActive = prevJobs.some(j => ['queued', 'processing', 'cancelling'].includes(j.status));
-                if (hasActive) {
-                    fetchJobs();
-                }
-                return prevJobs;
-            });
+            const hasActive = jobsRef.current.some((j: Job) => ['queued', 'processing', 'cancelling'].includes(j.status));
+            if (hasActive) {
+                fetchJobs();
+            }
         }, 5000);
 
         return () => clearInterval(interval);
