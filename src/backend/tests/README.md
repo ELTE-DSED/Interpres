@@ -12,6 +12,34 @@ To execute the entire scope and observe explicit coverage mapping, use:
 uv run pytest src/backend/tests --cov=src/backend --cov-report=term-missing
 ```
 
+## Mocking & Path Resolution
+
+To ensure consistent behavior and reliable patching, the backend codebase uses **absolute imports** starting with the `src.backend` prefix.
+
+### 1. Absolute Imports
+Always use the full path when importing internal modules:
+```python
+# GOOD
+from src.backend.db import get_session
+from src.backend.services.rag_services import EmbeddingService
+
+# BAD (Can cause double-module loading and failed mocks)
+from db import get_session
+from ..services.rag_services import EmbeddingService
+```
+
+### 2. Patching in Tests
+When using `@patch` or `monkeypatch`, always use the **absolute target path**. This ensures that the mock is applied to the exactly loaded module used by the application:
+```python
+# GOOD
+@patch("src.backend.routes.collections.EmbeddingService")
+def test_search(mock_service): ...
+
+# BAD (Will likely fail to patch if the app loaded the module via source)
+@patch("routes.collections.EmbeddingService")
+def test_search(mock_service): ...
+```
+
 ## Directory Structure
 
 Tests are structurally categorized into three specific layers isolating logical bounds spanning the FastAPI framework layer downstream into local databases seamlessly:
