@@ -34,7 +34,7 @@ def test_get_me_authorized(client, db_session):
 
 def test_login_success_redirect(client, monkeypatch):
     """Test successful generation of the authorize redirect."""
-    monkeypatch.setattr("routes.auth.GOOGLE_CLIENT_ID", "fake-client-id")
+    monkeypatch.setattr("src.backend.routes.auth.GOOGLE_CLIENT_ID", "fake-client-id")
 
     # Patch the class-level method to avoid instance scope resolution
     with patch.object(oauth.google, "authorize_redirect", new_callable=AsyncMock) as mock_auth_req:
