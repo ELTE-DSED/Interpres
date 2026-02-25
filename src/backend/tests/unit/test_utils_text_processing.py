@@ -116,8 +116,16 @@ def test_chunk_text_separators():
 
 def test_chunk_text_overlap_bounds_0():
     # Tests `if start < 0: start = 0` and ensures no infinite loop!
-    # By passing overlap == chunk_size, start turns effectively back to `0` forever causing infinite loops.
-    # We will pass overlap=20 to chunk=10, meaning end=10 -> start=10-20=-10 => clamped 0.
-    # Assuming text is len 15, on clamped 0 it will loop "0-10". Wait, if it clamps without progression it loops!
-    # Let's break early avoiding hangs, and update `text_processing.py` separately safely!
-    pass
+    # By passing overlap >= chunk_size, start might effectively turn back to `0` forever.
+    # We pass overlap=20 to chunk=10, with text length 15.
+    txt = "0123456789abcde"
+    chunks = chunk_text(txt, chunk_size=10, overlap=20)
+
+    # Chunker should progress by 1 char if it gets stuck.
+    # Expected behavior:
+    # 1. start=0, end=10 (txt[0:10]) -> chunk 1. new_start = 10-20 = -10.
+    #    Since -10 <= 0, start becomes 1.
+    # 2. start=1, end=11 ...
+    assert len(chunks) > 0
+    assert chunks[0]["start_char"] == 0
+    assert chunks[1]["start_char"] == 1
