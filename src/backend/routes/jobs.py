@@ -11,11 +11,10 @@ from typing import Any
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Request, UploadFile
 from sqlalchemy.orm import Session
-
-from db.base import get_db, get_session
-from db.models import Job
-from services.pipeline import save_pipeline_result
-from services.rag_services import get_user_collection_names
+from src.backend.db.base import get_db, get_session
+from src.backend.db.models import Job
+from src.backend.services.pipeline import save_pipeline_result
+from src.backend.services.rag_services import get_user_collection_names
 
 from .dependencies import build_pipeline_config, get_current_user_id, get_current_user_id_required
 
@@ -115,7 +114,7 @@ async def process_batch_background(
 
                     # Pipeline always runs locally - individual services (OCR, RAG) call Modal internally
                     logger.info(f"Processing {filename} with local pipeline...")
-                    from services.pipeline import Pipeline
+                    from src.backend.services.pipeline import Pipeline
 
                     pipe = Pipeline.from_model_ids(
                         ocr_model=ocr_model,

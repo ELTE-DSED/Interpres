@@ -1,7 +1,7 @@
 from unittest.mock import patch
 
-from db.users import create_or_update_user
-from routes.dependencies import create_access_token
+from src.backend.db.users import create_or_update_user
+from src.backend.routes.dependencies import create_access_token
 
 
 def test_user_unauthorized(client):
@@ -14,7 +14,7 @@ def test_user_unauthorized(client):
     assert client.post("/user/api-keys/activate", json={"key_id": 1}).status_code == 401
 
 
-@patch("routes.user.save_api_key")
+@patch("src.backend.routes.user.save_api_key")
 def test_save_user_api_key(mock_save, client, db_session):
     user_id = "test_usr"
     create_or_update_user(user_id=user_id, email="u@e.com")
@@ -29,7 +29,7 @@ def test_save_user_api_key(mock_save, client, db_session):
     mock_save.assert_called_once_with(user_id, "openai", "sk-test", name="Prod Key", set_active=True)
 
 
-@patch("routes.user.delete_api_key")
+@patch("src.backend.routes.user.delete_api_key")
 def test_delete_user_api_key(mock_del_provider, client, db_session):
     user_id = "test_usr"
     create_or_update_user(user_id=user_id, email="u@e.com")
@@ -42,7 +42,7 @@ def test_delete_user_api_key(mock_del_provider, client, db_session):
     mock_del_provider.assert_called_once_with(user_id, "openai")
 
 
-@patch("routes.user.delete_api_key_by_id")
+@patch("src.backend.routes.user.delete_api_key_by_id")
 def test_delete_api_key_by_id_route(mock_del_id, client, db_session):
     user_id = "test_usr"
     create_or_update_user(user_id=user_id, email="u@e.com")
@@ -60,7 +60,7 @@ def test_delete_api_key_by_id_route(mock_del_id, client, db_session):
     assert res.status_code == 404
 
 
-@patch("routes.user.set_active_api_key")
+@patch("src.backend.routes.user.set_active_api_key")
 def test_activate_api_key(mock_activate, client, db_session):
     user_id = "test_usr"
     create_or_update_user(user_id=user_id, email="u@e.com")
@@ -79,7 +79,7 @@ def test_activate_api_key(mock_activate, client, db_session):
     assert res.status_code == 404
 
 
-@patch("routes.user.get_user_api_keys")
+@patch("src.backend.routes.user.get_user_api_keys")
 def test_list_user_api_keys(mock_get, client, db_session):
     user_id = "test_usr"
     create_or_update_user(user_id=user_id, email="u@e.com")
@@ -92,7 +92,7 @@ def test_list_user_api_keys(mock_get, client, db_session):
     assert res.json() == ["openai", "gemini"]
 
 
-@patch("routes.user.get_all_api_keys")
+@patch("src.backend.routes.user.get_all_api_keys")
 def test_list_all_api_keys(mock_get_all, client, db_session):
     user_id = "test_usr"
     create_or_update_user(user_id=user_id, email="u@e.com")
@@ -106,7 +106,7 @@ def test_list_all_api_keys(mock_get_all, client, db_session):
     assert res.json() == data
 
 
-@patch("routes.user.get_masked_api_keys")
+@patch("src.backend.routes.user.get_masked_api_keys")
 def test_list_masked_api_keys(mock_get_masked, client, db_session):
     user_id = "test_usr"
     create_or_update_user(user_id=user_id, email="u@e.com")

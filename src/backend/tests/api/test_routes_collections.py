@@ -423,7 +423,7 @@ def test_search_collections_edge_cases(client, db_session, tmp_path):
 
     with (
         patch("src.backend.routes.collections.lancedb.connect") as mock_db,
-        patch("services.rag_services.EmbeddingService.embed", new_callable=AsyncMock) as mock_embed_method,
+        patch("src.backend.services.rag_services.EmbeddingService.embed", new_callable=AsyncMock) as mock_embed_method,
     ):
         mock_db_inst = mock_db.return_value
         mock_embed_method.side_effect = Exception("Down")

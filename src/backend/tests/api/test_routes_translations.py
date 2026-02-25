@@ -14,8 +14,8 @@ def test_translations_unauthorized(client):
     assert client.post("/translations/1/unshare").status_code == 401
 
 
-@patch("routes.translations.get_user_translations")
-@patch("routes.translations.get_user_translation_count")
+@patch("src.backend.routes.translations.get_user_translations")
+@patch("src.backend.routes.translations.get_user_translation_count")
 def test_list_translations(mock_count, mock_list, client, db_session):
     user_id = "trans_user"
     create_or_update_user(user_id=user_id, email="t@t.com")
@@ -53,7 +53,7 @@ def test_list_translations(mock_count, mock_list, client, db_session):
     assert data["translations"][0]["llm_response"] == "bonjour"
 
 
-@patch("routes.translations.get_translation")
+@patch("src.backend.routes.translations.get_translation")
 def test_get_translation_by_id(mock_get, client, db_session):
     user_id = "trans_user"
     token = create_access_token({"sub": user_id, "email": "t@t.com"})
@@ -87,7 +87,7 @@ def test_get_translation_by_id(mock_get, client, db_session):
     assert res_404.status_code == 404
 
 
-@patch("routes.translations.delete_translation")
+@patch("src.backend.routes.translations.delete_translation")
 def test_delete_translation(mock_del, client, db_session):
     user_id = "trans_user"
     token = create_access_token({"sub": user_id, "email": "t@t.com"})
@@ -100,7 +100,7 @@ def test_delete_translation(mock_del, client, db_session):
     assert client.delete("/translations/999").status_code == 404
 
 
-@patch("routes.translations.delete_all_translations")
+@patch("src.backend.routes.translations.delete_all_translations")
 def test_delete_all_translations(mock_del_all, client, db_session):
     user_id = "trans_user"
     token = create_access_token({"sub": user_id, "email": "t@t.com"})
@@ -112,8 +112,8 @@ def test_delete_all_translations(mock_del_all, client, db_session):
     assert res.json()["count"] == 5
 
 
-@patch("routes.translations.share_translation")
-@patch("routes.translations.unshare_translation")
+@patch("src.backend.routes.translations.share_translation")
+@patch("src.backend.routes.translations.unshare_translation")
 def test_share_unshare_endpoints(mock_unshare, mock_share, client, db_session):
     user_id = "trans_user"
     token = create_access_token({"sub": user_id, "email": "t@t.com"})
@@ -134,7 +134,7 @@ def test_share_unshare_endpoints(mock_unshare, mock_share, client, db_session):
     assert client.post("/translations/999/unshare").status_code == 404
 
 
-@patch("routes.translations.get_shared_translation")
+@patch("src.backend.routes.translations.get_shared_translation")
 def test_get_public_translation(mock_get_shared, client):
     # Public, requires no auth!
     mock_get_shared.return_value = {

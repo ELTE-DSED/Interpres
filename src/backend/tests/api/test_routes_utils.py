@@ -8,7 +8,7 @@ def test_health_check(client):
 def test_serve_uploaded_image(client, tmp_path, monkeypatch):
     """Test uploaded image rendering directly linking isolation bounds natively avoiding filesystem corruption."""
     # Point upload dir to Pytest isolated tmp
-    monkeypatch.setattr("routes.utils.UPLOADS_PATH", tmp_path)
+    monkeypatch.setattr("src.backend.routes.utils.UPLOADS_PATH", tmp_path)
 
     # 1. 404 Missing Image
     res_404 = client.get("/uploads/missing.png")

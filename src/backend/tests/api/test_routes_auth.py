@@ -1,9 +1,8 @@
 from unittest.mock import AsyncMock, patch
 
 from fastapi.responses import RedirectResponse
-
-from db.users import create_or_update_user
-from routes.dependencies import create_access_token, oauth
+from src.backend.db.users import create_or_update_user
+from src.backend.routes.dependencies import create_access_token, oauth
 
 
 def test_get_me_unauthorized(client):
