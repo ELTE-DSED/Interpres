@@ -3,9 +3,12 @@ from datetime import datetime
 from typing import Optional
 
 from sqlalchemy import TIMESTAMP, Boolean, ForeignKey, Integer, String, Text
+from sqlalchemy.types import JSON
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
+
+JSONVariant = JSON().with_variant(JSONB, "postgresql")
 
 
 class Base(DeclarativeBase):
@@ -91,7 +94,7 @@ class Job(Base):
     status: Mapped[str] = mapped_column(String, default="queued")  # queued, processing, completed, failed
     created_at: Mapped[datetime] = mapped_column(TIMESTAMP, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(TIMESTAMP, server_default=func.now(), onupdate=func.now())
-    result_json: Mapped[dict | None] = mapped_column(JSONB, nullable=True)  # Store arbitrary results
+    result_json: Mapped[dict | None] = mapped_column(JSONVariant, nullable=True)  # Store arbitrary results
 
     user: Mapped["User"] = relationship(back_populates="jobs")
 
@@ -134,7 +137,7 @@ class CollectionDocument(Base):
     file_type: Mapped[str] = mapped_column(String(50))  # 'pdf', 'txt', 'md'
     file_size_bytes: Mapped[int] = mapped_column(Integer, default=0)
     chunk_count: Mapped[int] = mapped_column(Integer, default=0)
-    chunk_ids: Mapped[list | None] = mapped_column(JSONB, default=list)  # Vector chunk IDs for deletion
+    chunk_ids: Mapped[list | None] = mapped_column(JSONVariant, default=list)  # Vector chunk IDs for deletion
     status: Mapped[str] = mapped_column(String(50), default="pending")  # 'pending', 'processing', 'complete', 'failed'
     error_message: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(TIMESTAMP, server_default=func.now())

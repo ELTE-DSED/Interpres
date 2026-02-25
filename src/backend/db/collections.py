@@ -221,9 +221,12 @@ def get_document_details(document_id: uuid.UUID) -> dict[str, Any] | None:
 
 
 def update_document_status(
-    document_id: uuid.UUID, status: str, chunk_ids: list[str] = None, chunk_count: int = None, error_message: str = None
+    document_id: uuid.UUID | str, status: str, chunk_ids: list[str] = None, chunk_count: int = None, error_message: str = None
 ):
     """Update document status and metadata."""
+    if isinstance(document_id, str):
+        document_id = uuid.UUID(document_id)
+        
     with get_session() as session:
         d = session.query(CollectionDocument).filter(CollectionDocument.id == document_id).first()
         if d:
@@ -236,8 +239,11 @@ def update_document_status(
                 d.error_message = error_message
 
 
-def delete_document_record(document_id: uuid.UUID):
+def delete_document_record(document_id: uuid.UUID | str):
     """Delete a document record (and decrement collection count)."""
+    if isinstance(document_id, str):
+        document_id = uuid.UUID(document_id)
+        
     with get_session() as session:
         d = session.query(CollectionDocument).filter(CollectionDocument.id == document_id).first()
         if d:
