@@ -3,10 +3,10 @@ from datetime import datetime
 from typing import Optional
 
 from sqlalchemy import TIMESTAMP, Boolean, ForeignKey, Integer, String, Text
-from sqlalchemy.types import JSON
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
+from sqlalchemy.types import JSON
 
 JSONVariant = JSON().with_variant(JSONB, "postgresql")
 
