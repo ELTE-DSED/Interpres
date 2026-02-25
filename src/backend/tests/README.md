@@ -80,7 +80,7 @@ Here, raw SQLAlchemy queries are constructed tracking specific ORM relationship 
 *   **`test_db_api_keys.py`**: Monitors encryption cycles masking plaintext API Keys tracking correct isolation margins preventing accidental leaks across accounts.
 *   **`test_db_collections.py`**: Integrates deep data model creations triggering collection relationships across documents seamlessly validating cascade limits natively extending `get_enabled_collections_for_user`.
 *   **`test_db_jobs.py`**: Tracks pure ORM atomic state mutations executing pending background tasks.
-*   **`test_db_models.py`**: Sweeps over basic `Base` classes instantiating generic parameters natively bounding JSON serialization constraints.
+*   **`test_db_models.py`**: Integration tests for **User accounts** and **Prompt gallery** operations, validating ORM relationships and cascade constraints.
 *   **`test_db_translations.py`**: Executes robust iteration trees storing deeply localized document references handling edge mutations accurately.
 
 ### 3. Service / Utilities Unit Tests (`tests/unit/`)
@@ -93,8 +93,9 @@ This directory wraps deeply implicit `AsyncMock` and `MagicMock` instances shiel
 *   **`test_services_interfaces.py`**: Ensures all generalized Service types securely meet interface abstraction requirements explicitly hitting standard Python Protocol bounds.
 *   **`test_services_llm.py` & `test_services_rag.py`**: Deep integration mocks covering specific LanceDB schema mapping, handling LLM response deserialization directly capturing exception blocks properly.
 *   **`test_services_pipeline.py` & `test_services_skip.py`**: Simulates standard OCR fallback sequences covering native translation jumps traversing implicit node states correctly avoiding loop crashes natively.
-*   **`test_utils_text_processing.py`**: Asserts dynamic text extraction bounds splitting documents effectively over fixed chunk increments mapping UTF-8 fallback blocks flawlessly.
-*   **`test_utils.py` / `test_services.py`**: Generates coverage wrapping generic helper bounds ensuring no explicit edge line remains.
+*   **`test_utils_text_processing.py`**: Thorough extraction tests for PDF/TXT files, verifying encoding fallbacks (UTF-8/Latin-1) and `pypdf` integration.
+*   **`test_utils.py`**: Focuses on the **Text Chunking** algorithm, ensuring correct overlaps and infinite loop prevention.
+*   **`test_services.py`**: Unit tests for the **OCR Service Registry**, validating that `get_ocr_service` returns the correct implementation for each model ID and variant.
 
 ## Core Fixtures (`conftest.py`)
 
