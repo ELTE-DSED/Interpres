@@ -113,7 +113,6 @@ def test_rag_interface_tables():
     # Explicit override provided
     assert rag._get_tables_to_search(["custom"]) == ["custom"]
 
-@pytest.mark.asyncio
 @patch("src.backend.services.interfaces.asyncio.wait_for")
 def test_reranking_interface_rerank(mock_wait_for):
     rerank = ConcreteReranking()
