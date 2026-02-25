@@ -84,7 +84,7 @@ def chunk_text(text: str, chunk_size: int = 500, overlap: int = 100) -> list[dic
         if end >= text_len:
             break
 
-        start = end - overlap
+        start = max(start + 1, end - overlap)
         if start < 0:
             start = 0
 
