@@ -40,6 +40,14 @@ def test_search(mock_service): ...
 def test_search(mock_service): ...
 ```
 
+## Environment Configuration
+
+The `tests/conftest.py` file automatically sets required environment variables for the test session to ensure isolation:
+- `UPLOADS_PATH`: Set to `./tests_data/uploads`
+- `DATABASE_URL`: Set to `sqlite:///./tests_data/test.db`
+- `ENCRYPTION_KEY`: A fixed key for predictable testing of encrypted fields
+- `INIT_DB_ON_IMPORT`: Set to `false` to prevent automatic database initialization during module import
+
 ## Directory Structure
 
 Tests are structurally categorized into three specific layers isolating logical bounds spanning the FastAPI framework layer downstream into local databases seamlessly:
@@ -90,5 +98,5 @@ This directory wraps deeply implicit `AsyncMock` and `MagicMock` instances shiel
 
 ## Core Fixtures (`conftest.py`)
 
-*   **`engine` / `db_session`**: Configures an ephemeral `sqlite:///:memory:` context wrapping isolated database `TestClient` routes correctly unrolling transactions aggressively post execution guaranteeing absolute test independence seamlessly.
-*   **`client` & `mock_headers`**: Provides pre-configured explicit JWT payload configurations mocking explicit authenticated user scopes dynamically removing manual mapping blocks securely bypassing native Auth checks reliably testing structural execution.
+*   **`engine` / `db_session`**: Configures an ephemeral SQLite context wrapping isolated database `TestClient` routes, unrolling transactions after each test to guarantee absolute independence.
+*   **`client`**: Provides a FastAPI `TestClient` with the database dependency overridden to use the test session.
