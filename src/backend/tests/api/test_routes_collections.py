@@ -394,8 +394,7 @@ async def test_embed_document_background_edge_cases(db_session, tmp_path):
          mock_db_inst.open_table.assert_called_with("mock_k")
          mock_table.add.assert_called()
 
-@patch("src.backend.routes.collections.EmbeddingService")
-def test_search_collections_edge_cases(mock_embed, client, db_session, tmp_path):
+def test_search_collections_edge_cases(client, db_session, tmp_path):
     import src.backend.routes.collections as col_module
     col_module.LANCEDB_PATH = str(tmp_path / "lancedb_data")
     user_id = str(uuid4())
@@ -403,26 +402,27 @@ def test_search_collections_edge_cases(mock_embed, client, db_session, tmp_path)
     token = create_access_token({"sub": user_id, "email": "se@test.com"})
     client.cookies.set("access_token", token)
     
-    with patch("src.backend.routes.collections.lancedb.connect") as mock_db:
-        mock_db_inst = mock_db.return_value
+    # 1. Embed exception 503
+    create_collection(name="My Enabled", description="Desc", collection_key="enable_k", user_id=user_id, scope="private")
+    
+    with patch("src.backend.routes.collections.lancedb.connect") as mock_db, \
+         patch("services.rag_services.EmbeddingService.embed", new_callable=AsyncMock) as mock_embed_method:
         
-        # 1. Embed exception 503
-        mock_embed.return_value.embed = AsyncMock(side_effect=Exception("Down"))
+        mock_db_inst = mock_db.return_value
+        mock_embed_method.side_effect = Exception("Down")
+        
         res = client.post("/api/collections/search", json={"query": "test"})
         assert res.status_code == 503
         
-        # 2. Return none on empty collections targeting default user collections 
-        # Requires DB collections to exist!
-        col_id = create_collection(name="My Enabled", description="Desc", collection_key="enable_k", user_id=user_id, scope="private", is_enabled=True)
-        mock_embed.return_value.embed = AsyncMock(return_value=[[0.1]])
+        # 2. Return none on empty collections/crashing tables
+        mock_embed_method.side_effect = None
+        mock_embed_method.return_value = [[0.1]]
         
         mock_db_inst.table_names.return_value = ["enable_k"]
         mock_table = MagicMock()
-        # Throw error in search table iteration
         mock_table.search.return_value.limit.return_value.to_list.side_effect = Exception("LanceDB Crash")
         mock_db_inst.open_table.return_value = mock_table
         
-        # No collection_ids passed -> auto-resolves to user_id enabled columns
         res = client.post("/api/collections/search", json={"query": "test"})
         assert res.status_code == 200
-        assert res.json() == [] # exception swallowed gracefully
+        assert res.json() == []
