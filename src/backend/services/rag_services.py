@@ -7,9 +7,9 @@ Pipeline: over-fetch (15/table) → deduplicate → re-rank (cross-encoder) → 
 import logging
 import os
 
-from db.collections import get_enabled_collections_for_user
-
 import lancedb
+
+from db.collections import get_enabled_collections_for_user
 
 from .interfaces import EmbeddingInterface, RAGInterface, RerankingInterface
 from .skip_service import SkipService

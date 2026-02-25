@@ -1,5 +1,4 @@
 import pytest
-
 from src.backend.services.skip_service import SkipService
 
 

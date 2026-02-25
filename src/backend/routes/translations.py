@@ -2,6 +2,8 @@
 Translation history management endpoints.
 """
 
+from fastapi import APIRouter, HTTPException, Query, Request
+
 from db import (
     delete_all_translations,
     delete_translation,
@@ -12,7 +14,6 @@ from db import (
     share_translation,
     unshare_translation,
 )
-from fastapi import APIRouter, HTTPException, Query, Request
 
 from .dependencies import get_current_user_id_required
 from .schemas import TranslationResponse, TranslationsListResponse

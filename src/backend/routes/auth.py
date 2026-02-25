@@ -2,9 +2,10 @@
 Authentication and user management endpoints.
 """
 
-from db import create_or_update_user, get_user_api_keys
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse
+
+from db import create_or_update_user, get_user_api_keys
 
 from .dependencies import (
     FRONTEND_URL,

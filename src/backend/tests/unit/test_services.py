@@ -1,5 +1,4 @@
 import pytest
-
 from src.backend.services.ocr_services import (
     PaddleService,
     QwenService,

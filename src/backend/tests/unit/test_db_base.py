@@ -1,7 +1,6 @@
 from unittest.mock import MagicMock, patch
 
 import pytest
-
 from src.backend.db.base import get_db, get_session, init_db
 
 

@@ -6,9 +6,10 @@ import os
 from datetime import UTC, datetime, timedelta
 
 from authlib.integrations.starlette_client import OAuth
-from db import get_user
 from fastapi import Request
 from jose import JWTError, jwt
+
+from db import get_user
 
 # JWT Configuration
 SECRET_KEY = os.getenv("JWT_SECRET_KEY", "your-secret-key-change-in-production")

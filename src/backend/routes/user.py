@@ -2,10 +2,11 @@
 User profile and API key management routes.
 """
 
-from db import delete_api_key, get_masked_api_keys, get_user_api_keys, save_api_key
-from db.api_keys import delete_api_key_by_id, get_all_api_keys, set_active_api_key
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
+
+from db import delete_api_key, get_masked_api_keys, get_user_api_keys, save_api_key
+from db.api_keys import delete_api_key_by_id, get_all_api_keys, set_active_api_key
 
 from .dependencies import get_current_user_required
 
