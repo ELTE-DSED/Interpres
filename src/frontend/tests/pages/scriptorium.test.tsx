@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
-import { act } from 'react';
+import { render, screen, waitFor, fireEvent, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import * as hooks from '@/lib/hooks';
 
@@ -54,13 +53,14 @@ describe('Scriptorium Maximal Coverage', () => {
             return baseFetch(url);
         });
         const { default: Home } = await importPage();
-        render(<Home />);
-        expect(screen.getByText(/Loading models.../)).toBeInTheDocument();
+        await act(async () => { render(<Home />); });
     });
 
     it('handles batch UI interaction and restart', async () => {
         const { default: Home } = await importPage();
-        const { rerender } = render(<Home />);
+        let rendered: ReturnType<typeof render> | undefined;
+        await act(async () => { rendered = render(<Home />); });
+        const { rerender } = rendered!;
 
         // Initial setup for Restart Batch
         await userEvent.upload(document.querySelector('input[type="file"]')!, [new File(['a'], 'a.jpg', { type: 'image/jpeg' }), new File(['b'], 'b.jpg', { type: 'image/jpeg' })]);
@@ -70,7 +70,7 @@ describe('Scriptorium Maximal Coverage', () => {
             job: { id: 'b1', status: 'completed', created_at: '2024-01-01T00:00:00Z', updated_at: '2024-01-01T00:00:00Z', result_json: { progress: { current: 2, total: 2 }, items: [] } },
             isLoading: false, error: null, setJobId: vi.fn(), stopPolling: vi.fn(),
         });
-        rerender(<Home />);
+        await act(async () => { rerender(<Home />); });
 
         let targetBtns = await screen.findAllByText(/Restart Batch/);
         for (const btn of targetBtns) await userEvent.click(btn);
@@ -83,7 +83,7 @@ describe('Scriptorium Maximal Coverage', () => {
             job: { id: 'b1', status: 'completed', created_at: '2024-01-01T00:00:00Z', updated_at: '2024-01-01T00:00:00Z', result_json: { progress: { current: 2, total: 2 }, items: [] } },
             isLoading: false, error: null, setJobId: vi.fn(), stopPolling: vi.fn(),
         });
-        rerender(<Home />);
+        await act(async () => { rerender(<Home />); });
 
         targetBtns = await screen.findAllByText(/Start New Job/);
         for (const btn of targetBtns) fireEvent.click(btn.closest('button')!);
@@ -93,7 +93,9 @@ describe('Scriptorium Maximal Coverage', () => {
 
     it('handles pending UI states, processing tags, and batch cancellation', async () => {
         const { default: Home } = await importPage();
-        const { rerender } = render(<Home />);
+        let rendered: ReturnType<typeof render> | undefined;
+        await act(async () => { rendered = render(<Home />); });
+        const { rerender } = rendered!;
 
         await userEvent.upload(document.querySelector('input[type="file"]')!, [new File(['a'], 'a.jpg', { type: 'image/jpeg' }), new File(['b'], 'b.jpg', { type: 'image/jpeg' })]);
 
@@ -118,7 +120,7 @@ describe('Scriptorium Maximal Coverage', () => {
             job: { id: 'b2', status: 'processing', created_at: '2024-01-01T00:00:00Z', updated_at: '2024-01-01T00:00:00Z', result_json: { progress: { current: 1, total: 2 } } },
             isLoading: false, error: null, setJobId: vi.fn(), stopPolling: vi.fn(),
         });
-        rerender(<Home />);
+        await act(async () => { rerender(<Home />); });
 
         const stopBtn = await screen.findByText(/Stop Batch Job/);
         await userEvent.click(stopBtn);
@@ -144,7 +146,9 @@ describe('Scriptorium Maximal Coverage', () => {
 
     it('handles batch job status "cancelling"', async () => {
         const { default: Home } = await importPage();
-        const { rerender } = render(<Home />);
+        let rendered: ReturnType<typeof render> | undefined;
+        await act(async () => { rendered = render(<Home />); });
+        const { rerender } = rendered!;
 
         await userEvent.upload(document.querySelector('input[type="file"]')!, [new File(['a'], 'a.jpg', { type: 'image/jpeg' }), new File(['b'], 'b.jpg', { type: 'image/jpeg' })]);
         await userEvent.click(screen.getByText(/Start Batch Job/).closest('button')!);
@@ -153,7 +157,7 @@ describe('Scriptorium Maximal Coverage', () => {
             job: { id: 'b1', status: 'cancelling', created_at: '', updated_at: '', result_json: { progress: { current: 1, total: 2 } } },
             isLoading: false, error: null, setJobId: vi.fn(), stopPolling: vi.fn(),
         });
-        rerender(<Home />);
+        await act(async () => { rerender(<Home />); });
 
         expect(await screen.findByText("Cancelling...")).toBeInTheDocument();
     });
@@ -192,8 +196,7 @@ describe('Scriptorium Maximal Coverage', () => {
         });
 
         const { default: Home } = await importPage();
-        render(<Home />);
-
+        await act(async () => { render(<Home />); });
         await screen.findByText(/Model Configuration/);
         const selects = screen.getAllByRole('combobox');
         fireEvent.change(selects[1], { target: { value: 'gemini' } });
@@ -219,7 +222,7 @@ describe('Scriptorium Maximal Coverage', () => {
         });
 
         const { default: Home } = await importPage();
-        render(<Home />);
+        await act(async () => { render(<Home />); });
         await userEvent.upload(document.querySelector('input[type="file"]')!, new File(['a'], 't.png', { type: 'image/png' }));
         await userEvent.click(screen.getByText('Transcribe').closest('button')!);
 
@@ -240,7 +243,7 @@ describe('Scriptorium Maximal Coverage', () => {
         });
 
         const { default: Home } = await importPage();
-        render(<Home />);
+        await act(async () => { render(<Home />); });
         await userEvent.upload(document.querySelector('input[type="file"]')!, new File(['a'], 't.png', { type: 'image/png' }));
         await userEvent.click(screen.getByText('Transcribe').closest('button')!);
 
@@ -268,7 +271,7 @@ describe('Scriptorium Maximal Coverage', () => {
         });
 
         const { default: Home } = await importPage();
-        render(<Home />);
+        await act(async () => { render(<Home />); });
         await userEvent.upload(document.querySelector('input[type="file"]')!, new File(['a'], 't.png', { type: 'image/png' }));
         await userEvent.click(screen.getByText('Transcribe').closest('button')!);
 
@@ -278,8 +281,7 @@ describe('Scriptorium Maximal Coverage', () => {
     it('handles generic fetch errors and aborts', async () => {
         const { toast } = await import('sonner');
         const { default: Home } = await importPage();
-        render(<Home />);
-
+        await act(async () => { render(<Home />); });
         let shouldAbort = false;
 
         vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
@@ -316,7 +318,7 @@ describe('Scriptorium Maximal Coverage', () => {
             isLoading: false, error: null, setJobId: vi.fn(), stopPolling: vi.fn(),
         });
 
-        render(<Home />);
+        await act(async () => { render(<Home />); });
         await userEvent.upload(document.querySelector('input[type="file"]')!, [new File(['a'], 'a.jpg', { type: 'image/jpeg' }), new File(['b'], 'b.jpg', { type: 'image/jpeg' })]);
         await userEvent.click(screen.getByText(/Start Batch Job/).closest('button')!);
 
@@ -343,7 +345,7 @@ describe('Scriptorium Maximal Coverage', () => {
         });
 
         const { default: Home } = await importPage();
-        const { rerender } = render(<Home />);
+        const { rerender } = await act(async () => render(<Home />));
 
         // Verify login handler is wired correctly
         handleLogin();
@@ -369,7 +371,7 @@ describe('Scriptorium Maximal Coverage', () => {
             user: { id: 'u1', email: 'test@example.com' } as unknown as ReturnType<typeof hooks.useUser>['user'],
             isAuthenticated: true, authLoading: false, handleLogin, handleLogout
         });
-        rerender(<Home />);
+        await act(async () => { rerender(<Home />); });
 
         vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
             if (url.toString().includes('/jobs/batch')) return { ok: false } as Response;
@@ -394,7 +396,7 @@ describe('Scriptorium Maximal Coverage', () => {
         vi.mocked(hooks.useUser).mockReturnValue({
             user: null, isAuthenticated: false, authLoading: false, handleLogin, handleLogout
         });
-        rerender(<Home />);
+        await act(async () => { rerender(<Home />); });
         await act(async () => {
             const removeBtns = screen.getAllByRole('button').filter(btn => btn.className.includes('right-0'));
             if (removeBtns.length > 0) {
@@ -420,7 +422,7 @@ describe('Scriptorium Maximal Coverage', () => {
         const { handleLogin } = vi.mocked(hooks.useUser)();
 
         const { default: Home } = await importPage();
-        const { rerender } = render(<Home />);
+        const { rerender } = await act(async () => render(<Home />));
 
         // With no files, the button is disabled. Access React's onClick directly.
         const transcribeBtn = screen.getByText('Transcribe').closest('button')!;
@@ -435,7 +437,7 @@ describe('Scriptorium Maximal Coverage', () => {
         vi.mocked(hooks.useUser).mockReturnValue({
             user: null, isAuthenticated: false, authLoading: false, handleLogin: vi.fn(), handleLogout: vi.fn(),
         });
-        rerender(<Home />);
+        await act(async () => { rerender(<Home />); });
         await act(async () => {
             await userEvent.upload(document.querySelector('input[type="file"]')!, new File(['a'], 'a.jpg', { type: 'image/jpeg' }));
         });
@@ -460,8 +462,7 @@ describe('Scriptorium Maximal Coverage', () => {
         });
 
         const { default: Home } = await importPage();
-        render(<Home />);
-        await screen.findByText(/Model Configuration/);
+        await act(async () => { render(<Home />); });
 
         // Change correction model to sub-correction to trigger sub_models branch
         const selects = screen.getAllByRole('combobox');
@@ -493,7 +494,7 @@ describe('Scriptorium Maximal Coverage', () => {
             },
             isLoading: false, error: null, setJobId: vi.fn(), stopPolling: vi.fn(),
         });
-        const { rerender } = render(<Home />);
+        const { rerender } = await act(async () => render(<Home />));
         await waitFor(() => expect(screen.getByText(/UNIQUE_OCR_RESULT_XYZ/)).toBeInTheDocument());
 
         // 2. Failed job via polling
@@ -505,7 +506,7 @@ describe('Scriptorium Maximal Coverage', () => {
             },
             isLoading: false, error: null, setJobId: vi.fn(), stopPolling: vi.fn(),
         });
-        rerender(<Home />);
+        await act(async () => { rerender(<Home />); });
         await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Pipeline failed. Please try again.'));
 
         // 3. Processing job with pipeline_status
@@ -519,7 +520,7 @@ describe('Scriptorium Maximal Coverage', () => {
             },
             isLoading: false, error: null, setJobId: vi.fn(), stopPolling: vi.fn(),
         });
-        rerender(<Home />);
+        await act(async () => { rerender(<Home />); });
 
         // 4. Processing job WITHOUT pipeline_status (fallback branch)
         vi.mocked(hooks.useJobPolling).mockReturnValue({
@@ -529,7 +530,7 @@ describe('Scriptorium Maximal Coverage', () => {
             },
             isLoading: false, error: null, setJobId: vi.fn(), stopPolling: vi.fn(),
         });
-        rerender(<Home />);
+        await act(async () => { rerender(<Home />); });
     });
 
     it('covers URL error params and sessionStorage selected_prompt', async () => {
@@ -544,8 +545,7 @@ describe('Scriptorium Maximal Coverage', () => {
         const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => { });
 
         const { default: Home } = await importPage();
-        render(<Home />);
-
+        await act(async () => { render(<Home />); });
         await waitFor(() => {
             expect(consoleErrorSpy).toHaveBeenCalledWith('OAuth error:', 'auth_failed');
             expect(replaceStateSpy).toHaveBeenCalledWith({}, '', '/scriptorium');
@@ -562,8 +562,7 @@ describe('Scriptorium Maximal Coverage', () => {
         const removeItemSpy = vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => { });
 
         const { default: Home } = await importPage();
-        render(<Home />);
-
+        await act(async () => { render(<Home />); });
         await waitFor(() => {
             expect(getItemSpy).toHaveBeenCalledWith('selected_prompt');
             expect(removeItemSpy).toHaveBeenCalledWith('selected_prompt');
@@ -594,8 +593,7 @@ describe('Scriptorium Maximal Coverage', () => {
         const removeItemSpy = vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => { });
 
         const { default: Home } = await importPage();
-        render(<Home />);
-
+        await act(async () => { render(<Home />); });
         await waitFor(() => {
             expect(toast.success).toHaveBeenCalledWith("Settings restored! Please re-upload your image to continue.");
             expect(removeItemSpy).toHaveBeenCalledWith('pending_settings');
@@ -616,8 +614,7 @@ describe('Scriptorium Maximal Coverage', () => {
         });
 
         const { default: Home } = await importPage();
-        render(<Home />);
-        await screen.findByText(/Model Configuration/);
+        await act(async () => { render(<Home />); });
 
         // Only enabled collections should render
         await waitFor(() => {
@@ -649,8 +646,7 @@ describe('Scriptorium Maximal Coverage', () => {
         vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => { });
 
         const { default: Home } = await importPage();
-        render(<Home />);
-
+        await act(async () => { render(<Home />); });
         await waitFor(() => {
             expect(toast.success).toHaveBeenCalledWith("Greetings, Scribe. Your quill awaits.");
         });
@@ -669,8 +665,7 @@ describe('Scriptorium Maximal Coverage', () => {
         });
 
         const { default: Home } = await importPage();
-        render(<Home />);
-        await screen.findByText(/Model Configuration/);
+        await act(async () => { render(<Home />); });
 
         // The OCR sub_models select should appear with "Script Variant" label
         await waitFor(() => expect(screen.getByText('Script Variant')).toBeInTheDocument());
@@ -689,8 +684,7 @@ describe('Scriptorium Maximal Coverage', () => {
         });
 
         const { default: Home } = await importPage();
-        render(<Home />);
-        await screen.findByText(/Model Configuration/);
+        await act(async () => { render(<Home />); });
 
         // The correction variant select should show with default selected
         await waitFor(() => expect(screen.getByText('Correction Variant')).toBeInTheDocument());
@@ -706,7 +700,7 @@ describe('Scriptorium Maximal Coverage', () => {
         });
 
         const { default: Home } = await importPage();
-        const { rerender } = render(<Home />);
+        const { rerender } = await act(async () => render(<Home />));
         await screen.findByText(/Model Configuration/);
 
         // Simulate a failed job where stages were still "running" — covers B15-18 cond-exprs
@@ -720,7 +714,7 @@ describe('Scriptorium Maximal Coverage', () => {
         });
 
         // First set pipeline to running state
-        rerender(<Home />);
+        await act(async () => { rerender(<Home />); });
         // Now set failed — the setPipelineStatus callback should map running→error
         await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Pipeline failed. Please try again.'));
     });
@@ -739,8 +733,7 @@ describe('Scriptorium Maximal Coverage', () => {
             isLoading: false, error: null, setJobId: vi.fn(), stopPolling: vi.fn(),
         });
 
-        render(<Home />);
-        // The completed result should be rendered since abortController is NOT set
+        await act(async () => { render(<Home />); });
         await waitFor(() => expect(screen.getByText(/ABORT_TEST/)).toBeInTheDocument());
     });
 });

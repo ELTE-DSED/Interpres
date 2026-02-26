@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import * as hooks from '@/lib/hooks';
 
@@ -60,7 +60,7 @@ describe('HistoryPage', () => {
 
     it('shows loading spinner initially', async () => {
         const { default: HistoryPage } = await importPage();
-        render(<HistoryPage />);
+        await act(async () => { render(<HistoryPage />); });
         await waitFor(() => {
             expect(screen.getByText(/THE ARCHIVES/)).toBeInTheDocument();
         });
@@ -68,7 +68,7 @@ describe('HistoryPage', () => {
 
     it('renders page header and title', async () => {
         const { default: HistoryPage } = await importPage();
-        render(<HistoryPage />);
+        await act(async () => { render(<HistoryPage />); });
         await waitFor(() => {
             expect(screen.getByText(/THE ARCHIVES/)).toBeInTheDocument();
         });
@@ -76,7 +76,7 @@ describe('HistoryPage', () => {
 
     it('loads and displays translation history cards', async () => {
         const { default: HistoryPage } = await importPage();
-        render(<HistoryPage />);
+        await act(async () => { render(<HistoryPage />); });
         await waitFor(() => {
             expect(screen.getByText('scroll.jpg')).toBeInTheDocument();
             expect(screen.getByText(/Translated medieval text/)).toBeInTheDocument();
@@ -85,7 +85,7 @@ describe('HistoryPage', () => {
 
     it('shows total manuscript count', async () => {
         const { default: HistoryPage } = await importPage();
-        render(<HistoryPage />);
+        await act(async () => { render(<HistoryPage />); });
         await waitFor(() => {
             expect(screen.getByText(/1 manuscript in your collection/)).toBeInTheDocument();
         });
@@ -94,7 +94,7 @@ describe('HistoryPage', () => {
     it('shows empty state when no translations', async () => {
         mockFetch({ translations: [], total: 0, limit: 12, offset: 0 });
         const { default: HistoryPage } = await importPage();
-        render(<HistoryPage />);
+        await act(async () => { render(<HistoryPage />); });
         await waitFor(() => {
             expect(screen.getByText('Your archives are empty')).toBeInTheDocument();
         });
@@ -103,7 +103,7 @@ describe('HistoryPage', () => {
     it('shows 401 error with login prompt', async () => {
         mockFetch({}, 401);
         const { default: HistoryPage } = await importPage();
-        render(<HistoryPage />);
+        await act(async () => { render(<HistoryPage />); });
         await waitFor(() => {
             expect(screen.getByText(/Please log in to view your translation history/)).toBeInTheDocument();
             expect(screen.getByText('Log In Now')).toBeInTheDocument();
@@ -113,7 +113,7 @@ describe('HistoryPage', () => {
     it('shows generic error on fetch failure', async () => {
         vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Network error'));
         const { default: HistoryPage } = await importPage();
-        render(<HistoryPage />);
+        await act(async () => { render(<HistoryPage />); });
         await waitFor(() => {
             expect(screen.getByText(/Network error/)).toBeInTheDocument();
         });
@@ -127,7 +127,7 @@ describe('HistoryPage', () => {
             offset: 0,
         });
         const { default: HistoryPage } = await importPage();
-        render(<HistoryPage />);
+        await act(async () => { render(<HistoryPage />); });
         await waitFor(() => {
             expect(screen.getByText(/Page 1 of 3/)).toBeInTheDocument();
             expect(screen.getByText('← Previous')).toBeInTheDocument();
@@ -144,7 +144,7 @@ describe('HistoryPage', () => {
         });
         const { default: HistoryPage } = await importPage();
         const user = userEvent.setup();
-        render(<HistoryPage />);
+        await act(async () => { render(<HistoryPage />); });
         await waitFor(() => {
             expect(screen.getByText('Next →')).toBeInTheDocument();
         });
@@ -171,7 +171,7 @@ describe('HistoryPage', () => {
     it('opens translation modal when card is clicked', async () => {
         const { default: HistoryPage } = await importPage();
         const user = userEvent.setup();
-        render(<HistoryPage />);
+        await act(async () => { render(<HistoryPage />); });
         await waitFor(() => {
             expect(screen.getByText('scroll.jpg')).toBeInTheDocument();
         });
@@ -186,7 +186,7 @@ describe('HistoryPage', () => {
     it('calls toast for delete confirmation when delete button clicked', async () => {
         const { toast } = await import('sonner');
         const { default: HistoryPage } = await importPage();
-        render(<HistoryPage />);
+        await act(async () => { render(<HistoryPage />); });
         await waitFor(() => {
             expect(screen.getByText('scroll.jpg')).toBeInTheDocument();
         });
@@ -205,7 +205,7 @@ describe('HistoryPage', () => {
     it('executes delete action when toast confirm callback is invoked', async () => {
         const { toast } = await import('sonner');
         const { default: HistoryPage } = await importPage();
-        render(<HistoryPage />);
+        await act(async () => { render(<HistoryPage />); });
         await waitFor(() => {
             expect(screen.getByText('scroll.jpg')).toBeInTheDocument();
         });
@@ -225,7 +225,7 @@ describe('HistoryPage', () => {
 
     it('toggles share status when share toggle clicked', async () => {
         const { default: HistoryPage } = await importPage();
-        render(<HistoryPage />);
+        await act(async () => { render(<HistoryPage />); });
         await waitFor(() => {
             expect(screen.getByText('scroll.jpg')).toBeInTheDocument();
         });
@@ -256,7 +256,7 @@ describe('HistoryPage', () => {
             offset: 0,
         });
         const { default: HistoryPage } = await importPage();
-        render(<HistoryPage />);
+        await act(async () => { render(<HistoryPage />); });
         await waitFor(() => {
             expect(screen.getByText('← Previous')).toBeInTheDocument();
         });
@@ -272,7 +272,7 @@ describe('HistoryPage', () => {
             json: () => Promise.resolve({}),
         } as Response);
         const { default: HistoryPage } = await importPage();
-        render(<HistoryPage />);
+        await act(async () => { render(<HistoryPage />); });
         await waitFor(() => {
             expect(screen.getByText(/Failed to fetch translations/)).toBeInTheDocument();
         });
@@ -284,7 +284,7 @@ describe('HistoryPage', () => {
             total: 1, limit: 12, offset: 0
         });
         const { default: HistoryPage } = await importPage();
-        render(<HistoryPage />);
+        await act(async () => { render(<HistoryPage />); });
         const user = userEvent.setup();
         const publicLabel = await screen.findByText('Public');
         const toggleBtn = publicLabel.parentElement!.querySelector('button')!;
@@ -306,7 +306,7 @@ describe('HistoryPage', () => {
     it('shows error toast when toggle share fetch fails', async () => {
         const { toast } = await import('sonner');
         const { default: HistoryPage } = await importPage();
-        render(<HistoryPage />);
+        await act(async () => { render(<HistoryPage />); });
         const toggleLabel = await screen.findByText('Private');
         const toggleBtn = toggleLabel.parentElement!.querySelector('button')!;
         vi.spyOn(globalThis, 'fetch').mockResolvedValue({
@@ -324,7 +324,7 @@ describe('HistoryPage', () => {
     it('shows error toast when delete fetch fails', async () => {
         const { toast } = await import('sonner');
         const { default: HistoryPage } = await importPage();
-        render(<HistoryPage />);
+        await act(async () => { render(<HistoryPage />); });
         await waitFor(() => {
             expect(screen.getByText('scroll.jpg')).toBeInTheDocument();
         });
@@ -349,7 +349,7 @@ describe('HistoryPage', () => {
         });
         const { default: HistoryPage } = await importPage();
         const user = userEvent.setup();
-        render(<HistoryPage />);
+        await act(async () => { render(<HistoryPage />); });
 
         await screen.findByText(/Page 1 of 2/);
 
@@ -378,7 +378,7 @@ describe('HistoryPage', () => {
         });
         const { default: HistoryPage } = await importPage();
         const user = userEvent.setup();
-        render(<HistoryPage />);
+        await act(async () => { render(<HistoryPage />); });
 
         await screen.findByText(/Page 1 of 3/);
 
