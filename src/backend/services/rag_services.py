@@ -112,7 +112,7 @@ class RAGService(RAGInterface):
         for r in all_results:
             key = r["text"]
             if key not in seen or r["distance"] < seen[key]["distance"]:
-                    seen[key] = r
+                seen[key] = r
         deduped = list(seen.values())
 
         if not deduped:
@@ -121,7 +121,7 @@ class RAGService(RAGInterface):
         # Re-rank using primary query (first query = OCR text)
         reranked = await self.reranking_service.rerank(queries[0], deduped)
 
-        return reranked[:self.FINAL_LIMIT]
+        return reranked[: self.FINAL_LIMIT]
 
 
 def get_rag_service(model_id: str) -> RAGInterface:
