@@ -85,14 +85,14 @@ describe('JobsDashboard', () => {
             handleLogout: vi.fn(),
         });
         const { default: JobsDashboard } = await importPage();
-        render(<JobsDashboard />);
+        await act(async () => { render(<JobsDashboard />); });
         expect(screen.getByText('Authentication Required')).toBeInTheDocument();
         expect(screen.getByText('Return Home')).toBeInTheDocument();
     });
 
     it('renders page title and subtitle', async () => {
         const { default: JobsDashboard } = await importPage();
-        render(<JobsDashboard />);
+        await act(async () => { render(<JobsDashboard />); });
         await waitFor(() => {
             expect(screen.getByText('PIPELINE JOBS')).toBeInTheDocument();
         });
@@ -100,7 +100,7 @@ describe('JobsDashboard', () => {
 
     it('loads and displays jobs with status badges', async () => {
         const { default: JobsDashboard } = await importPage();
-        render(<JobsDashboard />);
+        await act(async () => { render(<JobsDashboard />); });
         await waitFor(() => {
             const completedBadges = screen.getAllByText('completed');
             expect(completedBadges.length).toBeGreaterThan(0);
@@ -110,7 +110,7 @@ describe('JobsDashboard', () => {
     it('shows empty state when no jobs', async () => {
         mockFetch([]);
         const { default: JobsDashboard } = await importPage();
-        render(<JobsDashboard />);
+        await act(async () => { render(<JobsDashboard />); });
         await waitFor(() => {
             expect(screen.getByText('No Jobs Found')).toBeInTheDocument();
         });
@@ -119,7 +119,7 @@ describe('JobsDashboard', () => {
     it('shows Single Manuscript label for single jobs', async () => {
         mockFetch([singleJob]);
         const { default: JobsDashboard } = await importPage();
-        render(<JobsDashboard />);
+        await act(async () => { render(<JobsDashboard />); });
         await waitFor(() => {
             expect(screen.getByText('Single Manuscript Transcription')).toBeInTheDocument();
         });
@@ -128,7 +128,7 @@ describe('JobsDashboard', () => {
     it('shows Batch Transcription label for batch jobs', async () => {
         mockFetch([batchJob]);
         const { default: JobsDashboard } = await importPage();
-        render(<JobsDashboard />);
+        await act(async () => { render(<JobsDashboard />); });
         await waitFor(() => {
             expect(screen.getByText('Batch Transcription')).toBeInTheDocument();
         });
@@ -137,7 +137,7 @@ describe('JobsDashboard', () => {
     it('shows pipeline progress stages count', async () => {
         mockFetch([singleJob]);
         const { default: JobsDashboard } = await importPage();
-        render(<JobsDashboard />);
+        await act(async () => { render(<JobsDashboard />); });
         await waitFor(() => {
             expect(screen.getByText('4 / 4 stages')).toBeInTheDocument();
         });
@@ -171,7 +171,7 @@ describe('JobsDashboard', () => {
         });
 
         const { default: JobsDashboard } = await importPage();
-        render(<JobsDashboard />);
+        await act(async () => { render(<JobsDashboard />); });
 
         // Wait to render active state
         await waitFor(() => {
@@ -207,7 +207,7 @@ describe('JobsDashboard', () => {
         };
         mockFetch([batchProcJob]);
         const { default: JobsDashboard } = await importPage();
-        render(<JobsDashboard />);
+        await act(async () => { render(<JobsDashboard />); });
 
         const card = await screen.findByText('Batch Transcription');
         fireEvent.click(card.closest('div[class*="rounded-xl"]')!);
@@ -224,7 +224,7 @@ describe('JobsDashboard', () => {
         };
         mockFetch([unknownJob]);
         const { default: JobsDashboard } = await importPage();
-        render(<JobsDashboard />);
+        await act(async () => { render(<JobsDashboard />); });
 
         expect(await screen.findByText('unknown_status')).toBeInTheDocument();
     });
@@ -237,7 +237,7 @@ describe('JobsDashboard', () => {
             .mockRejectedValueOnce(new Error('Network disconnected'));
 
         const { default: JobsDashboard } = await importPage();
-        render(<JobsDashboard />);
+        await act(async () => { render(<JobsDashboard />); });
         const deleteBtn = await screen.findByTitle('Delete Job');
         fireEvent.click(deleteBtn);
 
@@ -259,7 +259,7 @@ describe('JobsDashboard', () => {
     it('shows batch progress file count', async () => {
         mockFetch([batchJob]);
         const { default: JobsDashboard } = await importPage();
-        render(<JobsDashboard />);
+        await act(async () => { render(<JobsDashboard />); });
         await waitFor(() => {
             expect(screen.getByText('2 / 2 files')).toBeInTheDocument();
         });
@@ -269,7 +269,7 @@ describe('JobsDashboard', () => {
         mockFetch([singleJob]);
         const { default: JobsDashboard } = await importPage();
         const user = userEvent.setup();
-        render(<JobsDashboard />);
+        await act(async () => { render(<JobsDashboard />); });
         await waitFor(() => {
             expect(screen.getByText('Single Manuscript Transcription')).toBeInTheDocument();
         });
@@ -284,7 +284,7 @@ describe('JobsDashboard', () => {
         mockFetch([batchJob]);
         const { default: JobsDashboard } = await importPage();
         const user = userEvent.setup();
-        render(<JobsDashboard />);
+        await act(async () => { render(<JobsDashboard />); });
         await waitFor(() => {
             expect(screen.getByText('Batch Transcription')).toBeInTheDocument();
         });
@@ -301,7 +301,7 @@ describe('JobsDashboard', () => {
         mockFetch([batchJob]);
         const { default: JobsDashboard } = await importPage();
         const user = userEvent.setup();
-        render(<JobsDashboard />);
+        await act(async () => { render(<JobsDashboard />); });
         await waitFor(() => {
             expect(screen.getByText('Batch Transcription')).toBeInTheDocument();
         });
@@ -321,7 +321,7 @@ describe('JobsDashboard', () => {
         mockFetch([failedJob]);
         const { default: JobsDashboard } = await importPage();
         const user = userEvent.setup();
-        render(<JobsDashboard />);
+        await act(async () => { render(<JobsDashboard />); });
         await waitFor(() => {
             expect(screen.getByText('Single Manuscript Transcription')).toBeInTheDocument();
         });
@@ -336,7 +336,7 @@ describe('JobsDashboard', () => {
         mockFetch([singleJob]);
         const { default: JobsDashboard } = await importPage();
         const user = userEvent.setup();
-        render(<JobsDashboard />);
+        await act(async () => { render(<JobsDashboard />); });
         await waitFor(() => {
             expect(screen.getByText('Single Manuscript Transcription')).toBeInTheDocument();
         });
@@ -350,7 +350,7 @@ describe('JobsDashboard', () => {
     it('shows truncated job ID', async () => {
         mockFetch([singleJob]);
         const { default: JobsDashboard } = await importPage();
-        render(<JobsDashboard />);
+        await act(async () => { render(<JobsDashboard />); });
         await waitFor(() => {
             expect(screen.getByText('job-abc-...')).toBeInTheDocument();
         });
@@ -359,7 +359,7 @@ describe('JobsDashboard', () => {
     it('calls toast for delete confirmation when delete button clicked', async () => {
         const { toast } = await import('sonner');
         const { default: JobsDashboard } = await importPage();
-        render(<JobsDashboard />);
+        await act(async () => { render(<JobsDashboard />); });
         await waitFor(() => {
             expect(screen.getAllByText('completed').length).toBeGreaterThan(0);
         });
@@ -379,7 +379,7 @@ describe('JobsDashboard', () => {
     it('executes delete when toast callback invoked', async () => {
         const { toast } = await import('sonner');
         const { default: JobsDashboard } = await importPage();
-        render(<JobsDashboard />);
+        await act(async () => { render(<JobsDashboard />); });
         await waitFor(() => {
             expect(screen.getAllByText('completed').length).toBeGreaterThan(0);
         });
@@ -401,7 +401,7 @@ describe('JobsDashboard', () => {
         mockFetch([processingJob]);
         const { default: JobsDashboard } = await importPage();
         const user = userEvent.setup();
-        render(<JobsDashboard />);
+        await act(async () => { render(<JobsDashboard />); });
         await waitFor(() => {
             expect(screen.getByText('Single Manuscript Transcription')).toBeInTheDocument();
         });
@@ -415,7 +415,7 @@ describe('JobsDashboard', () => {
     it('shows error message on fetch failure', async () => {
         vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Connection refused'));
         const { default: JobsDashboard } = await importPage();
-        render(<JobsDashboard />);
+        await act(async () => { render(<JobsDashboard />); });
         await waitFor(() => {
             expect(screen.getByText('PIPELINE JOBS')).toBeInTheDocument();
         });
@@ -425,7 +425,7 @@ describe('JobsDashboard', () => {
         mockFetch([singleJob]);
         const { default: JobsDashboard } = await importPage();
         const user = userEvent.setup();
-        render(<JobsDashboard />);
+        await act(async () => { render(<JobsDashboard />); });
         await waitFor(() => {
             expect(screen.getByText('Single Manuscript Transcription')).toBeInTheDocument();
         });
@@ -444,7 +444,7 @@ describe('JobsDashboard', () => {
     it('shows error toast when delete job fails', async () => {
         const { toast } = await import('sonner');
         const { default: JobsDashboard } = await importPage();
-        render(<JobsDashboard />);
+        await act(async () => { render(<JobsDashboard />); });
         await waitFor(() => {
             expect(screen.getByText('Single Manuscript Transcription')).toBeInTheDocument();
         });
@@ -477,7 +477,7 @@ describe('JobsDashboard', () => {
         mockFetch([queuedBatchJob]);
         const { default: JobsDashboard } = await importPage();
         const user = userEvent.setup();
-        render(<JobsDashboard />);
+        await act(async () => { render(<JobsDashboard />); });
 
         await waitFor(() => {
             expect(screen.getByText('Batch Transcription')).toBeInTheDocument();
@@ -495,7 +495,7 @@ describe('JobsDashboard', () => {
         const cancelledJob = { ...singleJob, status: 'cancelled' };
         mockFetch([cancelledJob]);
         const { default: JobsDashboard } = await importPage();
-        render(<JobsDashboard />);
+        await act(async () => { render(<JobsDashboard />); });
         await waitFor(() => {
             expect(screen.getByText('cancelled')).toBeInTheDocument();
         });
@@ -511,7 +511,7 @@ describe('JobsDashboard', () => {
             { ...singleJob, id: 'j-invalid', created_at: '' },
         ]);
         const { default: JobsDashboard } = await importPage();
-        render(<JobsDashboard />);
+        await act(async () => { render(<JobsDashboard />); });
         await waitFor(() => {
             expect(screen.getByText('2h ago')).toBeInTheDocument();
             expect(screen.getByText('3d ago')).toBeInTheDocument();
@@ -534,7 +534,7 @@ describe('JobsDashboard', () => {
         mockFetch([jobWithRagArray]);
         const { default: JobsDashboard } = await importPage();
         const user = userEvent.setup();
-        render(<JobsDashboard />);
+        await act(async () => { render(<JobsDashboard />); });
 
         await waitFor(() => {
             expect(screen.getByText('Single Manuscript Transcription')).toBeInTheDocument();
@@ -561,7 +561,7 @@ describe('JobsDashboard', () => {
         };
         mockFetch([failedJob]);
         const { default: JobsDashboard } = await importPage();
-        render(<JobsDashboard />);
+        await act(async () => { render(<JobsDashboard />); });
         await waitFor(() => {
             expect(screen.getByText('failed')).toBeInTheDocument();
         });
@@ -574,7 +574,7 @@ describe('JobsDashboard', () => {
             json: () => Promise.resolve([]),
         } as Response);
         const { default: JobsDashboard } = await importPage();
-        render(<JobsDashboard />);
+        await act(async () => { render(<JobsDashboard />); });
         await waitFor(() => {
             expect(screen.getByText('PIPELINE JOBS')).toBeInTheDocument();
         });
@@ -585,7 +585,7 @@ describe('JobsDashboard', () => {
         const recentTime = new Date(Date.now() - 30 * 1000).toISOString().replace('Z', '');
         mockFetch([{ ...singleJob, id: 'j-noz', created_at: recentTime }]);
         const { default: JobsDashboard } = await importPage();
-        render(<JobsDashboard />);
+        await act(async () => { render(<JobsDashboard />); });
         await waitFor(() => {
             expect(screen.getByText('Just now')).toBeInTheDocument();
         });
@@ -603,7 +603,7 @@ describe('JobsDashboard', () => {
         mockFetch([failedNonBatch]);
         const { default: JobsDashboard } = await importPage();
         const user = userEvent.setup();
-        render(<JobsDashboard />);
+        await act(async () => { render(<JobsDashboard />); });
         await waitFor(() => {
             expect(screen.getByText('failed')).toBeInTheDocument();
         });

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import * as hooks from '@/lib/hooks';
 
@@ -57,7 +57,7 @@ describe('LibraryPage', () => {
 
     it('renders page title', async () => {
         const { default: LibraryPage } = await importPage();
-        render(<LibraryPage />);
+        await act(async () => { render(<LibraryPage />); });
         await waitFor(() => {
             expect(screen.getByText('KNOWLEDGE LIBRARY')).toBeInTheDocument();
         });
@@ -65,7 +65,7 @@ describe('LibraryPage', () => {
 
     it('loads and displays collections', async () => {
         const { default: LibraryPage } = await importPage();
-        render(<LibraryPage />);
+        await act(async () => { render(<LibraryPage />); });
         await waitFor(() => {
             expect(screen.getByText('Global Latin Texts')).toBeInTheDocument();
             expect(screen.getByText('My Private Research')).toBeInTheDocument();
@@ -74,7 +74,7 @@ describe('LibraryPage', () => {
 
     it('shows global badge for global collections', async () => {
         const { default: LibraryPage } = await importPage();
-        render(<LibraryPage />);
+        await act(async () => { render(<LibraryPage />); });
         await waitFor(() => {
             expect(screen.getByText('Global')).toBeInTheDocument();
         });
@@ -82,7 +82,7 @@ describe('LibraryPage', () => {
 
     it('shows private badge for private collections', async () => {
         const { default: LibraryPage } = await importPage();
-        render(<LibraryPage />);
+        await act(async () => { render(<LibraryPage />); });
         await waitFor(() => {
             expect(screen.getByText('Private')).toBeInTheDocument();
         });
@@ -90,7 +90,7 @@ describe('LibraryPage', () => {
 
     it('shows document count', async () => {
         const { default: LibraryPage } = await importPage();
-        render(<LibraryPage />);
+        await act(async () => { render(<LibraryPage />); });
         await waitFor(() => {
             expect(screen.getByText('42 Documents')).toBeInTheDocument();
             expect(screen.getByText('7 Documents')).toBeInTheDocument();
@@ -99,7 +99,7 @@ describe('LibraryPage', () => {
 
     it('shows description or fallback', async () => {
         const { default: LibraryPage } = await importPage();
-        render(<LibraryPage />);
+        await act(async () => { render(<LibraryPage />); });
         await waitFor(() => {
             expect(screen.getByText('Shared collection of Latin manuscripts')).toBeInTheDocument();
         });
@@ -108,7 +108,7 @@ describe('LibraryPage', () => {
     it('shows unauthenticated user sees login prompt', async () => {
         mockFetch({}, 401);
         const { default: LibraryPage } = await importPage();
-        render(<LibraryPage />);
+        await act(async () => { render(<LibraryPage />); });
         await waitFor(() => {
             expect(screen.getByText(/Please log in to manage your knowledge library/)).toBeInTheDocument();
             expect(screen.getByText('Log In Now')).toBeInTheDocument();
@@ -118,7 +118,7 @@ describe('LibraryPage', () => {
     it('shows generic error on fetch failure', async () => {
         vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Network failure'));
         const { default: LibraryPage } = await importPage();
-        render(<LibraryPage />);
+        await act(async () => { render(<LibraryPage />); });
         await waitFor(() => {
             expect(screen.getByText(/Network failure/)).toBeInTheDocument();
         });
@@ -127,7 +127,7 @@ describe('LibraryPage', () => {
     it('opens create modal and submits collection', async () => {
         const { default: LibraryPage } = await importPage();
         const user = userEvent.setup();
-        render(<LibraryPage />);
+        await act(async () => { render(<LibraryPage />); });
 
         // Wait for collections to load
         await waitFor(() => {
@@ -160,7 +160,7 @@ describe('LibraryPage', () => {
     it('closes modal on Cancel', async () => {
         const { default: LibraryPage } = await importPage();
         const user = userEvent.setup();
-        render(<LibraryPage />);
+        await act(async () => { render(<LibraryPage />); });
         await waitFor(() => {
             expect(screen.getByText('Global Latin Texts')).toBeInTheDocument();
         });
@@ -177,7 +177,7 @@ describe('LibraryPage', () => {
     it('toggles collection enabled state', async () => {
         const { default: LibraryPage } = await importPage();
         const user = userEvent.setup();
-        render(<LibraryPage />);
+        await act(async () => { render(<LibraryPage />); });
         await waitFor(() => {
             expect(screen.getByText('Global Latin Texts')).toBeInTheDocument();
         });
@@ -199,7 +199,7 @@ describe('LibraryPage', () => {
     it('shows "No description provided." for collection without description', async () => {
         mockFetch([{ ...mockCollections[1], description: null }]);
         const { default: LibraryPage } = await importPage();
-        render(<LibraryPage />);
+        await act(async () => { render(<LibraryPage />); });
         await waitFor(() => {
             expect(screen.getByText('No description provided.')).toBeInTheDocument();
         });
@@ -210,7 +210,7 @@ describe('LibraryPage', () => {
         // Use only private collections so delete button exists
         mockFetch([mockCollections[1]]);
         const { default: LibraryPage } = await importPage();
-        render(<LibraryPage />);
+        await act(async () => { render(<LibraryPage />); });
         await waitFor(() => {
             expect(screen.getByText('My Private Research')).toBeInTheDocument();
         });
@@ -232,7 +232,7 @@ describe('LibraryPage', () => {
         const { toast } = await import('sonner');
         mockFetch([mockCollections[1]]);
         const { default: LibraryPage } = await importPage();
-        render(<LibraryPage />);
+        await act(async () => { render(<LibraryPage />); });
         await waitFor(() => {
             expect(screen.getByText('My Private Research')).toBeInTheDocument();
         });
@@ -253,7 +253,7 @@ describe('LibraryPage', () => {
     it('shows toast error when toggle fetch fails', async () => {
         const { default: LibraryPage } = await importPage();
         const user = userEvent.setup();
-        render(<LibraryPage />);
+        await act(async () => { render(<LibraryPage />); });
         await waitFor(() => {
             expect(screen.getByText('Global Latin Texts')).toBeInTheDocument();
         });
@@ -279,7 +279,7 @@ describe('LibraryPage', () => {
             json: () => Promise.resolve({}),
         } as Response);
         const { default: LibraryPage } = await importPage();
-        render(<LibraryPage />);
+        await act(async () => { render(<LibraryPage />); });
         await waitFor(() => {
             expect(screen.getByText(/Failed to load collections/)).toBeInTheDocument();
         });
