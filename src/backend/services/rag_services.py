@@ -34,8 +34,8 @@ class EmbeddingService(EmbeddingInterface):
 
 
 class RAGService(RAGInterface):
-    OVERFETCH_LIMIT = 15
-    FINAL_LIMIT = 3
+    OVERFETCH_LIMIT = 50
+    FINAL_LIMIT = 10
 
     def __init__(self):
         self.reranking_service = RerankingService()
@@ -44,7 +44,7 @@ class RAGService(RAGInterface):
     def _get_db(self):
         global _db_instance
         if _db_instance is None:
-            _logger.info("Initializing global LanceDB connection to S3...")
+            _logger.info("Initializing LanceDB connection...")
             _db_instance = lancedb.connect(LANCEDB_PATH)
         return _db_instance
 
@@ -59,29 +59,42 @@ class RAGService(RAGInterface):
         """
         queries = [q for q in queries if q and q.strip()]
         if not queries:
+            _logger.warning("[RAG] No valid queries provided")
             return []
 
         # Embed all queries in one Modal call
-        all_vecs = await self.embedding_service.embed(queries)
-        if not all_vecs:
+        _logger.info("[RAG] Embedding %d queries...", len(queries))
+        try:
+            all_vecs = await self.embedding_service.embed(queries)
+        except Exception as e:
+            _logger.error("[RAG] Embedding failed: %s", e)
             return []
+        if not all_vecs:
+            _logger.warning("[RAG] Embedding returned empty vectors")
+            return []
+        _logger.info("[RAG] Got %d vectors (dim=%d)", len(all_vecs), len(all_vecs[0]) if all_vecs else 0)
 
         tables = self._get_tables_to_search(collection_names)
+        _logger.info("[RAG] Tables to search: %s (collection_names=%s)", tables, collection_names)
         if not tables:
+            _logger.warning("[RAG] No tables to search")
             return []
 
         # Use cached LanceDB connection
         db = self._get_db()
         existing_tables = set(db.table_names())
+        _logger.info("[RAG] Existing LanceDB tables: %s", existing_tables)
 
         all_results = []
         for query_vec in all_vecs:
             for table_name in tables:
                 if table_name not in existing_tables:
+                    _logger.warning("[RAG] Table '%s' not found in LanceDB", table_name)
                     continue
                 try:
                     table = db.open_table(table_name)
                     rows = table.search(query_vec).limit(self.OVERFETCH_LIMIT).to_list()
+                    _logger.info("[RAG] Table '%s': found %d rows", table_name, len(rows))
                     for row in rows:
                         all_results.append(
                             {
@@ -99,7 +112,7 @@ class RAGService(RAGInterface):
         for r in all_results:
             key = r["text"]
             if key not in seen or r["distance"] < seen[key]["distance"]:
-                seen[key] = r
+                    seen[key] = r
         deduped = list(seen.values())
 
         if not deduped:
@@ -108,16 +121,7 @@ class RAGService(RAGInterface):
         # Re-rank using primary query (first query = OCR text)
         reranked = await self.reranking_service.rerank(queries[0], deduped)
 
-        # Keep top N per table type for diversity
-        dict_results = []
-        text_results = []
-        for r in reranked:
-            if r["table"] == "latin_dictionary" and len(dict_results) < self.FINAL_LIMIT:
-                dict_results.append(r)
-            elif len(text_results) < self.FINAL_LIMIT:
-                text_results.append(r)
-
-        return dict_results + text_results
+        return reranked[:self.FINAL_LIMIT]
 
 
 def get_rag_service(model_id: str) -> RAGInterface:
