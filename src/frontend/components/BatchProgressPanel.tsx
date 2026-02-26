@@ -2,25 +2,8 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Job, API_URL } from "@/lib/types";
+import { Job, API_URL, Translation } from "@/lib/types";
 import TranslationModal from "@/components/TranslationModal";
-
-interface Translation {
-    id: number;
-    image_name: string | null;
-    image_path: string | null;
-    ocr_model: string | null;
-    correction_model: string | null;
-    llm_model: string | null;
-    ocr_text: string | null;
-    corrected_text: string | null;
-    rag_context: string[];
-    llm_response: string | null;
-    prompt: string | null;
-    final_prompt: string | null;
-    note: string | null;
-    created_at: string;
-}
 
 interface BatchProgressPanelProps {
     job: Job;

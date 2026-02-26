@@ -4,30 +4,10 @@ import { useState, useEffect, useCallback } from "react";
 import { toast } from "sonner";
 import ManuscriptCard from "@/components/ManuscriptCard";
 import TranslationModal from "@/components/TranslationModal";
-import { API_URL } from "@/lib/types";
+import { API_URL, Translation } from "@/lib/types";
 import PageHeader from "@/components/PageHeader";
 import UserMenu from "@/components/UserMenu";
 import { useUser } from "@/lib/hooks";
-
-interface Translation {
-    id: number;
-    image_name: string | null;
-    image_path: string | null;
-    ocr_model: string | null;
-    correction_model: string | null;
-    rag_model: string | null;
-    llm_model: string | null;
-    ocr_text: string | null;
-    corrected_text: string | null;
-    rag_context: string[];
-    llm_response: string | null;
-    prompt: string | null;
-    final_prompt: string | null;
-    note: string | null;
-    created_at: string;
-    is_shared: boolean;
-    share_id: string | null;
-}
 
 interface TranslationsResponse {
     translations: Translation[];

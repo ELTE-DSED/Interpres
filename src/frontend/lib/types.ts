@@ -103,4 +103,24 @@ export interface Collection {
     created_at: string | null;
 }
 
+export interface Translation {
+    id: number;
+    image_name: string | null;
+    image_path: string | null;
+    ocr_model: string | null;
+    correction_model: string | null;
+    rag_model: string | null;
+    llm_model: string | null;
+    ocr_text: string | null;
+    corrected_text: string | null;
+    rag_context: string[];
+    llm_response: string | null;
+    prompt: string | null;
+    final_prompt: string | null;
+    note: string | null;
+    created_at: string;
+    is_shared?: boolean;
+    share_id?: string | null;
+}
+
 export const API_URL = process.env.NEXT_PUBLIC_API_URL;
