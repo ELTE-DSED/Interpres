@@ -19,12 +19,20 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v5
         with:
-          fetch-depth: 0        # Needed if using diff scanning
+          fetch-depth: 0 # Needed if using diff scanning
 
       - name: Run React Doctor
+        id: doctor
         uses: millionco/react-doctor@main
         with:
           directory: "./src/frontend"
           verbose: true
-          diff: main           # Compare changed files vs main
+          diff: main
+          fail-on: none
           github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Require 85% Health Score
+        if: ${{ steps.doctor.outputs.score < 85 }}
+        run: |
+          echo "Health score (${{ steps.doctor.outputs.score }}) is below minimum required 85 ($<85)"
+          exit 1
