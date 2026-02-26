@@ -125,10 +125,11 @@ def test_rag_interface_tables():
     rag = ConcreteRAG()
 
     # None fallback to default tables
-    assert rag._get_tables_to_search(None) == ["latin_dictionary", "latin_texts"]
+    assert set(rag._get_tables_to_search(None)) == {"latin_dictionary", "latin_texts"}
 
-    # Explicit override provided
-    assert rag._get_tables_to_search(["custom"]) == ["custom"]
+    # Explicit override provided (now additive)
+    res = rag._get_tables_to_search(["custom"])
+    assert set(res) == {"latin_dictionary", "latin_texts", "custom"}
 
 
 @patch("src.backend.services.interfaces.asyncio.wait_for")
