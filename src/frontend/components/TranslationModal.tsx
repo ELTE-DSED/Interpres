@@ -3,25 +3,7 @@
 import { useEffect, useCallback } from "react";
 import ReactMarkdown from "react-markdown";
 import Link from "next/link";
-import { API_URL } from "@/lib/types";
-
-export interface Translation {
-    id: number;
-    image_name: string | null;
-    image_path: string | null;
-    ocr_model: string | null;
-    correction_model: string | null;
-    rag_model: string | null;
-    llm_model: string | null;
-    ocr_text: string | null;
-    corrected_text: string | null;
-    rag_context: string[];
-    llm_response: string | null;
-    prompt: string | null;
-    final_prompt: string | null;
-    note: string | null;
-    created_at: string;
-}
+import { API_URL, Translation } from "@/lib/types";
 
 export interface TranslationModalProps {
     translation: Translation | null;
