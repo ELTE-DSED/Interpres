@@ -47,6 +47,8 @@ export function TranslationView({ translation, onClose, isModal = false }: Trans
         <div
             className={`relative w-full max-w-6xl overflow-hidden rounded-2xl bg-gradient-to-br from-[#2a2015] to-[#1a1510] border border-[var(--gold)]/30 ${isModal ? 'max-h-[90vh] shadow-2xl' : 'shadow-lg mt-8'}`}
             onClick={isModal ? (e) => e.stopPropagation() : undefined}
+            role={isModal ? "dialog" : "article"}
+            aria-label={isModal ? "Translation View" : undefined}
         >
             {/* Header */}
             <div className="flex flex-col md:flex-row md:items-center justify-between p-6 border-b border-[var(--border-ornate)] gap-4">
@@ -176,7 +178,7 @@ export function TranslationView({ translation, onClose, isModal = false }: Trans
                             </summary>
                             <div className="mt-4 space-y-3">
                                 {translation.rag_context.map((ctx, idx) => (
-                                    <div key={idx} className="p-4 rounded-lg border shadow-inner prose prose-sm prose-invert max-w-none" style={{ background: 'rgba(26, 21, 16, 0.4)', borderColor: 'rgba(201, 162, 39, 0.2)', color: '#d4c5a9', fontFamily: "var(--font-cormorant), serif" }}>
+                                    <div key={`rag-ctx-${idx}-${ctx.substring(0, 20)}`} className="p-4 rounded-lg border shadow-inner prose prose-sm prose-invert max-w-none" style={{ background: 'rgba(26, 21, 16, 0.4)', borderColor: 'rgba(201, 162, 39, 0.2)', color: '#d4c5a9', fontFamily: "var(--font-cormorant), serif" }}>
                                         <ReactMarkdown>{ctx}</ReactMarkdown>
                                     </div>
                                 ))}

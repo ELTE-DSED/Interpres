@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import { useUser } from "@/lib/hooks";
 
 export default function UserMenu() {
@@ -41,12 +42,13 @@ export default function UserMenu() {
                 }}
             >
                 {user.picture ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
+                    <Image
                         src={user.picture}
                         alt={user.name || "User"}
-                        className="w-8 h-8 rounded-full"
-                        style={{ border: '2px solid rgba(201, 162, 39, 0.5)' }}
+                        width={32}
+                        height={32}
+                        className="rounded-full"
+                        style={{ border: '2px solid rgba(201, 162, 39, 0.5)', width: '32px', height: '32px' }}
                     />
                 ) : (
                     <div

@@ -57,9 +57,9 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
 
     return (
         <div className="mb-5">
-            <label className="flex items-center gap-2 mb-3 text-sm font-medium" style={{ fontFamily: 'Cinzel, serif', color: '#c9a227' }}>
+            <span className="flex items-center gap-2 mb-3 text-sm font-medium" style={{ fontFamily: 'Cinzel, serif', color: '#c9a227' }}>
                 <span>📜</span> Batch Upload Manuscripts
-            </label>
+            </span>
 
             {/* Drag & Drop / Click Upload Area */}
             <label
@@ -130,13 +130,13 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
             {/* File List for Batch Mode */}
             {files && files.length > 0 && (
                 <div className="mt-3 flex flex-wrap gap-2">
-                    {files.map((f, i) => (
-                        <div key={i} className="px-2 py-1 rounded text-xs bg-amber-900/40 text-amber-200 border border-amber-700/50 flex items-center gap-2">
+                    {files.map((f) => (
+                        <div key={f.name + f.size} className="px-2 py-1 rounded text-xs bg-amber-900/40 text-amber-200 border border-amber-700/50 flex items-center gap-2">
                             {f.name}
                             {!disabled && (
                                 <button onClick={(e) => {
                                     e.preventDefault();
-                                    if (setFiles) setFiles(files.filter((_, idx) => idx !== i));
+                                    if (setFiles) setFiles(files.filter((file) => file !== f));
                                 }} className="hover:text-amber-100">×</button>
                             )}
                         </div>

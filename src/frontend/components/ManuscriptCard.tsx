@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useState } from "react";
 import { toast } from "sonner";
 import { API_URL } from "@/lib/types";
@@ -71,17 +72,27 @@ export default function ManuscriptCard({
             onMouseEnter={() => setIsHovered(true)}
             onMouseLeave={() => setIsHovered(false)}
             onClick={() => onExpand(id)}
+            onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onExpand(id);
+                }
+            }}
+            role="button"
+            tabIndex={0}
+            aria-label={`View manuscript ${imageName || "Untitled"}`}
         >
             {/* Image thumbnail with sepia overlay */}
             <div className="relative h-40 overflow-hidden">
                 {imagePath ? (
                     <>
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
+                        <Image
                             src={`${API_URL}/uploads/${imagePath}`}
                             alt={imageName || "Manuscript"}
-                            className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
+                            fill
+                            className="object-cover transition-transform duration-500 group-hover:scale-110"
                             style={{ filter: "sepia(20%)" }}
+                            sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
                         />
                         {/* Gradient overlay */}
                         <div className="absolute inset-0 bg-gradient-to-t from-[#1a1510] via-transparent to-transparent" />

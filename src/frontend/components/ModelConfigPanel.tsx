@@ -107,8 +107,9 @@ export default function ModelConfigPanel({
                             </span>
                             <div className="space-y-2">
                                 {collections.map(c => (
-                                    <label key={c.id} className={`flex items-start gap-2 text-sm ${loading ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer hover:text-[var(--gold)]'} transition-colors`} style={{ color: selectedCollections.includes(c.id) ? '#f5f0e6' : '#a39b8b' }}>
+                                    <label key={c.id} htmlFor={`col-${c.id}`} className={`flex items-start gap-2 text-sm ${loading ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer hover:text-[var(--gold)]'} transition-colors`} style={{ color: selectedCollections.includes(c.id) ? '#f5f0e6' : '#a39b8b' }}>
                                         <input
+                                            id={`col-${c.id}`}
                                             type="checkbox"
                                             className="mt-1"
                                             style={{ accentColor: '#c9a227' }}

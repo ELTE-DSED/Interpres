@@ -150,7 +150,7 @@ export default function BatchProgressPanel({ job, files, onReset }: BatchProgres
                 <div className="space-y-2 max-h-80 overflow-y-auto pr-2 scrollbar-thin scrollbar-thumb-[var(--gold)]/30">
                     {fileStatuses.map((file, idx) => (
                         <div
-                            key={idx}
+                            key={file.filename}
                             className={`
                             flex items-center justify-between p-3 rounded-lg border transition-all
                             ${file.status === "completed"

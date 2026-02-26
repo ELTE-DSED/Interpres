@@ -193,7 +193,7 @@ function OutputDisplay({ output }: { output?: string | string[] }) {
         return (
             <ul className="space-y-2">
                 {output.map((item, i) => (
-                    <li key={`${i}-${item.slice(0, 20)}`} className="flex items-start gap-2 text-sm" style={{ color: '#d4c5a9', fontFamily: 'var(--font-manuscript)' }}>
+                    <li key={`stage-item-${i}-${item.substring(0, 16)}`} className="flex items-start gap-2 text-sm" style={{ color: '#d4c5a9', fontFamily: 'var(--font-manuscript)' }}>
                         <span style={{ color: '#c9a227' }}>❧</span>
                         <span>{item}</span>
                     </li>
