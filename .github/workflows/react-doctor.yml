@@ -12,6 +12,11 @@ on:
       - "src/frontend/**"
       - ".github/workflows/react-doctor.yml"
 
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
 jobs:
   react-doctor:
     runs-on: ubuntu-latest
