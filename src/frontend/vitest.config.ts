@@ -12,6 +12,10 @@ export default defineConfig({
             NEXT_PUBLIC_API_URL: 'http://localhost:8000',
         },
     },
+    define: {
+        'global.IS_REACT_ACT_ENVIRONMENT': true,
+        'globalThis.IS_REACT_ACT_ENVIRONMENT': true,
+    },
     resolve: {
         alias: {
             '@': path.resolve(__dirname, '.'),
