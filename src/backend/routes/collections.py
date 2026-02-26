@@ -80,8 +80,11 @@ async def embed_document_background(document_id: str, file_path: str):
         if not text or not text.strip():
             logger.warning(f"Document {document_id} has no extractable text")
             update_document_status(
-                document_id, "failed", chunk_ids=[], chunk_count=0, 
-                error_message="No extractable text found. If this is a scanned PDF, please convert it to text first."
+                document_id,
+                "failed",
+                chunk_ids=[],
+                chunk_count=0,
+                error_message="No extractable text found. If this is a scanned PDF, please convert it to text first.",
             )
             return
 
@@ -89,8 +92,11 @@ async def embed_document_background(document_id: str, file_path: str):
         chunks = chunk_text(text, chunk_size=500, overlap=100)
         if not chunks:
             update_document_status(
-                document_id, "failed", chunk_ids=[], chunk_count=0,
-                error_message="Text was extracted but could not be split into chunks."
+                document_id,
+                "failed",
+                chunk_ids=[],
+                chunk_count=0,
+                error_message="Text was extracted but could not be split into chunks.",
             )
             return
 

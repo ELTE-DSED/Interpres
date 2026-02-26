@@ -10,10 +10,9 @@ Vectors are stored locally in LanceDB.
 
 import asyncio
 
+import lancedb
 import modal
 import pandas as pd
-
-import lancedb
 
 APP_NAME = "interpres-backend"
 LANCEDB_PATH = "../../lancedb_data"

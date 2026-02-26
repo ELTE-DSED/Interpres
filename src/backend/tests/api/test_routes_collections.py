@@ -289,7 +289,9 @@ def test_collections_crud_edge_cases(client, db_session):
     res_unicode = client.post("/api/collections/", json={"name": "Dèault Test!"})
     assert res_unicode.status_code == 200
     # The internal collection_key should have 'dault' instead of 'dèault'
-    collection_obj = db_session.query(VectorCollection).filter(VectorCollection.id == UUID(res_unicode.json()["id"])).first()
+    collection_obj = (
+        db_session.query(VectorCollection).filter(VectorCollection.id == UUID(res_unicode.json()["id"])).first()
+    )
     assert "dault" in collection_obj.collection_key
     assert "è" not in collection_obj.collection_key
     assert "!" not in collection_obj.collection_key
@@ -381,8 +383,11 @@ async def test_embed_document_background_edge_cases(db_session, tmp_path):
         await embed_document_background(str(doc_id), "mock.txt")
         # Now asserts 'failed' instead of 'complete'
         mock_update_status.assert_any_call(
-            str(doc_id), "failed", chunk_ids=[], chunk_count=0,
-            error_message="No extractable text found. If this is a scanned PDF, please convert it to text first."
+            str(doc_id),
+            "failed",
+            chunk_ids=[],
+            chunk_count=0,
+            error_message="No extractable text found. If this is a scanned PDF, please convert it to text first.",
         )
 
     # Valid doc, text extracted, but exception during embed -> failed status
