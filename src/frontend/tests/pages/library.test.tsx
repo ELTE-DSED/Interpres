@@ -46,7 +46,7 @@ describe('LibraryPage', () => {
     beforeEach(() => {
         vi.restoreAllMocks();
         vi.mocked(hooks.useUser).mockReturnValue({
-            user: { email: 'test@example.com', name: 'Test User', picture: undefined },
+            user: { id: 'u1', email: 'test@example.com', name: 'Test User', picture: undefined, api_keys: {} },
             authLoading: false,
             isAuthenticated: true,
             handleLogin: vi.fn(),
@@ -88,11 +88,11 @@ describe('LibraryPage', () => {
         });
     });
 
-    it('shows document count', async () => {
+    it('shows document count only for private collections', async () => {
         const { default: LibraryPage } = await importPage();
         await act(async () => { render(<LibraryPage />); });
         await waitFor(() => {
-            expect(screen.getByText('42 Documents')).toBeInTheDocument();
+            expect(screen.queryByText('42 Documents')).not.toBeInTheDocument();
             expect(screen.getByText('7 Documents')).toBeInTheDocument();
         });
     });

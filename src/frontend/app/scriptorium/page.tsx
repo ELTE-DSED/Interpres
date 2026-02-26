@@ -803,11 +803,11 @@ export default function Home() {
 
                 {/* Translator Note */}
                 {(partialResults.note || result?.note) && (
-                  <div className="mt-4 p-4 rounded-lg bg-[var(--deep-brown)] border border-[var(--gold)]/20 shadow-inner">
-                    <h4 className="text-sm text-[var(--gold)]/80 mb-2 flex items-center gap-2" style={{ fontFamily: "var(--font-cinzel), serif" }}>
+                  <div className="mt-4 p-5 rounded-lg bg-[var(--deep-brown)] border border-[var(--gold)]/20 shadow-inner">
+                    <h4 className="text-sm text-[var(--gold)] mb-3 flex items-center gap-2" style={{ fontFamily: "var(--font-cinzel), serif" }}>
                       <span>💡</span> Translator&apos;s Note
                     </h4>
-                    <div className="text-sm text-[var(--parchment-dark)] italic" style={{ fontFamily: "var(--font-cormorant), serif" }}>
+                    <div className="text-sm italic leading-relaxed" style={{ color: '#d4c5a9', fontFamily: "var(--font-cormorant), serif", fontSize: '15px' }}>
                       <ReactMarkdown>
                         {(partialResults.note || result?.note)!}
                       </ReactMarkdown>
@@ -825,7 +825,7 @@ export default function Home() {
                     <h3 className="text-lg font-semibold mb-3 flex items-center gap-2" style={{ fontFamily: 'Cinzel, serif', color: '#c9a227' }}>
                       <span>📋</span> Final Prompt (with RAG Context)
                     </h3>
-                    <div className="prose prose-sm max-w-none text-[var(--parchment-dark)]" style={{ fontFamily: 'Cormorant Garamond, serif' }}>
+                    <div className="prose prose-sm prose-invert max-w-none leading-relaxed" style={{ color: '#d4c5a9', fontFamily: 'Cormorant Garamond, serif', fontSize: '15px' }}>
                       <ReactMarkdown>{finalPrompt}</ReactMarkdown>
                     </div>
                   </div>

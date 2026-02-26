@@ -248,47 +248,53 @@ export default function CollectionDetailPage() {
                 )}
             </div>
 
-            {/* Documents List */}
-            <div className="bg-[#1a1510]/50 rounded-xl border border-[var(--border-ornate)] overflow-hidden">
-                <table className="w-full text-left">
-                    <thead className="bg-[#0d0a07] text-[var(--parchment-dark)] text-sm uppercase tracking-wider border-b border-[var(--border-ornate)]">
-                        <tr>
-                            <th className="p-4 font-medium">Document Name</th>
-                            <th className="p-4 font-medium">Type</th>
-                            <th className="p-4 font-medium">Status</th>
-                            <th className="p-4 font-medium">Chunks</th>
-                            <th className="p-4 font-medium">Date</th>
-                            {collection.scope !== "global" && <th className="p-4 font-medium text-right">Actions</th>}
-                        </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[var(--border-ornate)]">
-                        {documents.length === 0 ? (
+            {/* Documents List - only for private collections */}
+            {collection.scope === "global" ? (
+                <div className="p-8 rounded-xl border border-[var(--border-ornate)] bg-[#1a1510]/50 text-center">
+                    <p className="text-[var(--parchment-mid)] text-sm italic" style={{ fontFamily: "var(--font-cormorant), serif" }}>
+                        This is a built-in collection managed by the system. Its data is stored in the vector database and cannot be modified.
+                    </p>
+                </div>
+            ) : (
+                <div className="bg-[#1a1510]/50 rounded-xl border border-[var(--border-ornate)] overflow-hidden">
+                    <table className="w-full text-left">
+                        <thead className="bg-[#0d0a07] text-[var(--parchment-dark)] text-sm uppercase tracking-wider border-b border-[var(--border-ornate)]">
                             <tr>
-                                <td colSpan={6} className="p-8 text-center text-[var(--parchment-dark)]">
-                                    No documents found in this collection.
-                                </td>
+                                <th className="p-4 font-medium">Document Name</th>
+                                <th className="p-4 font-medium">Type</th>
+                                <th className="p-4 font-medium">Status</th>
+                                <th className="p-4 font-medium">Chunks</th>
+                                <th className="p-4 font-medium">Date</th>
+                                <th className="p-4 font-medium text-right">Actions</th>
                             </tr>
-                        ) : (
-                            documents.map(doc => (
-                                <tr key={doc.id} className="hover:bg-[var(--deep-brown)]/30 transition-colors group">
-                                    <td className="p-4 text-[var(--parchment)] font-medium">
-                                        <div className="flex items-center gap-2">
-                                            <svg className="w-4 h-4 text-[var(--gold)]/70" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                                            </svg>
-                                            {doc.filename}
-                                        </div>
-                                        {doc.error_message && (
-                                            <p className="text-[10px] text-red-400 mt-1">{doc.error_message}</p>
-                                        )}
+                        </thead>
+                        <tbody className="divide-y divide-[var(--border-ornate)]">
+                            {documents.length === 0 ? (
+                                <tr>
+                                    <td colSpan={6} className="p-8 text-center text-[var(--parchment-dark)]">
+                                        No documents found in this collection.
                                     </td>
-                                    <td className="p-4 text-[var(--parchment-dark)] uppercase text-xs">{doc.file_type}</td>
-                                    <td className="p-4">
-                                        <StatusBadge status={doc.status} />
-                                    </td>
-                                    <td className="p-4 text-[var(--parchment-dark)]">{doc.chunk_count > 0 ? doc.chunk_count : "-"}</td>
-                                    <td className="p-4 text-[var(--parchment-dark)] text-sm">{new Date(doc.created_at).toLocaleDateString()}</td>
-                                    {collection.scope !== "global" && (
+                                </tr>
+                            ) : (
+                                documents.map(doc => (
+                                    <tr key={doc.id} className="hover:bg-[var(--deep-brown)]/30 transition-colors group">
+                                        <td className="p-4 text-[var(--parchment)] font-medium">
+                                            <div className="flex items-center gap-2">
+                                                <svg className="w-4 h-4 text-[var(--gold)]/70" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                                                </svg>
+                                                {doc.filename}
+                                            </div>
+                                            {doc.error_message && (
+                                                <p className="text-[10px] text-red-400 mt-1">{doc.error_message}</p>
+                                            )}
+                                        </td>
+                                        <td className="p-4 text-[var(--parchment-dark)] uppercase text-xs">{doc.file_type}</td>
+                                        <td className="p-4">
+                                            <StatusBadge status={doc.status} />
+                                        </td>
+                                        <td className="p-4 text-[var(--parchment-dark)]">{doc.chunk_count > 0 ? doc.chunk_count : "-"}</td>
+                                        <td className="p-4 text-[var(--parchment-dark)] text-sm">{new Date(doc.created_at).toLocaleDateString()}</td>
                                         <td className="p-4 text-right">
                                             <button
                                                 onClick={() => handleDeleteDoc(doc.id)}
@@ -300,20 +306,20 @@ export default function CollectionDetailPage() {
                                                 </svg>
                                             </button>
                                         </td>
-                                    )}
-                                </tr>
-                            ))
-                        )}
-                    </tbody>
-                </table>
-            </div>
+                                    </tr>
+                                ))
+                            )}
+                        </tbody>
+                    </table>
+                </div>
+            )}
         </div>
     );
 }
 
 function StatusBadge({ status }: { status: string }) {
     if (status === "complete") {
-        return <span className="inline-flex items-center px-2 py-0.5 rounded textxs font-medium bg-green-900/30 text-green-400 border border-green-800/30">Ready</span>;
+        return <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-900/30 text-green-400 border border-green-800/30">Ready</span>;
     }
     if (status === "processing") {
         return <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-900/30 text-blue-400 border border-blue-800/30 animate-pulse">Processing</span>;

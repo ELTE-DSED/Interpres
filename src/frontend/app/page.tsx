@@ -108,7 +108,7 @@ export default function LandingPage() {
           </p>
 
           <p
-            className="text-lg text-[#8b7355] max-w-2xl mx-auto mb-12"
+            className="text-lg text-[var(--parchment-mid)] max-w-2xl mx-auto mb-12"
             style={{ fontFamily: "'Cormorant Garamond', serif" }}
           >
             AI-powered transcription and translation of medieval Latin manuscripts.
@@ -154,7 +154,7 @@ export default function LandingPage() {
             >
               Powerful Features
             </h2>
-            <p className="text-[#8b7355] text-lg" style={{ fontFamily: "'Cormorant Garamond', serif" }}>
+            <p className="text-[var(--parchment-mid)] text-lg" style={{ fontFamily: "'Cormorant Garamond', serif" }}>
               Everything you need to decipher medieval manuscripts
             </p>
           </div>
@@ -231,7 +231,7 @@ export default function LandingPage() {
                 <h3 className="text-xl text-[#c9a227] mb-2" style={{ fontFamily: "'Cinzel', serif" }}>
                   {feature.title}
                 </h3>
-                <p className="text-[#8b7355]" style={{ fontFamily: "'Cormorant Garamond', serif" }}>
+                <p className="text-[var(--parchment-mid)]" style={{ fontFamily: "'Cormorant Garamond', serif" }}>
                   {feature.description}
                 </p>
               </div>
@@ -257,7 +257,7 @@ export default function LandingPage() {
             >
               How It Works
             </h2>
-            <p className="text-[#8b7355] text-lg" style={{ fontFamily: "'Cormorant Garamond', serif" }}>
+            <p className="text-[var(--parchment-mid)] text-lg" style={{ fontFamily: "'Cormorant Garamond', serif" }}>
               From manuscript image to translated text in three simple steps
             </p>
           </div>
@@ -294,7 +294,7 @@ export default function LandingPage() {
                 <h3 className="text-2xl text-[#c9a227] mb-3" style={{ fontFamily: "'Cinzel', serif" }}>
                   {item.title}
                 </h3>
-                <p className="text-[#8b7355]" style={{ fontFamily: "'Cormorant Garamond', serif" }}>
+                <p className="text-[var(--parchment-mid)]" style={{ fontFamily: "'Cormorant Garamond', serif" }}>
                   {item.description}
                 </p>
               </div>
@@ -320,7 +320,7 @@ export default function LandingPage() {
               Ready to Decode History?
             </h2>
             <p
-              className="text-lg text-[#8b7355] mb-8 max-w-xl mx-auto"
+              className="text-lg text-[var(--parchment-mid)] mb-8 max-w-xl mx-auto"
               style={{ fontFamily: "'Cormorant Garamond', serif" }}
             >
               Join researchers and historians using Interpres to unlock the secrets of medieval manuscripts.
@@ -357,7 +357,7 @@ export default function LandingPage() {
             </span>
           </div>
 
-          <p className="text-[#8b7355] text-sm" style={{ fontFamily: "'Cormorant Garamond', serif" }}>
+          <p className="text-[var(--parchment-mid)] text-sm" style={{ fontFamily: "'Cormorant Garamond', serif" }}>
             © Anno Domini MMXXVI Interpres. BSc Thesis Project.
           </p>
 
