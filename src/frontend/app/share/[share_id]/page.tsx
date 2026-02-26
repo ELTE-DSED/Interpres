@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { TranslationView, Translation } from "@/components/TranslationModal";
+import { TranslationView } from "@/components/TranslationModal";
+import { Translation } from "@/lib/types";
 
 export const metadata: Metadata = {
     title: "Shared Translation — Interpres",
