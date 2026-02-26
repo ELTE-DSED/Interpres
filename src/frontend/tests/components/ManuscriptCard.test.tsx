@@ -12,6 +12,8 @@ describe('ManuscriptCard', () => {
         imageName: 'ancient_scroll.jpg',
         imagePath: 'images/ancient_scroll.jpg',
         ocrModel: 'paddleocr',
+        correctionModel: null as string | null,
+        ragModel: null as string | null,
         llmModel: 'gemini',
         llmResponse: 'This is a translated text from the medieval manuscript. It contains important historical information.',
         createdAt: '2024-01-15T10:30:00Z',
@@ -73,32 +75,31 @@ describe('ManuscriptCard', () => {
 
     it('shows model badge with correct color for gemini', () => {
         render(<ManuscriptCard {...defaultProps} llmModel="gemini-flash" />);
-        const badge = screen.getByText('gemini-flash');
-        expect(badge.className).toContain('from-blue');
+        const badge = screen.getByText(/gemini-flash/);
+        expect(badge.className).toContain('from-[#722f37]');
     });
 
     it('shows model badge with correct color for openai/gpt', () => {
         render(<ManuscriptCard {...defaultProps} llmModel="gpt-4" />);
-        const badge = screen.getByText('gpt-4');
-        expect(badge.className).toContain('from-green');
+        const badge = screen.getByText(/gpt-4/);
+        expect(badge.className).toContain('from-emerald');
     });
 
-    it('shows model badge with correct color for paddle', () => {
-        render(<ManuscriptCard {...defaultProps} llmModel="paddleocr" />);
-        const badge = screen.getByText('paddleocr');
+    it('shows model badge with correct color for paddle as llm', () => {
+        render(<ManuscriptCard {...defaultProps} ocrModel={null} llmModel="paddleocr" />);
+        const badge = screen.getByText(/paddleocr/);
         expect(badge.className).toContain('from-orange');
     });
 
     it('shows default badge color for unknown model', () => {
         render(<ManuscriptCard {...defaultProps} llmModel="custom-model" />);
-        const badge = screen.getByText('custom-model');
+        const badge = screen.getByText(/custom-model/);
         expect(badge.className).toContain('bg-[var(--deep-brown)]');
     });
 
-    it('does not show model badge when llmModel is null', () => {
+    it('does not show llm model badge when llmModel is null', () => {
         render(<ManuscriptCard {...defaultProps} llmModel={null} />);
-        // No badge should be rendered
-        expect(screen.queryByText('gemini')).not.toBeInTheDocument();
+        expect(screen.queryByText(/LLM:/)).not.toBeInTheDocument();
     });
 
     it('shows sharing toggle when onToggleShare is provided', () => {

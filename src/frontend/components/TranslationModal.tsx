@@ -11,6 +11,7 @@ export interface Translation {
     image_path: string | null;
     ocr_model: string | null;
     correction_model: string | null;
+    rag_model: string | null;
     llm_model: string | null;
     ocr_text: string | null;
     corrected_text: string | null;
@@ -69,13 +70,18 @@ export function TranslationView({ translation, onClose, isModal = false }: Trans
                         </span>
                     )}
                     {translation.correction_model && translation.correction_model !== "skip" && (
-                        <span className="px-3 py-1 text-[10px] uppercase font-bold tracking-wider rounded-full bg-emerald-950/50 text-emerald-200 border border-emerald-500/30" title="Correction Model">
+                        <span className="px-3 py-1 text-[10px] uppercase font-bold tracking-wider rounded-full bg-teal-950/50 text-teal-200 border border-teal-500/30" title="Correction Model">
                             Fix: {translation.correction_model}
                         </span>
                     )}
+                    {translation.rag_model && translation.rag_model !== "skip" && (
+                        <span className="px-3 py-1 text-[10px] uppercase font-bold tracking-wider rounded-full bg-sky-950/50 text-sky-200 border border-sky-500/30" title="RAG Model">
+                            RAG: {translation.rag_model}
+                        </span>
+                    )}
                     {translation.llm_model && (
-                        <span className="px-3 py-1 text-sm rounded-full bg-gradient-to-r from-blue-600/80 to-purple-600/80 text-white shadow-lg shadow-purple-500/20" title="LLM Model">
-                            {translation.llm_model}
+                        <span className="px-3 py-1 text-[10px] uppercase font-bold tracking-wider rounded-full bg-gradient-to-r from-[#722f37]/90 to-[#8b3a42]/90 text-white border border-[#c9a227]/40" title="LLM Model">
+                            LLM: {translation.llm_model}
                         </span>
                     )}
                     {isModal && onClose && (
@@ -127,6 +133,23 @@ export function TranslationView({ translation, onClose, isModal = false }: Trans
                                 }}
                             >
                                 <pre className="whitespace-pre-wrap">{translation.ocr_text}</pre>
+                            </div>
+                        </details>
+                    )}
+                    {/* Corrected Text (collapsed by default) */}
+                    {translation.corrected_text && (
+                        <details className="mt-4">
+                            <summary className="cursor-pointer text-[var(--gold)] text-sm hover:text-[var(--gold-light)]" style={{ fontFamily: "var(--font-cinzel), serif" }}>
+                                Corrected Text
+                            </summary>
+                            <div
+                                className="mt-2 p-3 rounded-lg bg-[var(--ink)]/50 text-[var(--parchment)] text-sm overflow-y-auto border border-emerald-500/20"
+                                style={{
+                                    fontFamily: "var(--font-manuscript), serif",
+                                    maxHeight: "300px"
+                                }}
+                            >
+                                <pre className="whitespace-pre-wrap">{translation.corrected_text}</pre>
                             </div>
                         </details>
                     )}

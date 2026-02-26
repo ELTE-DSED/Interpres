@@ -55,7 +55,10 @@ export default function RootLayout({
               border: '1px solid #c9a227',
               color: '#f5f0e6',
               fontFamily: 'var(--font-cormorant)',
+              fontSize: '15px',
+              padding: '16px 20px',
             },
+            descriptionClassName: 'toast-description',
             className: 'medieval-toast'
           }}
         />

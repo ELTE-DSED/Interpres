@@ -10,6 +10,8 @@ interface ManuscriptCardProps {
     imageName: string | null;
     imagePath: string | null;
     ocrModel: string | null;
+    correctionModel: string | null;
+    ragModel: string | null;
     llmModel: string | null;
     llmResponse: string | null;
     createdAt: string;
@@ -25,6 +27,9 @@ export default function ManuscriptCard({
     id,
     imageName,
     imagePath,
+    ocrModel,
+    correctionModel,
+    ragModel,
     llmModel,
     llmResponse,
     createdAt,
@@ -54,10 +59,10 @@ export default function ManuscriptCard({
 
     const getModelBadgeColor = (model: string | null) => {
         if (!model) return "bg-[var(--deep-brown)]";
-        if (model.toLowerCase().includes("gemini")) return "bg-gradient-to-r from-blue-600/80 to-purple-600/80";
-        if (model.toLowerCase().includes("openai") || model.toLowerCase().includes("gpt")) return "bg-gradient-to-r from-green-600/80 to-teal-600/80";
-        if (model.toLowerCase().includes("paddle")) return "bg-gradient-to-r from-orange-600/80 to-red-600/80";
-        return "bg-[var(--deep-brown)]";
+        if (model.toLowerCase().includes("gemini")) return "bg-gradient-to-r from-[#722f37]/90 to-[#8b3a42]/90 border border-[#c9a227]/40";
+        if (model.toLowerCase().includes("openai") || model.toLowerCase().includes("gpt")) return "bg-gradient-to-r from-emerald-900/80 to-emerald-800/80 border border-emerald-500/30";
+        if (model.toLowerCase().includes("paddle")) return "bg-gradient-to-r from-orange-900/80 to-orange-800/80 border border-orange-500/30";
+        return "bg-[var(--deep-brown)] border border-[var(--border-ornate)]";
     };
 
     return (
@@ -67,7 +72,7 @@ export default function ManuscriptCard({
         bg-gradient-to-br from-[#2a2015] to-[#1a1510]
         border border-[var(--border-ornate)]
         transition-all duration-300 ease-out
-        ${isHovered ? "shadow-xl shadow-[var(--gold)]/10 scale-[1.02] border-[var(--gold)]/50" : "shadow-lg"}
+        ${isHovered ? "shadow-xl shadow-[var(--gold)]/15 -translate-y-1 border-[var(--gold)]/50" : "shadow-lg hover:shadow-xl"}
       `}
             onMouseEnter={() => setIsHovered(true)}
             onMouseLeave={() => setIsHovered(false)}
@@ -82,20 +87,31 @@ export default function ManuscriptCard({
             tabIndex={0}
             aria-label={`View manuscript ${imageName || "Untitled"}`}
         >
+            {/* Decorative corner accent */}
+            <div
+                className="absolute top-0 right-0 w-16 h-16 pointer-events-none z-10 opacity-40 group-hover:opacity-70 transition-opacity duration-300"
+                style={{
+                    background: 'linear-gradient(225deg, rgba(201, 162, 39, 0.3) 0%, transparent 60%)',
+                }}
+            />
+
             {/* Image thumbnail with sepia overlay */}
-            <div className="relative h-40 overflow-hidden">
+            <div className="relative h-48 overflow-hidden">
                 {imagePath ? (
                     <>
                         <Image
                             src={`${API_URL}/uploads/${imagePath}`}
                             alt={imageName || "Manuscript"}
                             fill
+                            unoptimized
                             className="object-cover transition-transform duration-500 group-hover:scale-110"
                             style={{ filter: "sepia(20%)" }}
                             sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
                         />
-                        {/* Gradient overlay */}
-                        <div className="absolute inset-0 bg-gradient-to-t from-[#1a1510] via-transparent to-transparent" />
+                        {/* Bottom gradient overlay */}
+                        <div className="absolute inset-0 bg-gradient-to-t from-[#1a1510] via-[#1a1510]/30 to-transparent" />
+                        {/* Side vignette */}
+                        <div className="absolute inset-0 bg-gradient-to-r from-[#1a1510]/20 via-transparent to-[#1a1510]/20" />
                     </>
                 ) : (
                     <div className="h-full flex items-center justify-center bg-[var(--deep-brown)]">
@@ -106,9 +122,24 @@ export default function ManuscriptCard({
                 )}
 
                 {/* Model badges */}
-                <div className="absolute top-3 left-3 flex flex-wrap gap-1.5">
+                <div className="absolute top-3 left-3 flex flex-wrap gap-1.5 max-w-[calc(100%-3rem)]">
+                    {ocrModel && (
+                        <span className="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-full bg-orange-950/70 text-orange-200 border border-orange-500/30 backdrop-blur-sm">
+                            {ocrModel}
+                        </span>
+                    )}
+                    {correctionModel && correctionModel !== "skip" && (
+                        <span className="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-full bg-teal-950/70 text-teal-200 border border-teal-500/30 backdrop-blur-sm">
+                            {correctionModel}
+                        </span>
+                    )}
+                    {ragModel && ragModel !== "skip" && (
+                        <span className="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-full bg-sky-950/70 text-sky-200 border border-sky-500/30 backdrop-blur-sm">
+                            {ragModel}
+                        </span>
+                    )}
                     {llmModel && (
-                        <span className={`px-2 py-0.5 text-xs rounded-full text-white/90 ${getModelBadgeColor(llmModel)}`}>
+                        <span className={`px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-full text-white/90 backdrop-blur-sm ${getModelBadgeColor(llmModel)}`}>
                             {llmModel}
                         </span>
                     )}
@@ -135,23 +166,32 @@ export default function ManuscriptCard({
             </div>
 
             {/* Content */}
-            <div className="p-4">
-                {/* Title / Filename */}
-                <h3 className="text-[var(--gold)] font-medium mb-2 truncate" style={{ fontFamily: "var(--font-cinzel), serif" }}>
-                    {imageName || "Untitled Manuscript"}
-                </h3>
+            <div className="p-4 pt-3 space-y-2">
+                {/* Title / Filename with gold accent underline */}
+                <div>
+                    <h3 className="text-[var(--gold)] font-medium truncate" style={{ fontFamily: "var(--font-cinzel), serif" }}>
+                        {imageName || "Untitled Manuscript"}
+                    </h3>
+                    <div
+                        className="h-px mt-1.5 w-12 group-hover:w-20 transition-all duration-300"
+                        style={{ background: 'linear-gradient(90deg, var(--gold), transparent)' }}
+                    />
+                </div>
 
                 {/* Translation preview */}
-                <p className="text-[var(--parchment)] text-sm leading-relaxed mb-3" style={{ fontFamily: "var(--font-cormorant), serif" }}>
+                <p className="text-[var(--parchment)] text-sm leading-relaxed line-clamp-3" style={{ fontFamily: "var(--font-cormorant), serif" }}>
                     {truncateText(llmResponse, 120)}
                 </p>
 
+                {/* Divider before footer */}
+                <div className="h-px w-full" style={{ background: 'linear-gradient(90deg, transparent, var(--border-ornate), transparent)' }} />
+
                 {/* Footer with date */}
-                <div className={`flex items-center justify-between text-xs text-[var(--parchment-dark)] ${onToggleShare ? 'mb-3' : ''}`}>
+                <div className={`flex items-center justify-between text-xs text-[var(--parchment-mid)] ${onToggleShare ? 'mb-1' : ''}`}>
                     <span>{formatDate(createdAt)}</span>
                     <span className="flex items-center gap-1 text-[var(--gold)]/60 group-hover:text-[var(--gold)] transition-colors">
                         <span>View</span>
-                        <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                         </svg>
                     </span>
@@ -159,7 +199,7 @@ export default function ManuscriptCard({
 
                 {/* Sharing Footer */}
                 {onToggleShare && (
-                    <div className="pt-3 border-t border-[var(--border-ornate)] flex items-center justify-between" onClick={(e) => e.stopPropagation()}>
+                    <div className="pt-2 border-t border-[var(--border-ornate)] flex items-center justify-between" onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center gap-2">
                             <button
                                 onClick={(e) => { e.stopPropagation(); onToggleShare(id, isShared); }}
@@ -167,7 +207,7 @@ export default function ManuscriptCard({
                             >
                                 <div className={`absolute top-[1px] left-[1.5px] w-3 h-3 bg-[var(--parchment)] rounded-full transition-transform ${isShared ? 'translate-x-4' : 'translate-x-0'}`} />
                             </button>
-                            <span className="text-xs text-[var(--parchment-dark)]">{isShared ? 'Public' : 'Private'}</span>
+                            <span className="text-xs text-[var(--parchment-mid)]">{isShared ? 'Public' : 'Private'}</span>
                         </div>
                         {isShared && shareId && (
                             <button

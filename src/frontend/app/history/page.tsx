@@ -198,7 +198,7 @@ export default function HistoryPage() {
                     >
                         THE ARCHIVES
                     </h1>
-                    <p className="text-lg md:text-xl italic" style={{ color: '#8b7355', fontFamily: "var(--font-cormorant), serif" }}>
+                    <p className="text-lg md:text-xl italic" style={{ color: 'var(--parchment-mid)', fontFamily: "var(--font-cormorant), serif" }}>
                         {total} manuscript{total !== 1 ? "s" : ""} in your collection.
                     </p>
 
@@ -263,6 +263,8 @@ export default function HistoryPage() {
                                     imageName={t.image_name}
                                     imagePath={t.image_path}
                                     ocrModel={t.ocr_model}
+                                    correctionModel={t.correction_model}
+                                    ragModel={t.rag_model}
                                     llmModel={t.llm_model}
                                     llmResponse={t.llm_response}
                                     createdAt={t.created_at}
