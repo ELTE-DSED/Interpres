@@ -1,5 +1,5 @@
 from unittest.mock import AsyncMock, MagicMock, patch
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from src.backend.db.collections import create_collection
@@ -285,6 +285,15 @@ def test_collections_crud_edge_cases(client, db_session):
     res = client.post("/api/collections/", json={"name": "test"})
     col_id = res.json()["id"]
 
+    # Test ASCII-only sanitization for collection_key
+    res_unicode = client.post("/api/collections/", json={"name": "Dèault Test!"})
+    assert res_unicode.status_code == 200
+    # The internal collection_key should have 'dault' instead of 'dèault'
+    collection_obj = db_session.query(VectorCollection).filter(VectorCollection.id == UUID(res_unicode.json()["id"])).first()
+    assert "dault" in collection_obj.collection_key
+    assert "è" not in collection_obj.collection_key
+    assert "!" not in collection_obj.collection_key
+
     # Login other
     user_id2 = str(uuid4())
     create_or_update_user(user_id=user_id2, email="e2@test.com")
@@ -370,7 +379,11 @@ async def test_embed_document_background_edge_cases(db_session, tmp_path):
         mock_session.query.return_value.filter.return_value.first.return_value = mock_doc
 
         await embed_document_background(str(doc_id), "mock.txt")
-        mock_update_status.assert_any_call(str(doc_id), "complete", chunk_ids=[], chunk_count=0)
+        # Now asserts 'failed' instead of 'complete'
+        mock_update_status.assert_any_call(
+            str(doc_id), "failed", chunk_ids=[], chunk_count=0,
+            error_message="No extractable text found. If this is a scanned PDF, please convert it to text first."
+        )
 
     # Valid doc, text extracted, but exception during embed -> failed status
     with (
