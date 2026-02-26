@@ -2,6 +2,8 @@ import '@testing-library/jest-dom/vitest';
 import React from 'react';
 import { vi, afterEach } from 'vitest';
 import { cleanup } from '@testing-library/react';
+(global as any).IS_REACT_ACT_ENVIRONMENT = true;
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
 afterEach(() => {
     cleanup();
