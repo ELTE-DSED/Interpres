@@ -21,7 +21,7 @@ services:
     ports:
       - "8000:8000"
     volumes:
-      - ./src/backend:/app
+      - ./src/backend:/app/src/backend
       - ./lancedb:${LANCEDB_PATH}
       - uploads_data:${UPLOADS_PATH}
     env_file:
