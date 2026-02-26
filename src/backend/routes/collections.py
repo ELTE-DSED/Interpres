@@ -79,13 +79,19 @@ async def embed_document_background(document_id: str, file_path: str):
         text = extract_text_from_file(file_path, doc_file_type)
         if not text or not text.strip():
             logger.warning(f"Document {document_id} has no extractable text")
-            update_document_status(document_id, "complete", chunk_ids=[], chunk_count=0)
+            update_document_status(
+                document_id, "failed", chunk_ids=[], chunk_count=0, 
+                error_message="No extractable text found. If this is a scanned PDF, please convert it to text first."
+            )
             return
 
         # --- 3. Chunk text ---
         chunks = chunk_text(text, chunk_size=500, overlap=100)
         if not chunks:
-            update_document_status(document_id, "complete", chunk_ids=[], chunk_count=0)
+            update_document_status(
+                document_id, "failed", chunk_ids=[], chunk_count=0,
+                error_message="Text was extracted but could not be split into chunks."
+            )
             return
 
         logger.info(f"Document {document_id}: {len(text)} chars → {len(chunks)} chunks")
@@ -162,6 +168,7 @@ class CollectionResponse(BaseModel):
     description: str | None
     scope: str
     embedding_model: str
+    collection_key: str
     is_enabled: bool
     document_count: int
     created_at: str | None
@@ -206,7 +213,8 @@ def list_collections(user: dict = Depends(get_current_user_required)):
 def create_new_collection(payload: CollectionCreate, user: dict = Depends(get_current_user_required)):
     """Create a new private collection."""
     user_short = user["id"][:8]
-    safe_name = "".join(c for c in payload.name if c.isalnum()).lower()[:10]
+    # Stricter sanitization: only ASCII letters and numbers to satisfy LanceDB table name requirements
+    safe_name = "".join(c for c in payload.name if c.isascii() and c.isalnum()).lower()[:10]
     uid_short = str(uuid.uuid4())[:8]
     collection_key = f"user_{user_short}_{safe_name}_{uid_short}"
 
