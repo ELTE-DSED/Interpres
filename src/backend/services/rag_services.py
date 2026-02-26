@@ -1,9 +1,9 @@
 """
 RAG Service implementations.
 
-Pipeline: over-fetch (OVERFETCH_LIMIT=50) across all tables 
-    → deduplicate 
-    → re-rank (cross-encoder) 
+Pipeline: over-fetch (OVERFETCH_LIMIT=50) across all tables
+    → deduplicate
+    → re-rank (cross-encoder)
     → top FINAL_LIMIT=10 overall
 """
 
