@@ -7,7 +7,7 @@ vi.mock('@/lib/hooks');
 vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }));
 vi.mock('next/navigation', () => ({ usePathname: vi.fn(() => '/settings/api-keys') }));
 vi.mock('next/link', () => ({ default: ({ children, ...props }: { children: React.ReactNode; href: string }) => <a {...props}>{children}</a> }));
-vi.mock('next/image', () => ({ default: (props: { alt: string; src: string }) => <img {...props} /> }));
+vi.mock('next/image', () => ({ default: (props: any) => <img alt={props.alt || ""} {...props} /> }));
 
 const importPage = () => import('@/app/settings/api-keys/page');
 
