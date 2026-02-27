@@ -157,6 +157,7 @@ async def test_process_pipeline_background_success(db_session):
     with (
         patch("src.backend.routes.pipeline.Pipeline.from_model_ids", return_value=MockPipeline()),
         patch("src.backend.routes.pipeline.save_pipeline_result", return_value=str(uuid4())) as mock_save,
+        patch("src.backend.routes.pipeline.get_user_collection_names", return_value=["mock_collection"]),
     ):
         await process_pipeline_background(
             job_id=str(job_id),

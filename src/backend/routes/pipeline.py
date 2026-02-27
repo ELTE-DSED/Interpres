@@ -80,6 +80,9 @@ async def process_pipeline_background(
             else:
                 collection_names = get_user_collection_names(user_id)
 
+            if not collection_names:
+                raise RuntimeError("At least one collection must be selected for RAG")
+
         pipeline_status = {"ocr": "idle", "correction": "idle", "rag": "idle", "llm": "idle"}
         partial_results = {}
         final_result = None
