@@ -81,11 +81,12 @@ class RAGInterface(ModalInterface, ABC):
         pass
 
     def _get_tables_to_search(self, collection_names: list[str] | None) -> list[str]:
-        """Combine default tables with user-specific collection keys."""
-        tables = set(self.DEFAULT_TABLES)
-        if collection_names:
-            tables.update(collection_names)
-        return list(tables)
+        """Return tables to search. Uses FE-provided list when given, defaults otherwise."""
+        if collection_names is not None:
+            if not collection_names:
+                raise ValueError("At least one collection must be selected for RAG")
+            return collection_names
+        return list(self.DEFAULT_TABLES)
 
 
 class LLMInterface(IsSkipInterface, ABC):

@@ -127,9 +127,13 @@ def test_rag_interface_tables():
     # None fallback to default tables
     assert set(rag._get_tables_to_search(None)) == {"latin_dictionary", "latin_texts"}
 
-    # Explicit override provided (now additive)
-    res = rag._get_tables_to_search(["custom"])
-    assert set(res) == {"latin_dictionary", "latin_texts", "custom"}
+    # Explicit override uses exactly what FE sends
+    assert rag._get_tables_to_search(["custom"]) == ["custom"]
+    assert set(rag._get_tables_to_search(["latin_dictionary", "custom"])) == {"latin_dictionary", "custom"}
+
+    # Empty list raises — at least one collection is required
+    with pytest.raises(ValueError, match="At least one collection"):
+        rag._get_tables_to_search([])
 
 
 @patch("src.backend.services.interfaces.asyncio.wait_for")

@@ -20,7 +20,7 @@ SYSTEM_PROMPT = """\
 You are Interpres, an expert in medieval Latin paleography and translation.
 
 You will receive:
-- **OCR Text (raw)**: Text extracted directly from a manuscript image via OCR. \
+- **OCR Text (raw)** (when available): Text extracted directly from a manuscript image via OCR. \
 This may contain character-level errors.
 - **Suggested Corrected Text** (when available): The same text after automated correction by a ByT5 model. \
 This may improve accuracy but can also introduce new errors. \
