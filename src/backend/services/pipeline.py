@@ -197,28 +197,31 @@ class Pipeline:
 
                 prompt_parts = [prompt]
 
+                if not self.ocr.is_skip():
+                    prompt_parts.append(f"## OCR Text (raw, may contain errors)\n{ocr_text}")
+                
+                    if not self.correction.is_skip():
+                        prompt_parts.append(f"## Corrected Text (model-generated, may hallucinate)\n{corrected_text}")
+
                 # Build structured context from tagged results
                 if rag_results:
-                    dict_hits = [r for r in rag_results if r["table"] == "latin_dictionary"]
-                    text_hits = [r for r in rag_results if r["table"] != "latin_dictionary"]
+                    TABLE_LABELS = {
+                        "latin_dictionary": "Dictionary Matches (high reliability)",
+                        "latin_texts": "Parallel Text Matches (reference only)",
+                    }
 
-                    if dict_hits:
-                        entries = "\n".join(f"- {r['text']}" for r in dict_hits)
-                        prompt_parts.append(f"## Dictionary Matches (high reliability)\n{entries}")
+                    table_groups: dict[str, list[dict]] = {}
+                    for r in rag_results:
+                        table_groups.setdefault(r["table"], []).append(r)
 
-                    if text_hits:
-                        entries = "\n".join(f"- [{r['source']}] {r['text']}" for r in text_hits)
-                        prompt_parts.append(f"## Parallel Text Matches (reference only)\n{entries}")
-                elif context_docs:
-                    context_text = "\n\n".join([f"{i}. {doc}" for i, doc in enumerate(context_docs, 1)])
-                    prompt_parts.append(f"## Reference Materials\n{context_text}")
-
-                # Always include raw OCR output
-                prompt_parts.append(f"## OCR Text (raw, may contain errors)\n{ocr_text}")
-
-                # Include corrected text separately if correction was applied
-                if corrected_text != ocr_text:
-                    prompt_parts.append(f"## Corrected Text (model-generated, may hallucinate)\n{corrected_text}")
+                    for table_name, hits in table_groups.items():
+                        label = TABLE_LABELS.get(table_name, f"Context: {table_name}")
+                        entries = "\n".join(
+                            f"- {r['text']}" if table_name == "latin_dictionary"
+                            else f"- [{r['source']}] {r['text']}"
+                            for r in hits
+                        )
+                        prompt_parts.append(f"## {label}\n{entries}")
 
                 full_prompt = "\n\n".join(prompt_parts)
 
