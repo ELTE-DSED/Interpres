@@ -135,6 +135,14 @@ def build_pipeline_config(
             detail="OCR is required when Correction or RAG is enabled.",
         )
 
+    parsed_collection_names = json.loads(collection_names) if collection_names else None
+
+    if rag_active and not parsed_collection_names:
+        raise HTTPException(
+            status_code=400,
+            detail="At least one collection must be selected when RAG is enabled.",
+        )
+
     api_keys = get_user_api_keys_from_db(user_id)
     return {
         "ocr_model": ocr_model,
@@ -145,5 +153,5 @@ def build_pipeline_config(
         "ocr_model_variant": ocr_model_variant,
         "correction_model_variant": correction_model_variant,
         "llm_model_variant": llm_model_variant,
-        "collection_names": json.loads(collection_names) if collection_names else None,
+        "collection_names": parsed_collection_names,
     }
