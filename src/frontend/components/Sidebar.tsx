@@ -65,9 +65,8 @@ export default function Sidebar() {
 
     return (
         <aside className="fixed left-0 top-0 h-screen w-64 bg-gradient-to-b from-[#1a1510] to-[#0d0a07] border-r border-[var(--border-ornate)] flex flex-col z-50">
-            {/* Logo / Brand */}
             <div className="p-6 border-b border-[var(--border-ornate)]">
-                <Link href="/scriptorium" className="flex items-center gap-3 group">
+                <Link href="/" className="flex items-center gap-3 group">
                     {/* Brand Logo */}
                     <div className="w-10 h-10 rounded-lg overflow-hidden shadow-lg group-hover:shadow-[var(--gold)]/20 transition-all">
                         <Image

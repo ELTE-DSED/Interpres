@@ -26,9 +26,8 @@ const cardo = Cardo({
 
 export const metadata: Metadata = {
   title: "Interpres",
-  description: "Medieval Latin OCR & Translation Pipeline",
   icons: {
-    icon: "/favicon.png",
+    icon: "/favicon.ico?v=5",
   },
 };
 
