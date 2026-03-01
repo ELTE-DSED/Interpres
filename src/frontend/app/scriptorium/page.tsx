@@ -254,8 +254,9 @@ export default function Home() {
 
     if (!llmActive) return { valid: false, message: 'LLM is required for all pipelines.' };
     if ((correctionActive || ragActive) && !ocrActive) return { valid: false, message: 'OCR is required when Correction or RAG is enabled.' };
+    if (ragActive && selectedCollections.length === 0) return { valid: false, message: 'At least one collection must be selected when RAG is enabled.' };
     return { valid: true, message: '' };
-  }, [ocrModel, correctionModel, ragModel, llmModel]);
+  }, [ocrModel, correctionModel, ragModel, llmModel, selectedCollections]);
 
   // Reset variant when model changes
   useEffect(() => {
