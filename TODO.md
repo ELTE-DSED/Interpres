@@ -5,3 +5,5 @@
     - [ ] Configure Watchtower for auto-updates from GHCR
     - [ ] Set up Nginx/Caddy as reverse proxy
     - [ ] Configure SSL (Let's Encrypt)
+
+    - [ ] Configure SSL (Let's Encrypt)
