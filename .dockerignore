@@ -10,6 +10,8 @@
 
 # Data & Output (Local dev artifacts)
 data
+lancedb
+uploads
 experiments
 output
 drafts

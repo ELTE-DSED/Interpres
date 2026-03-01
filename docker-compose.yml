@@ -22,7 +22,7 @@ services:
       - "8000:8000"
     volumes:
       - ./src/backend:/app/src/backend
-      - ./lancedb:${LANCEDB_PATH}
+      - lancedb_data:${LANCEDB_PATH}
       - uploads_data:${UPLOADS_PATH}
     env_file:
       - .env
@@ -57,4 +57,5 @@ networks:
 volumes:
   postgres_data:
   uploads_data:
+  lancedb_data:
   node_modules:
