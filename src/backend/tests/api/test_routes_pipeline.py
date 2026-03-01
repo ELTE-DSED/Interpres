@@ -39,6 +39,7 @@ def test_start_pipeline_creates_job_and_dispatches(client, db_session):
         "correction_model": "qwen",
         "rag_model": "lancedb",
         "llm_model": "gemini",
+        "collection_names": "[\"Latin Texts\"]",
     }
 
     with patch("src.backend.routes.pipeline.BackgroundTasks.add_task") as mock_add_task:

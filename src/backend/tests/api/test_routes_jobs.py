@@ -39,7 +39,7 @@ def test_create_batch_job(mock_add_task, client, db_session):
 
     res = client.post(
         "/jobs/batch",
-        data={"prompt": "Extract names"},
+        data={"prompt": "Extract names", "collection_names": "[\"test\"]"},
         files=[("files", ("test1.png", b"fakeimg1")), ("files", ("test2.png", b"fakeimg2"))],
     )
     print(f"POST /api/jobs/batch (auth) -> {res.status_code} : {res.text}")
