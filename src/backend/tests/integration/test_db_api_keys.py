@@ -3,11 +3,8 @@ from unittest.mock import patch
 from src.backend.db.api_keys import (
     delete_api_key,
     delete_api_key_by_id,
-    get_active_api_key,
     get_active_api_keys_batch,
     get_all_api_keys,
-    get_api_key,
-    get_masked_api_keys,
     get_user_api_keys,
     save_api_key,
     set_active_api_key,
@@ -79,21 +76,16 @@ def test_api_key_extended_reads_and_masking(db_session):
     save_api_key(user_id, "long_provider", "sk-this-is-a-very-long-test-key-for-masking", name="Long Key")
     save_api_key(user_id, "short_id", "shorty", name="Short Key")
 
-    # test get_active_api_key and get_api_key alias
-    assert get_active_api_key(user_id, "long_provider") == "sk-this-is-a-very-long-test-key-for-masking"
-    assert get_api_key(user_id, "long_provider") == "sk-this-is-a-very-long-test-key-for-masking"
-    assert get_active_api_key(user_id, "nonexistent") is None
+    # test get_active_api_keys_batch
+    batch = get_active_api_keys_batch(user_id)
+    assert batch["long_provider"] == "sk-this-is-a-very-long-test-key-for-masking"
+    assert "nonexistent" not in batch
 
     # test get_user_api_keys (boolean mapping)
     flags = get_user_api_keys(user_id)
     assert flags.get("long_provider") is True
     assert flags.get("short_id") is True
     assert flags.get("nonexistent") is None
-
-    # test get_masked_api_keys
-    masked = get_masked_api_keys(user_id)
-    assert masked["long_provider"] == "sk-t" + "•" * 35 + "king"
-    assert masked["short_id"] == "••••••"
 
     # test get_all_api_keys (metadata inclusion)
     all_keys = get_all_api_keys(user_id)
@@ -114,7 +106,8 @@ def test_set_active_key_toggles(db_session):
     k2 = save_api_key(user_id, "provider1", "key2", name="K2", set_active=True)
 
     # Verify k2 is the active one
-    assert get_active_api_key(user_id, "provider1") == "key2"
+    batch = get_active_api_keys_batch(user_id)
+    assert batch["provider1"] == "key2"
 
     # Toggle back to k1
     success = set_active_api_key(user_id, k1)
@@ -124,7 +117,8 @@ def test_set_active_key_toggles(db_session):
     assert set_active_api_key(user_id, 999999) is False
 
     # Verify k1 is active again
-    assert get_active_api_key(user_id, "provider1") == "key1"
+    batch = get_active_api_keys_batch(user_id)
+    assert batch["provider1"] == "key1"
     all_k = get_all_api_keys(user_id)
     for k in all_k:
         if k["id"] == k1:
@@ -156,16 +150,9 @@ def test_api_key_decryption_exception(db_session):
     with patch("src.backend.db.api_keys.get_fernet") as mock_fernet:
         mock_fernet.return_value.decrypt.side_effect = Exception("Mock Corrupted Key")
 
-        # get_active_api_key falls back to None
-        assert get_active_api_key(user_id, "p1") is None
-
         # get_all_api_keys falls back to "••••••••"
         all_k = get_all_api_keys(user_id)
         assert all_k[0]["masked_key"] == "••••••••"
-
-        # get_masked_api_keys falls back to "••••••••"
-        masked = get_masked_api_keys(user_id)
-        assert masked["p1"] == "••••••••"
 
         # get_active_api_keys_batch bypasses returning it completely
         batch = get_active_api_keys_batch(user_id)

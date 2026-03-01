@@ -12,7 +12,6 @@ from openai import OpenAI
 from pydantic import BaseModel
 
 from .interfaces import LLMInterface
-from .skip_service import SkipService
 
 _logger = logging.getLogger(__name__)
 
@@ -150,7 +149,5 @@ def get_llm_service(model_id: str, api_keys: dict | None = None, model_variant: 
         return GeminiService(api_key=api_keys.get("gemini"), model=model_variant)
     elif model_id == "openai":
         return GPTService(api_key=api_keys.get("openai"), model=model_variant)
-    elif model_id == "skip":
-        return SkipService()
     else:
-        raise ValueError("No valid LLM service found")
+        raise ValueError(f"Unknown LLM model: {model_id}")

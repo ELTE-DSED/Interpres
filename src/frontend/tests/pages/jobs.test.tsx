@@ -76,7 +76,7 @@ describe('JobsDashboard', () => {
         vi.useRealTimers();
     });
 
-    it('shows authentication required when not authenticated', async () => {
+    it('shows login prompt when not authenticated', async () => {
         vi.mocked(hooks.useUser).mockReturnValue({
             user: null,
             authLoading: false,
@@ -86,8 +86,9 @@ describe('JobsDashboard', () => {
         });
         const { default: JobsDashboard } = await importPage();
         await act(async () => { render(<JobsDashboard />); });
-        expect(screen.getByText('Authentication Required')).toBeInTheDocument();
-        expect(screen.getByText('Return Home')).toBeInTheDocument();
+        expect(screen.getByText('PIPELINE JOBS')).toBeInTheDocument();
+        expect(screen.getByText('Please log in to view your jobs')).toBeInTheDocument();
+        expect(screen.getByText('Log In Now')).toBeInTheDocument();
     });
 
     it('renders page title and subtitle', async () => {

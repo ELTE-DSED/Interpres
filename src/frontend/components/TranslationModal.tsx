@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useCallback } from "react";
+import Image from "next/image";
 import ReactMarkdown from "react-markdown";
 import Link from "next/link";
 import { API_URL, Translation } from "@/lib/types";
@@ -46,19 +47,19 @@ export function TranslationView({ translation, onClose, isModal = false }: Trans
 
                 {/* Model badges */}
                 <div className="flex flex-wrap items-center gap-2">
-                    {translation.ocr_model && (
+                    {translation.ocr_model && translation.ocr_model.toLowerCase() !== "skip" && (
                         <span className="px-3 py-1 text-[10px] uppercase font-bold tracking-wider rounded-full bg-orange-950/50 text-orange-200 border border-orange-500/30" title="OCR Model">
                             OCR: {translation.ocr_model}
                         </span>
                     )}
-                    {translation.correction_model && translation.correction_model !== "skip" && (
+                    {translation.correction_model && translation.correction_model.toLowerCase() !== "skip" && (
                         <span className="px-3 py-1 text-[10px] uppercase font-bold tracking-wider rounded-full bg-teal-950/50 text-teal-200 border border-teal-500/30" title="Correction Model">
                             Fix: {translation.correction_model}
                         </span>
                     )}
-                    {translation.rag_model && translation.rag_model !== "skip" && (
+                    {translation.rag_model && translation.rag_model.toLowerCase() !== "skip" && (
                         <span className="px-3 py-1 text-[10px] uppercase font-bold tracking-wider rounded-full bg-sky-950/50 text-sky-200 border border-sky-500/30" title="RAG Model">
-                            RAG: {translation.rag_model}
+                            RAG
                         </span>
                     )}
                     {translation.llm_model && (
@@ -85,11 +86,11 @@ export function TranslationView({ translation, onClose, isModal = false }: Trans
                 <div className="lg:w-1/2 p-6 border-b lg:border-b-0 lg:border-r border-[var(--border-ornate)] overflow-y-auto">
                     <div className="relative aspect-[3/4] rounded-xl overflow-hidden bg-[var(--deep-brown)]">
                         {translation.image_path ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
+                            <Image
                                 src={`${API_URL}/uploads/${translation.image_path}`}
                                 alt={translation.image_name || "Manuscript"}
-                                className="w-full h-full object-contain"
+                                fill
+                                className="object-contain"
                                 style={{ filter: "sepia(10%)" }}
                             />
                         ) : (

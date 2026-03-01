@@ -18,13 +18,13 @@ from starlette.middleware.sessions import SessionMiddleware  # noqa: E402
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Application lifespan events."""
-    # Startup
+    # Startup Database Connections
     from src.backend.db.collections import seed_global_collections
 
     try:
         seed_global_collections()
     except Exception as e:
-        print(f"Warning: Could not seed global collections: {e}")
+        logging.warning(f"Could not seed global collections: {e}")
 
     yield
 
@@ -39,9 +39,20 @@ app.add_middleware(
 )
 
 # Configure CORS
+frontend_url = os.getenv("FRONTEND_URL", "http://localhost:3000")
+origins = ["http://localhost:3000", "http://127.0.0.1:3000"]
+
+# Add FRONTEND_URL to origins if it exists and isn't already there
+if frontend_url and frontend_url not in origins:
+    # Handle comma-separated list if multiple URLs are provided
+    if "," in frontend_url:
+        origins.extend([url.strip() for url in frontend_url.split(",")])
+    else:
+        origins.append(frontend_url)
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
+    allow_origins=origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

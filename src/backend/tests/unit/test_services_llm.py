@@ -6,7 +6,6 @@ from src.backend.services.llm_services import (
     GPTService,
     get_llm_service,
 )
-from src.backend.services.skip_service import SkipService
 
 
 # --- GeminiService Tests ---
@@ -147,10 +146,6 @@ def test_get_llm_service():
     assert isinstance(gemini_srv, GeminiService)
     assert gemini_srv.api_key == "test-g"
 
-    # Skip factory
-    skip_srv = get_llm_service("skip")
-    assert isinstance(skip_srv, SkipService)
-
     # Exception invalid definitions
-    with pytest.raises(ValueError, match="No valid LLM service found"):
+    with pytest.raises(ValueError, match="Unknown LLM model: invalid-model"):
         get_llm_service("invalid-model")

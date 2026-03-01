@@ -18,3 +18,4 @@ lancedb
 # Manuscripts / Data
 **/surya/train/
 google_credentials.json
+gpt_responses

@@ -29,9 +29,6 @@ class MockRAG(RAGInterface):
 
 
 class MockLLM(LLMInterface):
-    def is_skip(self) -> bool:
-        return False
-
     async def generate(self, prompt: str, **kwargs):
         # Async generator
         yield '{"translation": "Mock Translation", "note": "Mock Note"}'
@@ -103,7 +100,7 @@ async def test_pipeline_stream_with_skips():
 
 @pytest.mark.asyncio
 async def test_pipeline_stream_error_handling():
-    pipeline = Pipeline(ocr=MockErrorOCR(), correction=SkipService(), rag=SkipService(), llm=SkipService())
+    pipeline = Pipeline(ocr=MockErrorOCR(), correction=SkipService(), rag=SkipService(), llm=MockLLM())
 
     events = []
     async for event in pipeline.stream(b"fake_image", "Prompt"):
@@ -132,7 +129,7 @@ async def test_pipeline_run_helper():
 @pytest.mark.asyncio
 async def test_pipeline_run_error_raises_exception():
     """Test the .run() wrapper raises RuntimeError if the stream yields an error."""
-    pipeline = Pipeline(ocr=MockErrorOCR(), correction=SkipService(), rag=SkipService(), llm=SkipService())
+    pipeline = Pipeline(ocr=MockErrorOCR(), correction=SkipService(), rag=SkipService(), llm=MockLLM())
 
     with pytest.raises(RuntimeError) as exc:
         await pipeline.run(b"fake_image", "Prompt")

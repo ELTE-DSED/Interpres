@@ -27,7 +27,6 @@ image = (
         "qwen-vl-utils",
         "sentence-transformers",
         "kraken",
-        "google-genai",
     )
 )
 app = modal.App(os.environ.get("MODAL_APP_NAME"), image=image)

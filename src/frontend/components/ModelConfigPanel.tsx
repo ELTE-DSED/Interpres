@@ -63,7 +63,7 @@ export default function ModelConfigPanel({
 
             {availableModels ? (
                 <>
-                    <SelectDropdown label="OCR Model" value={ocrModel} onChange={setOcrModel} options={availableModels.ocr} icon="📜" disabled={loading} />
+                    <SelectDropdown label="OCR Model" value={ocrModel} onChange={setOcrModel} options={availableModels.ocr} disabled={loading} />
 
                     {selectedOcrModel?.accepts_model_input && (
                         <ModelVariantInput
@@ -86,7 +86,7 @@ export default function ModelConfigPanel({
                         />
                     )}
 
-                    <SelectDropdown label="Correction Model" value={correctionModel} onChange={setCorrectionModel} options={availableModels.correction} icon="✒" disabled={loading} />
+                    <SelectDropdown label="Correction Model" value={correctionModel} onChange={setCorrectionModel} options={availableModels.correction} disabled={loading} />
 
                     {(selectedCorrectionModel?.sub_models?.length ?? 0) > 0 && (
                         <SubModelSelect
@@ -98,7 +98,7 @@ export default function ModelConfigPanel({
                         />
                     )}
 
-                    <SelectDropdown label="RAG Retrieval" value={ragModel} onChange={setRagModel} options={availableModels.rag} icon="📚" disabled={loading} />
+                    <SelectDropdown label="RAG Retrieval" value={ragModel} onChange={setRagModel} options={availableModels.rag} disabled={loading} />
 
                     {ragModel === "lancedb" && collections.length > 0 && (
                         <div className="mb-4 ml-4 pl-4" style={{ borderLeft: '2px solid rgba(201, 162, 39, 0.3)' }}>
@@ -133,7 +133,7 @@ export default function ModelConfigPanel({
                         </div>
                     )}
 
-                    <SelectDropdown label="LLM Model" value={llmModel} onChange={setLlmModel} options={availableModels.llm} icon="🔮" disabled={loading} />
+                    <SelectDropdown label="LLM Model" value={llmModel} onChange={setLlmModel} options={availableModels.llm} disabled={loading} />
 
                     {selectedLlmModel?.accepts_model_input && (
                         <ModelVariantInput

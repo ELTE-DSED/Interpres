@@ -1,11 +1,11 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
-import Link from "next/link";
 import ReactMarkdown from "react-markdown";
 import UserMenu from "@/components/UserMenu";
 import PipelineStage from "@/components/PipelineStage";
 import PageHeader from "@/components/PageHeader";
+
 import { Job, API_URL } from "@/lib/types";
 import { useUser } from "@/lib/hooks";
 import { toast } from "sonner";
@@ -31,7 +31,7 @@ function formatTimeAgo(dateString: string) {
 }
 
 export default function JobsDashboard() {
-    const { isAuthenticated } = useUser();
+    const { isAuthenticated, handleLogin } = useUser();
 
     const [jobs, setJobs] = useState<Job[]>([]);
     const [loading, setLoading] = useState(true);
@@ -104,18 +104,6 @@ export default function JobsDashboard() {
         return () => clearInterval(interval);
     }, [isAuthenticated, fetchJobs]);
 
-    if (!isAuthenticated) {
-        return (
-            <div className="flex flex-col items-center justify-center min-h-screen bg-[#1a1510] text-[#f5f0e6]" style={{ fontFamily: 'Cinzel, serif' }}>
-                <h1 className="text-3xl text-[#c9a227] mb-4">Authentication Required</h1>
-                <p className="text-[#8b7355] mb-6 font-sans">You must be logged in to view your jobs.</p>
-                <Link href="/" className="px-6 py-2 bg-[var(--deep-brown)] border border-[var(--gold)]/30 text-[var(--gold)] rounded hover:bg-[var(--gold)]/10 transition">
-                    Return Home
-                </Link>
-            </div>
-        );
-    }
-
     return (
         <div
             className="min-h-screen p-6 md:p-8 relative"
@@ -152,18 +140,18 @@ export default function JobsDashboard() {
                         </div>
                     </div>
 
-                    <div className="text-center">
+                    <div className="text-center mb-12">
                         <h1
                             className="text-5xl md:text-6xl font-bold mb-3 tracking-wider"
                             style={{
-                                fontFamily: 'Cinzel, serif',
+                                fontFamily: "var(--font-cinzel), 'Cinzel', serif",
                                 color: '#c9a227',
                                 textShadow: '0 2px 20px rgba(201, 162, 39, 0.3)',
                             }}
                         >
                             PIPELINE JOBS
                         </h1>
-                        <p className="text-lg italic" style={{ color: '#8b7355', fontFamily: 'Cormorant Garamond, serif' }}>
+                        <p className="text-lg md:text-xl italic" style={{ color: 'var(--parchment-mid)', fontFamily: "var(--font-cormorant), serif" }}>
                             Your Transcription & Analysis Status
                         </p>
 
@@ -178,7 +166,23 @@ export default function JobsDashboard() {
                 {/* Main Content */}
                 <main className="flex-1 relative">
 
-                    {loading ? (
+                    {!isAuthenticated && (
+                        <div className="text-center py-20 flex flex-col items-center gap-6">
+                            <p className="text-[var(--burgundy)] text-lg">Please log in to view your jobs</p>
+                            <button
+                                onClick={handleLogin}
+                                className="flex items-center gap-2 px-6 py-3 bg-[var(--gold)]/10 border border-[var(--gold)] rounded-lg text-[var(--gold)] hover:bg-[var(--gold)]/20 transition-all font-semibold"
+                                style={{ fontFamily: "var(--font-cinzel), serif" }}
+                            >
+                                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3 3V7a3 3 0 013-3h7a3 3 0 013 3v1" />
+                                </svg>
+                                <span>Log In Now</span>
+                            </button>
+                        </div>
+                    )}
+
+                    {isAuthenticated && (loading ? (
                         <div className="flex justify-center py-20">
                             <div className="animate-spin w-10 h-10 border-4 border-[#c9a227] border-t-transparent rounded-full" />
                         </div>
@@ -423,8 +427,9 @@ export default function JobsDashboard() {
                                 );
                             })}
                         </div>
-                    )}
+                    ))}
                 </main>
+
             </div>
         </div>
     );

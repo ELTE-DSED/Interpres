@@ -32,7 +32,9 @@ class Pipeline:
         self.ocr = ocr or SkipService()
         self.correction = correction or SkipService()
         self.rag = rag or SkipService()
-        self.llm = llm or SkipService()
+        if llm is None:
+            raise ValueError("LLM service is required and cannot be skipped.")
+        self.llm = llm
 
     @classmethod
     def from_model_ids(
@@ -40,7 +42,7 @@ class Pipeline:
         ocr_model: str = "skip",
         correction_model: str = "skip",
         rag_model: str = "skip",
-        llm_model: str = "skip",
+        llm_model: str = "gemini",
         api_keys: dict[str, str] | None = None,
         ocr_model_variant: str | None = None,
         correction_model_variant: str | None = None,
@@ -179,87 +181,72 @@ class Pipeline:
                     _logger.info("[RAG]   %d: %s", i + 1, doc[:150])
 
             # Step 4: LLM with structured prompt
-            if self.llm.is_skip():
-                yield {
-                    "stage": "llm",
-                    "status": "skipped",
-                    "result": {
-                        "translation": "(Skipped)",
-                        "note": "",
-                    },
+            yield {"stage": "llm", "status": "running"}
+
+            prompt_parts = [prompt]
+
+            if not self.ocr.is_skip():
+                prompt_parts.append(f"## OCR Text (raw, may contain errors)\n{ocr_text}")
+
+                if not self.correction.is_skip():
+                    prompt_parts.append(f"## Corrected Text (model-generated, may hallucinate)\n{corrected_text}")
+
+            # Build structured context from tagged results
+            if rag_results:
+                TABLE_LABELS = {
+                    "latin_dictionary": "Dictionary Matches (high reliability)",
+                    "latin_texts": "Parallel Text Matches (reference only)",
                 }
-                translation = "(Skipped)"
+
+                table_groups: dict[str, list[dict]] = {}
+                for r in rag_results:
+                    table_groups.setdefault(r["table"], []).append(r)
+
+                for table_name, hits in table_groups.items():
+                    label = TABLE_LABELS.get(table_name, f"Context: {table_name}")
+                    entries = "\n".join(
+                        f"- {r['text']}" if table_name == "latin_dictionary" else f"- [{r['source']}] {r['text']}"
+                        for r in hits
+                    )
+                    prompt_parts.append(f"## {label}\n{entries}")
+
+            full_prompt = "\n\n".join(prompt_parts)
+
+            # Collect full LLM response silently (it's JSON, not user-facing)
+            llm_response = ""
+            async for chunk in self.llm.generate(full_prompt, image_input=image_input):
+                if "[ERROR]" in chunk:
+                    yield {"stage": "llm", "status": "error", "result": chunk}
+                    return
+                llm_response += chunk
+
+            # Parse structured JSON response
+            try:
+                parsed = json.loads(llm_response)
+                translation = parsed.get("translation", llm_response)
+                note = parsed.get("note", "")
+            except (json.JSONDecodeError, TypeError):
+                # Fallback: treat entire response as translation
+                translation = llm_response
                 note = ""
-                full_prompt = ""
-                llm_response = ""
-            else:
-                yield {"stage": "llm", "status": "running"}
 
-                prompt_parts = [prompt]
+            _logger.info("[LLM] raw json: %s", llm_response[:500])
+            _logger.info("[LLM] translation: %s", translation[:300])
+            _logger.info("[LLM] note: %s", note[:200] if note else "(none)")
 
-                if not self.ocr.is_skip():
-                    prompt_parts.append(f"## OCR Text (raw, may contain errors)\n{ocr_text}")
-                
-                    if not self.correction.is_skip():
-                        prompt_parts.append(f"## Corrected Text (model-generated, may hallucinate)\n{corrected_text}")
+            # Fake-stream the parsed translation text to frontend
+            for chunk in stream_text(translation):
+                yield {"stage": "llm_chunk", "chunk": chunk}
+                await asyncio.sleep(0.015)
 
-                # Build structured context from tagged results
-                if rag_results:
-                    TABLE_LABELS = {
-                        "latin_dictionary": "Dictionary Matches (high reliability)",
-                        "latin_texts": "Parallel Text Matches (reference only)",
-                    }
-
-                    table_groups: dict[str, list[dict]] = {}
-                    for r in rag_results:
-                        table_groups.setdefault(r["table"], []).append(r)
-
-                    for table_name, hits in table_groups.items():
-                        label = TABLE_LABELS.get(table_name, f"Context: {table_name}")
-                        entries = "\n".join(
-                            f"- {r['text']}" if table_name == "latin_dictionary"
-                            else f"- [{r['source']}] {r['text']}"
-                            for r in hits
-                        )
-                        prompt_parts.append(f"## {label}\n{entries}")
-
-                full_prompt = "\n\n".join(prompt_parts)
-
-                # Collect full LLM response silently (it's JSON, not user-facing)
-                llm_response = ""
-                async for chunk in self.llm.generate(full_prompt, image_input=image_input):
-                    if "[ERROR]" in chunk:
-                        yield {"stage": "llm", "status": "error", "result": chunk}
-                        return
-                    llm_response += chunk
-
-                # Parse structured JSON response
-                try:
-                    parsed = json.loads(llm_response)
-                    translation = parsed.get("translation", llm_response)
-                    note = parsed.get("note", "")
-                except (json.JSONDecodeError, TypeError):
-                    # Fallback: treat entire response as translation
-                    translation = llm_response
-                    note = ""
-
-                _logger.info("[LLM] raw json: %s", llm_response[:500])
-                _logger.info("[LLM] translation: %s", translation[:300])
-                _logger.info("[LLM] note: %s", note[:200] if note else "(none)")
-
-                # Fake-stream the parsed translation text to frontend
-                for chunk in stream_text(translation):
-                    yield {"stage": "llm_chunk", "chunk": chunk}
-                    await asyncio.sleep(0.015)
-
-                yield {
-                    "stage": "llm",
-                    "status": "completed",
-                    "result": {
-                        "translation": translation,
-                        "note": note,
-                    },
-                }
+            yield {
+                "stage": "llm",
+                "status": "completed",
+                "result": {
+                    "translation": translation,
+                    "note": note,
+                },
+            }
 
             # Done event with full pipeline output
             yield {

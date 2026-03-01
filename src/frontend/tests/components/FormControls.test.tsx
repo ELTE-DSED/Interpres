@@ -19,11 +19,9 @@ describe('SelectDropdown', () => {
                 value="trocr"
                 onChange={onChange}
                 options={options}
-                icon="📜"
             />
         );
 
-        expect(screen.getByText('📜')).toBeInTheDocument();
         expect(screen.getByText('OCR Model')).toBeInTheDocument();
 
         const select = screen.getByRole('combobox');
@@ -40,7 +38,6 @@ describe('SelectDropdown', () => {
                 value="trocr"
                 onChange={vi.fn()}
                 options={options}
-                icon="📜"
                 disabled
             />
         );

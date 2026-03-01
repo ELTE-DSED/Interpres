@@ -19,7 +19,3 @@ async def test_skip_service():
     # RAG
     res_rag = await srv.retrieve(["query 1"])
     assert res_rag == []
-
-    # LLM
-    chunks = [c async for c in srv.generate("Translate")]
-    assert chunks == [""]

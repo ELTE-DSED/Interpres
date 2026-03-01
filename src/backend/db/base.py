@@ -86,9 +86,8 @@ def get_db():
         db.close()
 
 
-# For direct usage in CRUD functions (legacy compat)
-# We recommend using dependency injection (get_db) in routes,
-# but for internal calls we can use context manager.
+# Context manager for standalone DB access (CRUD modules, background tasks).
+# Route handlers use get_db() dependency injection instead.
 from contextlib import contextmanager  # noqa: E402
 
 

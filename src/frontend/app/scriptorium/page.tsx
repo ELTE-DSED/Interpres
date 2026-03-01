@@ -11,6 +11,7 @@ import { PromptInput } from "@/components/PromptInput";
 import ReactMarkdown from "react-markdown";
 import { useUser, useJobPolling } from "@/lib/hooks";
 import PageHeader from "@/components/PageHeader";
+
 import {
   PipelineResult,
   AvailableModels,
@@ -243,6 +244,18 @@ export default function Home() {
   const selectedOcrModel = useMemo(() => availableModels?.ocr.find(m => m.id === ocrModel), [availableModels, ocrModel]);
   const selectedCorrectionModel = useMemo(() => availableModels?.correction.find(m => m.id === correctionModel), [availableModels, correctionModel]);
   const selectedLlmModel = useMemo(() => availableModels?.llm.find(m => m.id === llmModel), [availableModels, llmModel]);
+
+  // Pipeline combination validation
+  const pipelineValidation = useMemo(() => {
+    const ocrActive = ocrModel !== 'skip';
+    const correctionActive = correctionModel !== 'skip';
+    const ragActive = ragModel !== 'skip';
+    const llmActive = llmModel !== 'skip';
+
+    if (!llmActive) return { valid: false, message: 'LLM is required for all pipelines.' };
+    if ((correctionActive || ragActive) && !ocrActive) return { valid: false, message: 'OCR is required when Correction or RAG is enabled.' };
+    return { valid: true, message: '' };
+  }, [ocrModel, correctionModel, ragModel, llmModel]);
 
   // Reset variant when model changes
   useEffect(() => {
@@ -530,18 +543,18 @@ export default function Home() {
             </div>
           </div>
 
-          <div className="text-center">
+          <div className="text-center mb-12">
             <h1
               className="text-5xl md:text-6xl font-bold mb-3 tracking-wider"
               style={{
-                fontFamily: 'Cinzel, serif',
+                fontFamily: "var(--font-cinzel), 'Cinzel', serif",
                 color: '#c9a227',
                 textShadow: '0 2px 20px rgba(201, 162, 39, 0.3)',
               }}
             >
               INTERPRES
             </h1>
-            <p className="text-lg italic" style={{ color: '#8b7355', fontFamily: 'Cormorant Garamond, serif' }}>
+            <p className="text-lg md:text-xl italic" style={{ color: 'var(--parchment-mid)', fontFamily: "var(--font-cormorant), serif" }}>
               Medieval Manuscript Transcription & Analysis
             </p>
 
@@ -722,10 +735,15 @@ export default function Home() {
                     disabled={loading}
                   />
 
+                  {/* Pipeline validation hint */}
+                  {!pipelineValidation.valid && (
+                    <p className="text-sm text-red-400 mb-2 text-center">{pipelineValidation.message}</p>
+                  )}
+
                   {/* Run Button */}
                   <button
                     onClick={isAuthenticated ? handleRunPipeline : handleLogin}
-                    disabled={loading || files.length === 0}
+                    disabled={loading || files.length === 0 || !pipelineValidation.valid}
                     className="w-full py-4 rounded-lg font-semibold transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                     style={{
                       fontFamily: 'Cinzel, serif',
@@ -836,10 +854,7 @@ export default function Home() {
           </div>
         </div>
 
-        {/* Footer */}
-        <footer className="mt-10 text-center text-sm italic" style={{ color: '#8b7355', fontFamily: 'Cormorant Garamond, serif' }}>
-          © Anno Domini MMXXVI Interpres. BSc Thesis Project.
-        </footer>
+
       </div>
     </div>
   );

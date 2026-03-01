@@ -6,6 +6,7 @@ import ManuscriptCard from "@/components/ManuscriptCard";
 import TranslationModal from "@/components/TranslationModal";
 import { API_URL, Translation } from "@/lib/types";
 import PageHeader from "@/components/PageHeader";
+
 import UserMenu from "@/components/UserMenu";
 import { useUser } from "@/lib/hooks";
 
@@ -288,6 +289,7 @@ export default function HistoryPage() {
                     onClose={() => setSelectedTranslation(null)}
                 />
             </div>
+
         </div>
     );
 }

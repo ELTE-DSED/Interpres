@@ -5,6 +5,7 @@ import Link from "next/link";
 import { toast } from "sonner";
 import { API_URL } from "@/lib/types";
 import PageHeader from "@/components/PageHeader";
+
 import UserMenu from "@/components/UserMenu";
 
 interface Collection {
@@ -207,18 +208,20 @@ export default function LibraryPage() {
                         style={{ background: 'linear-gradient(90deg, transparent 0%, #c9a227 50%, transparent 100%)' }}
                     />
 
-                    <div className="flex justify-center">
-                        <button
-                            onClick={() => setIsCreateModalOpen(true)}
-                            className="flex items-center gap-2 px-6 py-3 bg-[var(--gold)]/10 border border-[var(--gold)]/50 rounded-lg text-[var(--gold)] hover:bg-[var(--gold)]/20 transition-all font-semibold"
-                            style={{ fontFamily: "'Cinzel', serif" }}
-                        >
-                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-                            </svg>
-                            New Collection
-                        </button>
-                    </div>
+                    {!error && (
+                        <div className="flex justify-center">
+                            <button
+                                onClick={() => setIsCreateModalOpen(true)}
+                                className="flex items-center gap-2 px-6 py-3 bg-[var(--gold)]/10 border border-[var(--gold)]/50 rounded-lg text-[var(--gold)] hover:bg-[var(--gold)]/20 transition-all font-semibold"
+                                style={{ fontFamily: "'Cinzel', serif" }}
+                            >
+                                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+                                </svg>
+                                New Collection
+                            </button>
+                        </div>
+                    )}
                 </div>
 
                 {error && (
@@ -323,6 +326,7 @@ export default function LibraryPage() {
                     </div>
                 )}
             </div>
+
         </div>
 
     );
