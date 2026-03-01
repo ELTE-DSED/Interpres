@@ -42,6 +42,12 @@ COPY --from=builder /usr/local/bin /usr/local/bin
 # Copy the backend application
 COPY src/backend/ /app/src/backend/
 
+# Setup the entrypoint script for downloading LanceDB
+COPY src/backend/entrypoint.sh /app/entrypoint.sh
+RUN chmod +x /app/entrypoint.sh
+
 EXPOSE 8000
 
+ENTRYPOINT ["/app/entrypoint.sh"]
 CMD ["uvicorn", "src.backend.main:app", "--host", "0.0.0.0", "--port", "8000"]
+
