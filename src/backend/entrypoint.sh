@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/bin/sh
 set -e
 
 LANCEDB_PATH="${LANCEDB_PATH:-/app/lancedb}"
@@ -10,18 +10,21 @@ if [ -n "$LANCEDB_DOWNLOAD_URL" ]; then
         echo "Downloading LanceDB from $LANCEDB_DOWNLOAD_URL..."
         
         # Handle Google Drive Links natively using gdown or fallback to standard curl
-        if [[ "$LANCEDB_DOWNLOAD_URL" == *"drive.google.com"* ]]; then
-            echo "Detected Google Drive link. Using robust gdown for large file download..."
-            FILE_ID=$(echo "$LANCEDB_DOWNLOAD_URL" | sed -n 's/.*\/d\/\([a-zA-Z0-9_-]*\).*/\1/p')
-            if [ -n "$FILE_ID" ]; then
-                gdown "$FILE_ID" -O lancedb.tar.gz
-            else
-                gdown --fuzzy "$LANCEDB_DOWNLOAD_URL" -O lancedb.tar.gz
-            fi
-        else
-            # Standard direct download (S3, GitHub Releases, etc.)
-            curl -L "$LANCEDB_DOWNLOAD_URL" -o lancedb.tar.gz
-        fi
+        case "$LANCEDB_DOWNLOAD_URL" in
+            *"drive.google.com"*)
+                echo "Detected Google Drive link. Using robust gdown for large file download..."
+                FILE_ID=$(echo "$LANCEDB_DOWNLOAD_URL" | sed -n 's/.*\/d\/\([a-zA-Z0-9_-]*\).*/\1/p')
+                if [ -n "$FILE_ID" ]; then
+                    gdown "$FILE_ID" -O lancedb.tar.gz
+                else
+                    gdown --fuzzy "$LANCEDB_DOWNLOAD_URL" -O lancedb.tar.gz
+                fi
+                ;;
+            *)
+                # Standard direct download (S3, GitHub Releases, etc.)
+                curl -L "$LANCEDB_DOWNLOAD_URL" -o lancedb.tar.gz
+                ;;
+        esac
         
         echo "Extracting LanceDB..."
         # Extract into the volume
