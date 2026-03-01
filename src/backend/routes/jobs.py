@@ -164,7 +164,6 @@ async def process_batch_background(
         await asyncio.gather(*tasks)
 
         # Final update
-        # Final update
         with get_session() as session:
             job = session.query(Job).filter(Job.id == uuid.UUID(job_id)).first()
             if job:

@@ -195,12 +195,6 @@ def get_collection_documents(collection_id: uuid.UUID) -> list[dict[str, Any]]:
         ]
 
 
-def get_document(document_id: uuid.UUID):  # Returns ORM object for internal use mainly
-    """Get document ORM object (internal use)."""
-    with get_session() as session:
-        return session.query(CollectionDocument).filter(CollectionDocument.id == document_id).first()
-
-
 def get_document_details(document_id: uuid.UUID) -> dict[str, Any] | None:
     """Get document details for API."""
     with get_session() as session:

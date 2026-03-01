@@ -118,6 +118,23 @@ def build_pipeline_config(
     """Build a pipeline config dict from Form params. Shared by pipeline and jobs routes."""
     import json
 
+    from fastapi import HTTPException
+
+    # Validate pipeline combination
+    ocr_active = ocr_model != "skip"
+    correction_active = correction_model != "skip"
+    rag_active = rag_model != "skip"
+    llm_active = llm_model != "skip"
+
+    if not llm_active:
+        raise HTTPException(status_code=400, detail="LLM is required for all pipeline configurations.")
+
+    if (correction_active or rag_active) and not ocr_active:
+        raise HTTPException(
+            status_code=400,
+            detail="OCR is required when Correction or RAG is enabled.",
+        )
+
     api_keys = get_user_api_keys_from_db(user_id)
     return {
         "ocr_model": ocr_model,

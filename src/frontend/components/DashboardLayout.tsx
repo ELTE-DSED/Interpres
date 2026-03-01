@@ -3,6 +3,7 @@
 import { ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import Sidebar from "./Sidebar";
+import Footer from "./Footer";
 
 interface DashboardLayoutProps {
     children: ReactNode;
@@ -35,8 +36,9 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                     />
 
                     {/* Actual content */}
-                    <div className="relative z-10">
+                    <div className="relative z-10 flex flex-col min-h-full">
                         {children}
+                        {!isLandingPage && <Footer />}
                     </div>
                 </div>
             </main>

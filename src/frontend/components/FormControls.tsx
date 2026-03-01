@@ -7,7 +7,6 @@ interface SelectDropdownProps {
     value: string;
     onChange: (v: string) => void;
     options: { id: string; name: string }[];
-    icon: string;
     disabled?: boolean;
 }
 
@@ -16,14 +15,13 @@ export const SelectDropdown: React.FC<SelectDropdownProps> = ({
     value,
     onChange,
     options,
-    icon,
     disabled,
 }) => {
     const id = label.toLowerCase().replace(/\s+/g, '-');
     return (
         <div className="mb-4">
             <label htmlFor={id} className="flex items-center gap-2 mb-2 text-sm font-medium" style={{ color: '#c9a227', fontFamily: 'Cinzel, serif' }}>
-                <span>{icon}</span> {label}
+                {label}
             </label>
             <select
                 id={id}

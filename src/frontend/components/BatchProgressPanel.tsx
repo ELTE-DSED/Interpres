@@ -129,9 +129,8 @@ export default function BatchProgressPanel({ job, files, onReset }: BatchProgres
                     </div>
                 </div>
 
-                {/* File List */}
                 <div className="space-y-2 max-h-80 overflow-y-auto pr-2 scrollbar-thin scrollbar-thumb-[var(--gold)]/30">
-                    {fileStatuses.map((file, idx) => (
+                    {fileStatuses.map((file) => (
                         <div
                             key={file.filename}
                             className={`

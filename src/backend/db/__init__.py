@@ -9,8 +9,6 @@ All functions are exported from submodules for backward compatibility.
 # API key operations
 from .api_keys import (
     delete_api_key,
-    get_api_key,
-    get_masked_api_keys,
     get_user_api_keys,
     save_api_key,
 )
@@ -24,7 +22,6 @@ from .collections import (
     delete_document_record,
     get_collection,
     get_collection_documents,
-    get_document,
     get_document_details,
     get_enabled_collections_for_user,
     get_user_collections,
@@ -79,9 +76,7 @@ __all__ = [
     "create_or_update_user",
     # API Keys
     "save_api_key",
-    "get_api_key",
     "get_user_api_keys",
-    "get_masked_api_keys",
     "delete_api_key",
     # Translations
     "save_image_file",
@@ -109,7 +104,6 @@ __all__ = [
     "delete_collection",
     "create_document",
     "get_collection_documents",
-    "get_document",
     "get_document_details",
     "update_document_status",
     "delete_document_record",

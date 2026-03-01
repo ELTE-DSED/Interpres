@@ -89,7 +89,7 @@ class RAGInterface(ModalInterface, ABC):
         return list(self.DEFAULT_TABLES)
 
 
-class LLMInterface(IsSkipInterface, ABC):
+class LLMInterface(ABC):
     @abstractmethod
     async def generate(self, prompt: str, image: bytes | None = None) -> AsyncGenerator[str, None]:
         """Generate a response with streaming — yields text chunks as they're generated."""

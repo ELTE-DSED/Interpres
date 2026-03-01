@@ -4,7 +4,7 @@ User profile and API key management routes.
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
-from src.backend.db import delete_api_key, get_masked_api_keys, get_user_api_keys, save_api_key
+from src.backend.db import delete_api_key, get_user_api_keys, save_api_key
 from src.backend.db.api_keys import delete_api_key_by_id, get_all_api_keys, set_active_api_key
 
 from .dependencies import get_current_user_required
@@ -71,9 +71,3 @@ async def list_user_api_keys(user: dict = Depends(get_current_user_required)):
 async def list_all_api_keys(user: dict = Depends(get_current_user_required)):
     """List all API keys for a user with masked values."""
     return get_all_api_keys(user["id"])
-
-
-@router.get("/api-keys/masked")
-async def list_masked_api_keys(user: dict = Depends(get_current_user_required)):
-    """Get masked active API keys for display (first 4 + last 4 chars visible)."""
-    return get_masked_api_keys(user["id"])

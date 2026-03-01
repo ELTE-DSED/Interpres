@@ -30,29 +30,6 @@ def save_api_key(user_id: str, provider: str, api_key: str, name: str = "Default
         return new_key.id
 
 
-def get_active_api_key(user_id: str, provider: str) -> str | None:
-    """Get decrypted active API key for a user and provider."""
-    with get_session() as session:
-        key_record = (
-            session.query(ApiKey)
-            .filter(ApiKey.user_id == user_id, ApiKey.provider == provider, ApiKey.is_active.is_(True))
-            .first()
-        )
-
-        if key_record:
-            fernet = get_fernet()
-            try:
-                return fernet.decrypt(key_record.encrypted_key.encode()).decode()
-            except Exception:
-                return None
-        return None
-
-
-def get_api_key(user_id: str, provider: str) -> str | None:
-    """Alias for get_active_api_key for backward compatibility."""
-    return get_active_api_key(user_id, provider)
-
-
 def get_user_api_keys(user_id: str) -> dict[str, bool]:
     """Get which providers have active API keys saved (without revealing keys)."""
     with get_session() as session:
@@ -97,49 +74,24 @@ def get_all_api_keys(user_id: str) -> list[dict]:
         return result
 
 
-def get_masked_api_keys(user_id: str) -> dict[str, str]:
-    """Get masked active API keys for display (first 4 + last 4 chars)."""
-    with get_session() as session:
-        keys = session.query(ApiKey).filter(ApiKey.user_id == user_id, ApiKey.is_active.is_(True)).all()
-
-        result = {}
-        fernet = get_fernet()
-
-        for k in keys:
-            try:
-                decrypted = fernet.decrypt(k.encrypted_key.encode()).decode()
-                if len(decrypted) > 8:
-                    masked = decrypted[:4] + "•" * (len(decrypted) - 8) + decrypted[-4:]
-                else:
-                    masked = "•" * len(decrypted)
-                result[k.provider] = masked
-            except Exception:
-                result[k.provider] = "••••••••"
-
-        return result
-
-
 def set_active_api_key(user_id: str, key_id: int) -> bool:
     """Set a specific key as active for its provider, deactivating others."""
     with get_session() as session:
-        # Get the key to find its provider
         key = session.query(ApiKey).filter(ApiKey.id == key_id, ApiKey.user_id == user_id).first()
 
         if not key:
             return False
 
-        # Deactivate all keys for this provider
         session.query(ApiKey).filter(ApiKey.user_id == user_id, ApiKey.provider == key.provider).update(
             {"is_active": False}
         )
 
-        # Activate the selected key
         key.is_active = True
         return True
 
 
 def delete_api_key(user_id: str, provider: str):
-    """Delete all API keys for a provider (legacy compat)."""
+    """Delete all API keys for a provider."""
     with get_session() as session:
         session.query(ApiKey).filter(ApiKey.user_id == user_id, ApiKey.provider == provider).delete()
 

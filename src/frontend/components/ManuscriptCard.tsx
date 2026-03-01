@@ -123,19 +123,19 @@ export default function ManuscriptCard({
 
                 {/* Model badges */}
                 <div className="absolute top-3 left-3 flex flex-wrap gap-1.5 max-w-[calc(100%-3rem)]">
-                    {ocrModel && (
+                    {ocrModel && ocrModel.toLowerCase() !== "skip" && (
                         <span className="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-full bg-orange-950/70 text-orange-200 border border-orange-500/30 backdrop-blur-sm">
                             {ocrModel}
                         </span>
                     )}
-                    {correctionModel && correctionModel !== "skip" && (
+                    {correctionModel && correctionModel.toLowerCase() !== "skip" && (
                         <span className="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-full bg-teal-950/70 text-teal-200 border border-teal-500/30 backdrop-blur-sm">
                             {correctionModel}
                         </span>
                     )}
-                    {ragModel && ragModel !== "skip" && (
+                    {ragModel && ragModel.toLowerCase() !== "skip" && (
                         <span className="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-full bg-sky-950/70 text-sky-200 border border-sky-500/30 backdrop-blur-sm">
-                            {ragModel}
+                            RAG
                         </span>
                     )}
                     {llmModel && (

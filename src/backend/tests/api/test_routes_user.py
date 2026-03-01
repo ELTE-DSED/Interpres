@@ -7,7 +7,6 @@ from src.backend.routes.dependencies import create_access_token
 def test_user_unauthorized(client):
     assert client.get("/user/api-keys").status_code == 401
     assert client.get("/user/api-keys/all").status_code == 401
-    assert client.get("/user/api-keys/masked").status_code == 401
     assert client.post("/user/api-keys/custom_provider", json={"api_key": "val"}).status_code == 401
     assert client.delete("/user/api-keys/custom_provider").status_code == 401
     assert client.delete("/user/api-keys/id/1").status_code == 401
@@ -102,19 +101,5 @@ def test_list_all_api_keys(mock_get_all, client, db_session):
     data = [{"id": 1, "provider": "openai", "name": "Default", "is_active": True}]
     mock_get_all.return_value = data
     res = client.get("/user/api-keys/all")
-    assert res.status_code == 200
-    assert res.json() == data
-
-
-@patch("src.backend.routes.user.get_masked_api_keys")
-def test_list_masked_api_keys(mock_get_masked, client, db_session):
-    user_id = "test_usr"
-    create_or_update_user(user_id=user_id, email="u@e.com")
-    token = create_access_token({"sub": user_id, "email": "u@e.com"})
-    client.cookies.set("access_token", token)
-
-    data = {"openai": "sk-1...ABCD"}
-    mock_get_masked.return_value = data
-    res = client.get("/user/api-keys/masked")
     assert res.status_code == 200
     assert res.json() == data
