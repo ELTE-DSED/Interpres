@@ -1,35 +1,9 @@
 import { useState, useEffect, useRef } from "react";
-import { Job, API_URL, User } from "./types";
-import { authFetch, clearToken } from "./auth";
+import { Job, API_URL } from "./types";
+import { authFetch } from "./auth";
 
-export function useUser() {
-    const [user, setUser] = useState<User | null>(null);
-    const [authLoading, setAuthLoading] = useState(true);
-
-    useEffect(() => {
-        authFetch(`${API_URL}/auth/me`)
-            .then(res => res.ok ? res.json() : Promise.reject())
-            .then(data => {
-                setUser(data);
-                setAuthLoading(false);
-            })
-            .catch(() => {
-                setUser(null);
-                setAuthLoading(false);
-            });
-    }, []);
-
-    const handleLogin = () => {
-        window.location.href = `${API_URL}/auth/login`;
-    };
-
-    const handleLogout = () => {
-        clearToken();
-        window.location.href = "/";
-    };
-
-    return { user, authLoading, isAuthenticated: !!user, handleLogin, handleLogout };
-}
+// Re-export useUser from AuthContext (fetches once, shares across pages)
+export { useUser } from "./AuthContext";
 
 export function useJobPolling(initialJobId: string | null = null) {
     const [jobId, setJobId] = useState<string | null>(initialJobId);

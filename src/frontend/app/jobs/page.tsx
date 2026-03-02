@@ -60,7 +60,7 @@ export default function JobsDashboard() {
                 label: "Delete",
                 onClick: async () => {
                     try {
-                        const res = await fetch(`${API_URL}/jobs/${id}`, {
+                        const res = await authFetch(`${API_URL}/jobs/${id}`, {
                             method: 'DELETE',
                                                     });
                         if (res.ok) {

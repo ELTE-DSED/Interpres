@@ -90,7 +90,7 @@ export default function Home() {
 
   // Fetch available models
   useEffect(() => {
-    fetch(`${API_URL}/models`)
+    authFetch(`${API_URL}/models`)
       .then(res => res.json())
       .then(data => setAvailableModels(data))
       .catch(err => console.error("Failed to fetch models:", err));
@@ -323,7 +323,7 @@ export default function Home() {
     appendModelFields(formData);
 
     try {
-      const res = await fetch(`${API_URL}/jobs/batch`, {
+      const res = await authFetch(`${API_URL}/jobs/batch`, {
         method: "POST",
                 body: formData
       });
@@ -372,7 +372,7 @@ export default function Home() {
 
     try {
       // Step 1: Start the pipeline as a background job
-      const startRes = await fetch(`${API_URL}/pipeline/start`, {
+      const startRes = await authFetch(`${API_URL}/pipeline/start`, {
         method: "POST",
         body: formData,
               });
@@ -387,7 +387,7 @@ export default function Home() {
       setPollingJobId(job_id); // DB polling fallback (works even if SSE disconnects)
 
       // Step 2: Connect to SSE stream for live word-by-word updates
-      const sseRes = await fetch(`${API_URL}/pipeline/stream/${job_id}`, {
+      const sseRes = await authFetch(`${API_URL}/pipeline/stream/${job_id}`, {
                 signal: abortControllerRef.current.signal,
       });
 
@@ -595,7 +595,7 @@ export default function Home() {
                     onClick={async () => {
                       // Request cancellation via backend - keep polling to see result
                       try {
-                        const res = await fetch(`${API_URL}/jobs/${currentJobId}`, {
+                        const res = await authFetch(`${API_URL}/jobs/${currentJobId}`, {
                           method: 'DELETE',
                                                   });
                         if (res.ok) {

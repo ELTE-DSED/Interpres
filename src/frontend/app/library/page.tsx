@@ -69,7 +69,7 @@ export default function LibraryPage() {
 
         setIsCreating(true);
         try {
-            const res = await fetch(`${API_URL}/api/collections/`, {
+            const res = await authFetch(`${API_URL}/api/collections/`, {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
@@ -103,7 +103,7 @@ export default function LibraryPage() {
         setCollections(cols => cols.map(c => c.id === id ? { ...c, is_enabled: !currentState } : c));
 
         try {
-            const res = await fetch(`${API_URL}/api/collections/${id}`, {
+            const res = await authFetch(`${API_URL}/api/collections/${id}`, {
                 method: "PATCH",
                 headers: {
                     "Content-Type": "application/json",
@@ -133,7 +133,7 @@ export default function LibraryPage() {
                 label: "Delete",
                 onClick: async () => {
                     try {
-                        await fetch(`${API_URL}/api/collections/${id}`, {
+                        await authFetch(`${API_URL}/api/collections/${id}`, {
                             method: "DELETE",
                                                     });
                         fetchCollections();

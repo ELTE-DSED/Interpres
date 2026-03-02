@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Cinzel, Cormorant_Garamond, Cardo } from "next/font/google";
 import "./globals.css";
 import DashboardLayout from "@/components/DashboardLayout";
+import Providers from "./providers";
 import { Toaster } from "sonner";
 
 const cinzel = Cinzel({
@@ -41,9 +42,11 @@ export default function RootLayout({
       <body
         className={`${cinzel.variable} ${cormorant.variable} ${cardo.variable} antialiased`}
       >
-        <DashboardLayout>
-          {children}
-        </DashboardLayout>
+        <Providers>
+          <DashboardLayout>
+            {children}
+          </DashboardLayout>
+        </Providers>
         <Toaster
           theme="dark"
           position="top-center"

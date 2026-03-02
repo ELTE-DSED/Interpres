@@ -46,7 +46,7 @@ export default function EditPromptPage() {
         setError(null);
 
         try {
-            const res = await fetch(`${API_URL}/prompts/${promptId}`, {
+            const res = await authFetch(`${API_URL}/prompts/${promptId}`, {
                 method: "PUT",
                 headers: {
                     "Content-Type": "application/json",

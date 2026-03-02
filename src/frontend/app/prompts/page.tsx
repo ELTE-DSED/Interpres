@@ -57,7 +57,7 @@ export default function PromptsPage() {
                 label: "Delete",
                 onClick: async () => {
                     try {
-                        const res = await fetch(`${API_URL}/prompts/${id}`, {
+                        const res = await authFetch(`${API_URL}/prompts/${id}`, {
                             method: "DELETE",
                                                     });
 

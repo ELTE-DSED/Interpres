@@ -95,7 +95,7 @@ export default function CollectionDetailPage() {
             const formData = new FormData();
             formData.append("file", file);
 
-            const res = await fetch(`${API_URL}/api/collections/${id}/documents`, {
+            const res = await authFetch(`${API_URL}/api/collections/${id}/documents`, {
                 method: "POST",
                                 body: formData
             });
@@ -129,7 +129,7 @@ export default function CollectionDetailPage() {
                 label: "Delete",
                 onClick: async () => {
                     try {
-                        await fetch(`${API_URL}/api/collections/${id}/documents/${docId}`, {
+                        await authFetch(`${API_URL}/api/collections/${id}/documents/${docId}`, {
                             method: "DELETE",
                                                     });
                         setDocuments(docs => docs.filter(d => d.id !== docId));

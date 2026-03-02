@@ -66,7 +66,7 @@ export default function ApiKeysPage() {
 
         setSaving(true);
         try {
-            const res = await fetch(`${API_URL}/user/api-keys/${newKeyProvider}`, {
+            const res = await authFetch(`${API_URL}/user/api-keys/${newKeyProvider}`, {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
@@ -93,7 +93,7 @@ export default function ApiKeysPage() {
 
     const handleActivateKey = async (keyId: number) => {
         try {
-            const res = await fetch(`${API_URL}/user/api-keys/activate`, {
+            const res = await authFetch(`${API_URL}/user/api-keys/activate`, {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
@@ -115,7 +115,7 @@ export default function ApiKeysPage() {
                 label: "Delete",
                 onClick: async () => {
                     try {
-                        const res = await fetch(`${API_URL}/user/api-keys/id/${keyId}`, {
+                        const res = await authFetch(`${API_URL}/user/api-keys/id/${keyId}`, {
                             method: "DELETE",
                                                     });
 

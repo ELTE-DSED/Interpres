@@ -69,7 +69,7 @@ export default function HistoryPage() {
                 label: "Delete",
                 onClick: async () => {
                     try {
-                        await fetch(`${API_URL}/translations/${id}`, {
+                        await authFetch(`${API_URL}/translations/${id}`, {
                             method: "DELETE",
                                                     });
                         fetchTranslations();
@@ -91,7 +91,7 @@ export default function HistoryPage() {
     const handleToggleShare = async (id: number, currentlyShared: boolean) => {
         try {
             const endpoint = currentlyShared ? 'unshare' : 'share';
-            const res = await fetch(`${API_URL}/translations/${id}/${endpoint}`, {
+            const res = await authFetch(`${API_URL}/translations/${id}/${endpoint}`, {
                 method: "POST",
                             });
 
