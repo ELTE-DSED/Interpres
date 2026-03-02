@@ -35,13 +35,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
 
         authFetch(`${API_URL}/auth/me`)
-            .then(res => res.ok ? res.json() : Promise.reject())
+            .then(res => {
+                if (res.ok) return res.json();
+                if (res.status === 401 || res.status === 403) {
+                    clearToken();
+                }
+                return Promise.reject(new Error(`Auth failed with status ${res.status}`));
+            })
             .then(data => {
                 setUser(data);
                 setAuthLoading(false);
             })
             .catch(() => {
-                clearToken();
                 setUser(null);
                 setAuthLoading(false);
             });

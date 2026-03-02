@@ -13,11 +13,12 @@ function CallbackHandler() {
         const token = searchParams.get("token");
         if (token) {
             setToken(token);
-            router.replace("/scriptorium");
+            // Hard redirect ensures AuthProvider mounts with fresh token
+            window.location.href = "/scriptorium";
         } else {
-            router.replace("/?error=no_token");
+            window.location.href = "/?error=no_token";
         }
-    }, [searchParams, router]);
+    }, [searchParams]);
 
     return (
         <div className="flex items-center justify-center h-screen bg-[#0d0a07]">
