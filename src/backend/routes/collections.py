@@ -7,7 +7,6 @@ import os
 import shutil
 import uuid
 from datetime import datetime
-from pathlib import Path
 
 import lancedb
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile
@@ -34,10 +33,7 @@ from src.backend.utils.text_processing import chunk_text, extract_text_from_file
 logger = logging.getLogger(__name__)
 
 BATCH_SIZE = 64
-LANCEDB_PATH = os.environ.get(
-    "LANCEDB_PATH",
-    str(Path(__file__).resolve().parent.parent.parent.parent / "lancedb_data"),
-)
+LANCEDB_PATH = os.environ.get("LANCEDB_PATH")
 
 router = APIRouter(prefix="/api/collections", tags=["collections"])
 
@@ -173,7 +169,6 @@ class CollectionResponse(BaseModel):
     name: str
     description: str | None
     scope: str
-    embedding_model: str
     collection_key: str
     is_enabled: bool
     document_count: int
@@ -230,7 +225,6 @@ def create_new_collection(payload: CollectionCreate, user: dict = Depends(get_cu
         collection_key=collection_key,
         user_id=user["id"],
         scope="private",
-        embedding_model="models/gemini-embedding-001",
     )
 
     col = get_collection(collection_id)

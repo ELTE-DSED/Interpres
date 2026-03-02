@@ -21,7 +21,6 @@ def create_collection(
     user_id: str | None = None,
     description: str | None = None,
     scope: str = "private",
-    embedding_model: str = "models/gemini-embedding-001",
 ) -> uuid.UUID:
     """Create a new vector collection (global or user-private)."""
     with get_session() as session:
@@ -31,7 +30,6 @@ def create_collection(
             description=description,
             collection_key=collection_key,
             scope=scope,
-            embedding_model=embedding_model,
             is_enabled=True,
         )
         session.add(collection)
@@ -62,7 +60,6 @@ def get_user_collections(user_id: str, include_global: bool = True) -> list[dict
                 "name": c.name,
                 "description": c.description,
                 "scope": c.scope,
-                "embedding_model": c.embedding_model,
                 "collection_key": c.collection_key,
                 "is_enabled": c.is_enabled,
                 "document_count": c.document_count,
@@ -88,7 +85,6 @@ def get_enabled_collections_for_user(user_id: str) -> list[dict[str, Any]]:
             {
                 "id": str(c.id),
                 "collection_key": c.collection_key,
-                "embedding_model": c.embedding_model,
                 "scope": c.scope,
                 "user_id": c.user_id,
             }
@@ -107,7 +103,6 @@ def get_collection(collection_id: uuid.UUID) -> dict[str, Any] | None:
                 "name": c.name,
                 "description": c.description,
                 "scope": c.scope,
-                "embedding_model": c.embedding_model,
                 "collection_key": c.collection_key,
                 "is_enabled": c.is_enabled,
                 "document_count": c.document_count,
