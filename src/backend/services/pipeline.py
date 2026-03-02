@@ -91,7 +91,7 @@ class Pipeline:
             """Split text into multi-word chunks for smoother streaming through proxies."""
             words = text.split(" ")
             for i in range(0, len(words), chunk_size):
-                chunk_words = words[i:i + chunk_size]
+                chunk_words = words[i : i + chunk_size]
                 chunk_str = " ".join(chunk_words)
                 if i + chunk_size < len(words):
                     chunk_str += " "

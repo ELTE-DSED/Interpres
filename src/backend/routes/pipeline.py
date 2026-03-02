@@ -247,7 +247,7 @@ async def stream_pipeline(job_id: str, request: Request):
         try:
             # Send 2KB padding string to bypass initial reverse proxy (Envoy/Cloudflare) sniffing/buffering
             yield f": {'x' * 2048}\n\n"
-            
+
             while True:
                 try:
                     event = await asyncio.wait_for(queue.get(), timeout=30)
