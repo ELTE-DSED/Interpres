@@ -86,15 +86,16 @@ class Pipeline:
         Also yields chunk events for streaming text: {"stage": "<stage>_chunk", "chunk": str}
         """
 
-        # Helper to yield text in word chunks for typewriter effect
-        def stream_text(text: str):
-            """Split text into word chunks for streaming effect."""
+        # Helper to yield text in word chunks for streaming effect
+        def stream_text(text: str, chunk_size=4):
+            """Split text into multi-word chunks for smoother streaming through proxies."""
             words = text.split(" ")
-            for i, word in enumerate(words):
-                if i < len(words) - 1:
-                    yield word + " "
-                else:
-                    yield word
+            for i in range(0, len(words), chunk_size):
+                chunk_words = words[i:i + chunk_size]
+                chunk_str = " ".join(chunk_words)
+                if i + chunk_size < len(words):
+                    chunk_str += " "
+                yield chunk_str
 
         def has_error(lines: list[str]) -> str | None:
             """Check if any line is an error message. Returns error string or None."""
@@ -123,7 +124,7 @@ class Pipeline:
                 # Stream OCR result word by word with delay
                 for chunk in stream_text(ocr_text):
                     yield {"stage": "ocr_chunk", "chunk": chunk}
-                    await asyncio.sleep(0.015)
+                    await asyncio.sleep(0.04)
                 yield {"stage": "ocr", "status": "completed", "result": ocr_text}
                 _logger.info("[OCR] %s", ocr_text[:300])
 
@@ -146,7 +147,7 @@ class Pipeline:
                 # Stream Correction result word by word with delay
                 for chunk in stream_text(corrected_text):
                     yield {"stage": "correction_chunk", "chunk": chunk}
-                    await asyncio.sleep(0.015)
+                    await asyncio.sleep(0.04)
                 yield {"stage": "correction", "status": "completed", "result": corrected_text}
                 _logger.info("[CORRECTION] %s", corrected_text[:300])
 
@@ -174,7 +175,7 @@ class Pipeline:
                     rag_text = "\n\n".join(context_docs)
                     for chunk in stream_text(rag_text):
                         yield {"stage": "rag_chunk", "chunk": chunk}
-                        await asyncio.sleep(0.015)
+                        await asyncio.sleep(0.04)
                 yield {"stage": "rag", "status": "completed", "result": context_docs}
                 _logger.info("[RAG] %d sources retrieved", len(context_docs))
                 for i, doc in enumerate(context_docs[:3]):
@@ -212,29 +213,15 @@ class Pipeline:
 
             full_prompt = "\n\n".join(prompt_parts)
 
-            # Collect full LLM response and stream the 'translation' field live
-            import re
+            # Collect full LLM response silently (it's JSON, not user-facing)
             llm_response = ""
-            last_translation_len = 0
-            
             async for chunk in self.llm.generate(full_prompt, image_input=image_input):
                 if "[ERROR]" in chunk:
-                    yield {"stage": "llm", "status": "error", "result": chunk}
-                    return
+                    error_msg = chunk.replace("[ERROR]", "").strip()
+                    raise RuntimeError(error_msg or "LLM generation failed")
                 llm_response += chunk
-                
-                # Extract the translation string so far, handling escaped quotes
-                match = re.search(r'"translation"\s*:\s*"((?:[^"\\]|\\.)*)', llm_response)
-                if match:
-                    current_translation = match.group(1)
-                    if len(current_translation) > last_translation_len:
-                        new_text = current_translation[last_translation_len:]
-                        # Unescape basic JSON characters for live viewing
-                        new_text = new_text.replace('\\n', '\n').replace('\\"', '"').replace('\\\\', '\\')
-                        yield {"stage": "llm_chunk", "chunk": new_text}
-                        last_translation_len = len(current_translation)
 
-            # Parse structured JSON response for the final saved result
+            # Parse structured JSON response
             try:
                 parsed = json.loads(llm_response)
                 translation = parsed.get("translation", llm_response)
@@ -247,6 +234,11 @@ class Pipeline:
             _logger.info("[LLM] raw json: %s", llm_response[:500])
             _logger.info("[LLM] translation: %s", translation[:300])
             _logger.info("[LLM] note: %s", note[:200] if note else "(none)")
+
+            # Fake-stream the parsed translation text to frontend
+            for chunk in stream_text(translation):
+                yield {"stage": "llm_chunk", "chunk": chunk}
+                await asyncio.sleep(0.015)
 
             yield {
                 "stage": "llm",

@@ -245,6 +245,9 @@ async def stream_pipeline(job_id: str, request: Request):
     async def sse_reader():
         queue = event_bus.subscribe(job_id)
         try:
+            # Send 2KB padding string to bypass initial reverse proxy (Envoy/Cloudflare) sniffing/buffering
+            yield f": {'x' * 2048}\n\n"
+            
             while True:
                 try:
                     event = await asyncio.wait_for(queue.get(), timeout=30)
