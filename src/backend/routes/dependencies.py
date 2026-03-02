@@ -47,9 +47,17 @@ def verify_token(token: str) -> dict | None:
         return None
 
 
+def _extract_token(request: Request) -> str | None:
+    """Extract JWT from Authorization header (preferred) or cookie (fallback for tests)."""
+    auth_header = request.headers.get("authorization", "")
+    if auth_header.startswith("Bearer "):
+        return auth_header[7:]
+    return request.cookies.get("access_token")
+
+
 def get_current_user_id(request: Request) -> str | None:
-    """Extract user ID from the access_token cookie."""
-    token = request.cookies.get("access_token")
+    """Extract user ID from token."""
+    token = _extract_token(request)
     if not token:
         return None
     try:
@@ -70,8 +78,8 @@ def get_user_api_keys_from_db(user_id: str | None) -> dict:
 
 
 def get_current_user_optional(request: Request) -> dict | None:
-    """Get current user from HttpOnly cookie (optional - returns None if not authenticated)."""
-    token = request.cookies.get("access_token")
+    """Get current user from token (optional - returns None if not authenticated)."""
+    token = _extract_token(request)
     if not token:
         return None
 

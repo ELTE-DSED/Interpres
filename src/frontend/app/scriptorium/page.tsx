@@ -9,6 +9,7 @@ import ModelConfigPanel from "@/components/ModelConfigPanel";
 import { ImageUpload } from "@/components/ImageUpload";
 import { PromptInput } from "@/components/PromptInput";
 import ReactMarkdown from "react-markdown";
+import { authFetch } from "@/lib/auth";
 import { useUser, useJobPolling } from "@/lib/hooks";
 import PageHeader from "@/components/PageHeader";
 
@@ -106,9 +107,7 @@ export default function Home() {
 
   const fetchSavedPrompts = useCallback(() => {
     if (user) {
-      fetch(`${API_URL}/prompts`, {
-        credentials: "include",
-      })
+      authFetch(`${API_URL}/prompts`)
         .then(res => res.json())
         .then(data => setSavedPrompts(data.prompts || []))
         .catch(() => setSavedPrompts([]));
@@ -119,9 +118,7 @@ export default function Home() {
 
   const fetchCollections = useCallback(() => {
     if (user) {
-      fetch(`${API_URL}/api/collections/`, {
-        credentials: "include",
-      })
+      authFetch(`${API_URL}/api/collections/`)
         .then(res => res.json())
         .then(data => {
           const enabledCollections = data.filter((c: Collection) => c.is_enabled);
@@ -328,8 +325,7 @@ export default function Home() {
     try {
       const res = await fetch(`${API_URL}/jobs/batch`, {
         method: "POST",
-        credentials: "include",
-        body: formData
+                body: formData
       });
 
       if (!res.ok) throw new Error("Failed to start batch job");
@@ -379,8 +375,7 @@ export default function Home() {
       const startRes = await fetch(`${API_URL}/pipeline/start`, {
         method: "POST",
         body: formData,
-        credentials: "include",
-      });
+              });
 
       if (startRes.status === 401) {
         throw new Error("Authentication required. Please log in.");
@@ -393,8 +388,7 @@ export default function Home() {
 
       // Step 2: Connect to SSE stream for live word-by-word updates
       const sseRes = await fetch(`${API_URL}/pipeline/stream/${job_id}`, {
-        credentials: "include",
-        signal: abortControllerRef.current.signal,
+                signal: abortControllerRef.current.signal,
       });
 
       if (!sseRes.ok) {
@@ -603,8 +597,7 @@ export default function Home() {
                       try {
                         const res = await fetch(`${API_URL}/jobs/${currentJobId}`, {
                           method: 'DELETE',
-                          credentials: 'include',
-                        });
+                                                  });
                         if (res.ok) {
                           toast.warning("Cancellation requested. Job will stop after current file completes.");
                         } else {

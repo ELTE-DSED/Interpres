@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { authFetch } from "@/lib/auth";
 import { Job, API_URL, Translation } from "@/lib/types";
 import TranslationModal from "@/components/TranslationModal";
 
@@ -25,9 +26,7 @@ export default function BatchProgressPanel({ job, files, onReset }: BatchProgres
     const handleViewTranslation = async (translationId: string) => {
         setLoadingTranslationId(translationId);
         try {
-            const res = await fetch(`${API_URL}/translations/${translationId}`, {
-                credentials: "include",
-            });
+            const res = await authFetch(`${API_URL}/translations/${translationId}`);
             if (res.ok) {
                 const data = await res.json();
                 setSelectedTranslation(data);

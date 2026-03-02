@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { useRouter, useParams } from "next/navigation";
 import Link from "next/link";
+import { authFetch } from "@/lib/auth";
 import { API_URL } from "@/lib/types";
 
 
@@ -20,9 +21,7 @@ export default function EditPromptPage() {
     useEffect(() => {
         const fetchPrompt = async () => {
             try {
-                const res = await fetch(`${API_URL}/prompts/${promptId}`, {
-                    credentials: "include",
-                });
+                const res = await authFetch(`${API_URL}/prompts/${promptId}`);
 
                 if (!res.ok) throw new Error("Failed to fetch prompt");
 
@@ -52,8 +51,7 @@ export default function EditPromptPage() {
                 headers: {
                     "Content-Type": "application/json",
                 },
-                credentials: "include",
-                body: JSON.stringify({ title, content }),
+                                body: JSON.stringify({ title, content }),
             });
 
             if (!res.ok) throw new Error("Failed to update prompt");

@@ -38,7 +38,7 @@ async def auth_callback(request: Request):
             raise HTTPException(status_code=400, detail="Failed to get user info")
 
         # Create or update user in database
-        user = create_or_update_user(
+        create_or_update_user(
             user_id=user_info["sub"],
             email=user_info["email"],
             name=user_info.get("name"),
@@ -46,22 +46,10 @@ async def auth_callback(request: Request):
         )
 
         # Create JWT token
-        access_token = create_access_token({"sub": user["id"], "email": user["email"]})
+        access_token = create_access_token({"sub": user_info["sub"], "email": user_info["email"]})
 
-        # Redirect WITHOUT the token in the URL
-        response = RedirectResponse(url=f"{FRONTEND_URL}/scriptorium")
-
-        # Set the token securely in an HttpOnly cookie
-        is_secure = FRONTEND_URL.startswith("https")
-        response.set_cookie(
-            key="access_token",
-            value=access_token,
-            httponly=True,  # Prevents JavaScript access (XSS protection)
-            secure=is_secure,  # Requires HTTPS in production, False for local http
-            samesite="none",  # Required for cross-origin (Vercel FE → Railway BE)
-            max_age=60 * 60 * 24 * 7,  # 7 days, to match JWT expiration
-        )
-        return response
+        # Redirect to frontend callback page with token in URL
+        return RedirectResponse(url=f"{FRONTEND_URL}/auth/callback?token={access_token}")
 
     except Exception as e:
         return RedirectResponse(f"{FRONTEND_URL}?error={str(e)}")

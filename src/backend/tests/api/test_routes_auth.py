@@ -45,7 +45,7 @@ def test_login_success_redirect(client, monkeypatch):
 
 
 def test_callback_success(client, db_session):
-    """Test successful OAuth callback user logic flow and JWT creation."""
+    """Test successful OAuth callback redirects with token in URL."""
     with patch.object(oauth.google, "authorize_access_token", new_callable=AsyncMock) as mock_access_req:
         mock_access_req.return_value = {
             "userinfo": {
@@ -58,12 +58,7 @@ def test_callback_success(client, db_session):
 
         response = client.get("/auth/callback", follow_redirects=False)
         assert response.status_code in (302, 303, 307)
-        assert "scriptorium" in response.headers["location"]
-
-        # Check that HTTPOnly cookie was set securely
-        cookies = [cookie for cookie in response.headers.get_list("set-cookie") if "access_token=" in cookie]
-        assert len(cookies) == 1
-        assert "HttpOnly" in cookies[0]
+        assert "auth/callback?token=" in response.headers["location"]
 
 
 def test_callback_missing_userinfo(client):

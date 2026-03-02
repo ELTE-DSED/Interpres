@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import { toast } from "sonner";
 import ManuscriptCard from "@/components/ManuscriptCard";
 import TranslationModal from "@/components/TranslationModal";
+import { authFetch } from "@/lib/auth";
 import { API_URL, Translation } from "@/lib/types";
 import PageHeader from "@/components/PageHeader";
 
@@ -34,11 +35,8 @@ export default function HistoryPage() {
         setError(null);
 
         try {
-            const res = await fetch(
-                `${API_URL}/translations?limit=${limit}&offset=${page * limit}`,
-                {
-                    credentials: "include",
-                }
+            const res = await authFetch(
+                `${API_URL}/translations?limit=${limit}&offset=${page * limit}`
             );
 
             if (res.status === 401) {
@@ -73,8 +71,7 @@ export default function HistoryPage() {
                     try {
                         await fetch(`${API_URL}/translations/${id}`, {
                             method: "DELETE",
-                            credentials: "include",
-                        });
+                                                    });
                         fetchTranslations();
                         toast.success("Manuscript deleted");
                     } catch (err) {
@@ -96,8 +93,7 @@ export default function HistoryPage() {
             const endpoint = currentlyShared ? 'unshare' : 'share';
             const res = await fetch(`${API_URL}/translations/${id}/${endpoint}`, {
                 method: "POST",
-                credentials: "include",
-            });
+                            });
 
             if (!res.ok) throw new Error("Failed to toggle share status");
 

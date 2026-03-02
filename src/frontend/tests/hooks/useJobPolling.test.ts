@@ -28,7 +28,9 @@ describe('useJobPolling', () => {
         await waitFor(() => expect(fetchSpy).toHaveBeenCalled());
         expect(fetchSpy).toHaveBeenCalledWith(
             expect.stringContaining('/jobs/job-123'),
-            expect.objectContaining({ credentials: 'include' }),
+            expect.objectContaining({
+                headers: expect.any(Headers),
+            }),
         );
     });
 

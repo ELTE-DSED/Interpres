@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
+import { authFetch } from "@/lib/auth";
 import { API_URL } from "@/lib/types";
 import PageHeader from "@/components/PageHeader";
 
@@ -25,9 +26,7 @@ export default function PromptsPage() {
 
     const fetchPrompts = useCallback(async () => {
         try {
-            const res = await fetch(`${API_URL}/prompts`, {
-                credentials: "include",
-            });
+            const res = await authFetch(`${API_URL}/prompts`);
 
             if (res.status === 401) {
                 setError("Please log in to manage your prompts");
@@ -60,8 +59,7 @@ export default function PromptsPage() {
                     try {
                         const res = await fetch(`${API_URL}/prompts/${id}`, {
                             method: "DELETE",
-                            credentials: "include",
-                        });
+                                                    });
 
                         if (!res.ok) throw new Error("Failed to delete prompt");
                         fetchPrompts();

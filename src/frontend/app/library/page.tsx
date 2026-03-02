@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
+import { authFetch } from "@/lib/auth";
 import { API_URL } from "@/lib/types";
 import PageHeader from "@/components/PageHeader";
 
@@ -36,9 +37,7 @@ export default function LibraryPage() {
         setLoading(true);
         setError(null);
         try {
-            const res = await fetch(`${API_URL}/api/collections/`, {
-                credentials: "include",
-            });
+            const res = await authFetch(`${API_URL}/api/collections/`);
 
             if (res.status === 401) {
                 setError("Please log in to manage your knowledge library");
@@ -75,8 +74,7 @@ export default function LibraryPage() {
                 headers: {
                     "Content-Type": "application/json",
                 },
-                credentials: "include",
-                body: JSON.stringify({
+                                body: JSON.stringify({
                     name: newCollectionName,
                     description: newCollectionDescription,
 
@@ -110,8 +108,7 @@ export default function LibraryPage() {
                 headers: {
                     "Content-Type": "application/json",
                 },
-                credentials: "include",
-                body: JSON.stringify({ is_enabled: !currentState })
+                                body: JSON.stringify({ is_enabled: !currentState })
             });
 
             if (!res.ok) {
@@ -138,8 +135,7 @@ export default function LibraryPage() {
                     try {
                         await fetch(`${API_URL}/api/collections/${id}`, {
                             method: "DELETE",
-                            credentials: "include",
-                        });
+                                                    });
                         fetchCollections();
                         toast.success("Collection deleted");
                     } catch {

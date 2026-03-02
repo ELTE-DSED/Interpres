@@ -1,12 +1,13 @@
 import { useState, useEffect, useRef } from "react";
 import { Job, API_URL, User } from "./types";
+import { authFetch, clearToken } from "./auth";
 
 export function useUser() {
     const [user, setUser] = useState<User | null>(null);
     const [authLoading, setAuthLoading] = useState(true);
 
     useEffect(() => {
-        fetch(`${API_URL}/auth/me`, { credentials: "include" })
+        authFetch(`${API_URL}/auth/me`)
             .then(res => res.ok ? res.json() : Promise.reject())
             .then(data => {
                 setUser(data);
@@ -23,7 +24,8 @@ export function useUser() {
     };
 
     const handleLogout = () => {
-        window.location.href = `${API_URL}/auth/logout`;
+        clearToken();
+        window.location.href = "/";
     };
 
     return { user, authLoading, isAuthenticated: !!user, handleLogin, handleLogout };
@@ -55,9 +57,7 @@ export function useJobPolling(initialJobId: string | null = null) {
 
         const fetchStatus = async () => {
             try {
-                const res = await fetch(`${API_URL}/jobs/${jobId}`, {
-                    credentials: "include",
-                });
+                const res = await authFetch(`${API_URL}/jobs/${jobId}`);
                 if (!res.ok) {
                     if (res.status === 404) throw new Error("Job not found");
                     throw new Error("Failed to fetch job status");

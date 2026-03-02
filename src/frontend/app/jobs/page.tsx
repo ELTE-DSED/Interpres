@@ -6,6 +6,7 @@ import UserMenu from "@/components/UserMenu";
 import PipelineStage from "@/components/PipelineStage";
 import PageHeader from "@/components/PageHeader";
 
+import { authFetch } from "@/lib/auth";
 import { Job, API_URL } from "@/lib/types";
 import { useUser } from "@/lib/hooks";
 import { toast } from "sonner";
@@ -40,7 +41,7 @@ export default function JobsDashboard() {
     const fetchJobs = useCallback(async () => {
         if (!isAuthenticated) return;
         try {
-            const res = await fetch(`${API_URL}/jobs`, { credentials: "include" });
+            const res = await authFetch(`${API_URL}/jobs`);
             if (res.ok) {
                 const data = await res.json();
                 setJobs(data);
@@ -61,8 +62,7 @@ export default function JobsDashboard() {
                     try {
                         const res = await fetch(`${API_URL}/jobs/${id}`, {
                             method: 'DELETE',
-                            credentials: 'include',
-                        });
+                                                    });
                         if (res.ok) {
                             setJobs(prev => prev.filter(j => j.id !== id));
                             toast.success("Job deleted");

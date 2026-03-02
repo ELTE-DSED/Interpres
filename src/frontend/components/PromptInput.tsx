@@ -2,6 +2,7 @@
 
 import React, { useRef, useEffect, useState } from 'react';
 import { SavedPrompt, API_URL } from '@/lib/types';
+import { authFetch } from '@/lib/auth';
 import { toast } from 'sonner';
 
 interface PromptInputProps {
@@ -43,11 +44,10 @@ export const PromptInput: React.FC<PromptInputProps> = ({
 
         setIsSaving(true);
         try {
-            const res = await fetch(`${API_URL}/prompts`, {
+            const res = await authFetch(`${API_URL}/prompts`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ title: newPromptTitle.trim(), content: prompt.trim() }),
-                credentials: "include",
             });
 
             if (!res.ok) throw new Error("Failed to save prompt");

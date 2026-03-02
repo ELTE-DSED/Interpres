@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
+import { authFetch } from "@/lib/auth";
 import { API_URL } from "@/lib/types";
 import PageHeader from "@/components/PageHeader";
 
@@ -44,9 +45,7 @@ export default function CollectionDetailPage() {
         setError(null);
         try {
             // Fetch Collection Info
-            const resCol = await fetch(`${API_URL}/api/collections/${id}`, {
-                credentials: "include",
-            });
+            const resCol = await authFetch(`${API_URL}/api/collections/${id}`);
             if (!resCol.ok) {
                 if (resCol.status === 401) throw new Error("Please log in to view this collection");
                 if (resCol.status === 404) throw new Error("Collection not found");
@@ -57,9 +56,7 @@ export default function CollectionDetailPage() {
             setCollection(colData);
 
             // Fetch Documents
-            const resDocs = await fetch(`${API_URL}/api/collections/${id}/documents`, {
-                credentials: "include",
-            });
+            const resDocs = await authFetch(`${API_URL}/api/collections/${id}/documents`);
             if (resDocs.ok) {
                 const docsData = await resDocs.json();
                 setDocuments(docsData);
@@ -80,9 +77,7 @@ export default function CollectionDetailPage() {
         if (documents.some(d => d.status === "pending" || d.status === "processing")) {
             const interval = setInterval(() => {
                 // Silent refresh of docs
-                fetch(`${API_URL}/api/collections/${id}/documents`, {
-                    credentials: "include",
-                })
+                authFetch(`${API_URL}/api/collections/${id}/documents`)
                     .then(r => r.json())
                     .then(d => setDocuments(d))
                     .catch(() => { });
@@ -102,8 +97,7 @@ export default function CollectionDetailPage() {
 
             const res = await fetch(`${API_URL}/api/collections/${id}/documents`, {
                 method: "POST",
-                credentials: "include",
-                body: formData
+                                body: formData
             });
 
             if (!res.ok) {
@@ -112,9 +106,7 @@ export default function CollectionDetailPage() {
             }
 
             // Refresh list
-            const resDocs = await fetch(`${API_URL}/api/collections/${id}/documents`, {
-                credentials: "include",
-            });
+            const resDocs = await authFetch(`${API_URL}/api/collections/${id}/documents`);
             if (resDocs.ok) {
                 const docsData = await resDocs.json();
                 setDocuments(docsData);
@@ -139,8 +131,7 @@ export default function CollectionDetailPage() {
                     try {
                         await fetch(`${API_URL}/api/collections/${id}/documents/${docId}`, {
                             method: "DELETE",
-                            credentials: "include",
-                        });
+                                                    });
                         setDocuments(docs => docs.filter(d => d.id !== docId));
                         toast.success("Document removed");
                     } catch {

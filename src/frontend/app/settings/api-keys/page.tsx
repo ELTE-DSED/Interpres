@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { toast } from "sonner";
+import { authFetch } from "@/lib/auth";
 import { API_URL } from "@/lib/types";
 import PageHeader from "@/components/PageHeader";
 
@@ -37,9 +38,7 @@ export default function ApiKeysPage() {
 
     const fetchKeys = useCallback(async () => {
         try {
-            const res = await fetch(`${API_URL}/user/api-keys/all`, {
-                credentials: "include",
-            });
+            const res = await authFetch(`${API_URL}/user/api-keys/all`);
 
             if (res.status === 401) {
                 setError("Please log in to manage API keys");
@@ -72,8 +71,7 @@ export default function ApiKeysPage() {
                 headers: {
                     "Content-Type": "application/json",
                 },
-                credentials: "include",
-                body: JSON.stringify({
+                                body: JSON.stringify({
                     api_key: newKeyValue,
                     name: newKeyName || "Default",
                     set_active: true,
@@ -100,8 +98,7 @@ export default function ApiKeysPage() {
                 headers: {
                     "Content-Type": "application/json",
                 },
-                credentials: "include",
-                body: JSON.stringify({ key_id: keyId }),
+                                body: JSON.stringify({ key_id: keyId }),
             });
 
             if (!res.ok) throw new Error("Failed to activate key");
@@ -120,8 +117,7 @@ export default function ApiKeysPage() {
                     try {
                         const res = await fetch(`${API_URL}/user/api-keys/id/${keyId}`, {
                             method: "DELETE",
-                            credentials: "include",
-                        });
+                                                    });
 
                         if (!res.ok) throw new Error("Failed to delete key");
                         fetchKeys();
