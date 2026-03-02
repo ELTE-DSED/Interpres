@@ -2,8 +2,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 import { useUser } from '@/lib/hooks';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL;
-
 describe('useUser', () => {
     beforeEach(() => {
         vi.restoreAllMocks();

@@ -26,7 +26,7 @@ UPLOADS_PATH = Path(os.getenv("UPLOADS_PATH"))
 UPLOADS_PATH.mkdir(parents=True, exist_ok=True)
 
 # Encryption key
-ENCRYPTION_KEY = os.getenv("ENCRYPTION_KEY", Fernet.generate_key().decode())
+ENCRYPTION_KEY = os.getenv("ENCRYPTION_KEY")
 
 
 def get_fernet():
