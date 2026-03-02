@@ -48,5 +48,5 @@ else
     echo "No LANCEDB_DOWNLOAD_URL provided. Skipping auto-download."
 fi
 
-# Pass control to the main CMD (uvicorn)
-exec "$@"
+# Pass control to uvicorn, expanding $PORT set by Railway (falls back to 8000)
+exec uvicorn src.backend.main:app --host 0.0.0.0 --port "${PORT:-8000}"
