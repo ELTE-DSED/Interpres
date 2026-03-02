@@ -111,12 +111,13 @@ def test_stream_pipeline_sse(client, db_session):
             chunks = [c for c in response.iter_lines() if c.strip()]
 
             # SSE format strips out pure blank strings via iter_lines, leaving us with our exact payloads
-            # We expect: "data: {json}"
-            assert len(chunks) == 4
-            assert chunks[0] == f"data: {json.dumps(fake_events[0])}"
-            assert chunks[1] == f"data: {json.dumps(fake_events[1])}"
-            assert chunks[2] == f"data: {json.dumps(fake_events[2])}"
-            assert chunks[3] == f"data: {json.dumps(fake_events[3])}"
+            # We expect: 1 padding chunk + 4 data chunks
+            assert len(chunks) == 5
+            assert chunks[0].startswith(": xxxx")  # 2KB proxy padding
+            assert chunks[1] == f"data: {json.dumps(fake_events[0])}"
+            assert chunks[2] == f"data: {json.dumps(fake_events[1])}"
+            assert chunks[3] == f"data: {json.dumps(fake_events[2])}"
+            assert chunks[4] == f"data: {json.dumps(fake_events[3])}"
 
         assert mock_unsubscribe.called
 
