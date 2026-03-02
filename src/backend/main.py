@@ -13,6 +13,7 @@ from fastapi import FastAPI  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 from src.backend.routes import router  # noqa: E402
 from starlette.middleware.sessions import SessionMiddleware  # noqa: E402
+from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware  # noqa: E402
 
 
 @asynccontextmanager
@@ -32,6 +33,9 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Interpres API", lifespan=lifespan)
+
+# Trust Railway's reverse proxy headers (fixes https:// in url_for behind proxy)
+app.add_middleware(ProxyHeadersMiddleware, trusted_hosts="*")
 
 # Session middleware for OAuth
 app.add_middleware(
