@@ -58,7 +58,7 @@ async def auth_callback(request: Request):
             value=access_token,
             httponly=True,  # Prevents JavaScript access (XSS protection)
             secure=is_secure,  # Requires HTTPS in production, False for local http
-            samesite="lax",  # CSRF protection
+            samesite="none",  # Required for cross-origin (Vercel FE → Railway BE)
             max_age=60 * 60 * 24 * 7,  # 7 days, to match JWT expiration
         )
         return response
@@ -75,7 +75,7 @@ async def logout():
 
     # Instruct the browser to delete the cookie
     is_secure = FRONTEND_URL.startswith("https")
-    response.delete_cookie(key="access_token", httponly=True, secure=is_secure, samesite="lax")
+    response.delete_cookie(key="access_token", httponly=True, secure=is_secure, samesite="none")
     return response
 
 
