@@ -11,7 +11,7 @@ from src.backend.routes.dependencies import create_access_token
 def _auth_client(client, user_id):
     create_or_update_user(user_id=user_id, email=f"{user_id}@example.com")
     token = create_access_token({"sub": user_id, "email": f"{user_id}@example.com"})
-    client.cookies.set("access_token", token)
+    client.headers["Authorization"] = f"Bearer {token}"
     return client
 
 

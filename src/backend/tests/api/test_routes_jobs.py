@@ -22,7 +22,7 @@ def test_list_jobs(client, db_session):
     user_id = "job_lister"
     create_or_update_user(user_id=user_id, email="list@example.com")
     token = create_access_token({"sub": user_id, "email": "list@example.com"})
-    client.cookies.set("access_token", token)
+    client.headers["Authorization"] = f"Bearer {token}"
 
     # Empty
     res = client.get("/jobs")
@@ -35,7 +35,7 @@ def test_create_batch_job(mock_add_task, client, db_session):
     user_id = "job_creator"
     create_or_update_user(user_id=user_id, email="job@example.com")
     token = create_access_token({"sub": user_id, "email": "job@example.com"})
-    client.cookies.set("access_token", token)
+    client.headers["Authorization"] = f"Bearer {token}"
 
     res = client.post(
         "/jobs/batch",
@@ -61,7 +61,7 @@ def test_jobs_authorization_guards(client, db_session):
     user_id = "job_owner"
     create_or_update_user(user_id=user_id, email="owner@example.com")
     token = create_access_token({"sub": user_id, "email": "owner@example.com"})
-    client.cookies.set("access_token", token)
+    client.headers["Authorization"] = f"Bearer {token}"
 
     # Create natively
     res = client.post("/jobs/batch", files=[("files", ("t", b"d"))])
@@ -72,7 +72,7 @@ def test_jobs_authorization_guards(client, db_session):
     hacker_id = "job_hacker"
     create_or_update_user(user_id=hacker_id, email="hacker@example.com")
     hacker_token = create_access_token({"sub": hacker_id, "email": "hacker@example.com"})
-    client.cookies.set("access_token", hacker_token)
+    client.headers["Authorization"] = f"Bearer {hacker_token}"
 
     # Get status -> 403
     res_get = client.get(f"/jobs/{job_id}")

@@ -20,7 +20,7 @@ def test_get_me_authorized(client, db_session):
     token = create_access_token({"sub": user_id, "email": "apiuser@example.com"})
 
     # Set the cookie in the client
-    client.cookies.set("access_token", token)
+    client.headers["Authorization"] = f"Bearer {token}"
 
     response = client.get("/auth/me")
     assert response.status_code == 200
@@ -83,14 +83,6 @@ def test_callback_internal_exception(client):
 
 
 def test_logout(client):
-    """Test JWT logout clear properties."""
-    # Simulate someone with a login token
-    client.cookies.set("access_token", "dummy_token")
+    """Test logout redirects to frontend."""
     response = client.get("/auth/logout", follow_redirects=False)
-
     assert response.status_code == 307
-    # Ensures cookie clear flag string is generated
-    cookies = response.headers.get_list("set-cookie")
-    assert any("access_token=" in c and "Max-Age=0" in c for c in cookies) or any(
-        'access_token="";' in c for c in cookies
-    )

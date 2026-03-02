@@ -57,14 +57,8 @@ async def auth_callback(request: Request):
 
 @router.get("/logout")
 async def logout():
-    """Logout by clearing the HttpOnly cookie."""
-    # Redirect the user back to the public homepage or login screen
-    response = RedirectResponse(url=FRONTEND_URL)
-
-    # Instruct the browser to delete the cookie
-    is_secure = FRONTEND_URL.startswith("https")
-    response.delete_cookie(key="access_token", httponly=True, secure=is_secure, samesite="none")
-    return response
+    """Logout — redirect to frontend. Token clearing is handled client-side."""
+    return RedirectResponse(url=FRONTEND_URL)
 
 
 @router.get("/me")

@@ -18,7 +18,7 @@ def test_save_user_api_key(mock_save, client, db_session):
     user_id = "test_usr"
     create_or_update_user(user_id=user_id, email="u@e.com")
     token = create_access_token({"sub": user_id, "email": "u@e.com"})
-    client.cookies.set("access_token", token)
+    client.headers["Authorization"] = f"Bearer {token}"
 
     mock_save.return_value = 123
 
@@ -33,7 +33,7 @@ def test_delete_user_api_key(mock_del_provider, client, db_session):
     user_id = "test_usr"
     create_or_update_user(user_id=user_id, email="u@e.com")
     token = create_access_token({"sub": user_id, "email": "u@e.com"})
-    client.cookies.set("access_token", token)
+    client.headers["Authorization"] = f"Bearer {token}"
 
     res = client.delete("/user/api-keys/openai")
     assert res.status_code == 200
@@ -46,7 +46,7 @@ def test_delete_api_key_by_id_route(mock_del_id, client, db_session):
     user_id = "test_usr"
     create_or_update_user(user_id=user_id, email="u@e.com")
     token = create_access_token({"sub": user_id, "email": "u@e.com"})
-    client.cookies.set("access_token", token)
+    client.headers["Authorization"] = f"Bearer {token}"
 
     # Success
     mock_del_id.return_value = True
@@ -64,7 +64,7 @@ def test_activate_api_key(mock_activate, client, db_session):
     user_id = "test_usr"
     create_or_update_user(user_id=user_id, email="u@e.com")
     token = create_access_token({"sub": user_id, "email": "u@e.com"})
-    client.cookies.set("access_token", token)
+    client.headers["Authorization"] = f"Bearer {token}"
 
     # Success
     mock_activate.return_value = True
@@ -83,7 +83,7 @@ def test_list_user_api_keys(mock_get, client, db_session):
     user_id = "test_usr"
     create_or_update_user(user_id=user_id, email="u@e.com")
     token = create_access_token({"sub": user_id, "email": "u@e.com"})
-    client.cookies.set("access_token", token)
+    client.headers["Authorization"] = f"Bearer {token}"
 
     mock_get.return_value = ["openai", "gemini"]
     res = client.get("/user/api-keys")
@@ -96,7 +96,7 @@ def test_list_all_api_keys(mock_get_all, client, db_session):
     user_id = "test_usr"
     create_or_update_user(user_id=user_id, email="u@e.com")
     token = create_access_token({"sub": user_id, "email": "u@e.com"})
-    client.cookies.set("access_token", token)
+    client.headers["Authorization"] = f"Bearer {token}"
 
     data = [{"id": 1, "provider": "openai", "name": "Default", "is_active": True}]
     mock_get_all.return_value = data

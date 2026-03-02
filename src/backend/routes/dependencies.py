@@ -48,11 +48,11 @@ def verify_token(token: str) -> dict | None:
 
 
 def _extract_token(request: Request) -> str | None:
-    """Extract JWT from Authorization header (preferred) or cookie (fallback for tests)."""
+    """Extract JWT from Authorization: Bearer header."""
     auth_header = request.headers.get("authorization", "")
     if auth_header.startswith("Bearer "):
         return auth_header[7:]
-    return request.cookies.get("access_token")
+    return None
 
 
 def get_current_user_id(request: Request) -> str | None:

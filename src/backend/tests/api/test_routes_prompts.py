@@ -16,7 +16,7 @@ def test_prompts_crud_lifecycle(client, db_session):
     user_id = "prompt_test_user"
     create_or_update_user(user_id=user_id, email="prompt@example.com")
     token = create_access_token({"sub": user_id, "email": "prompt@example.com"})
-    client.cookies.set("access_token", token)
+    client.headers["Authorization"] = f"Bearer {token}"
 
     # 1. Create Profile
     res_create = client.post(
@@ -57,7 +57,7 @@ def test_prompts_not_found_handling(client, db_session):
     user_id = "prompt_404_user"
     create_or_update_user(user_id=user_id, email="prompt404@example.com")
     token = create_access_token({"sub": user_id, "email": "prompt404@example.com"})
-    client.cookies.set("access_token", token)
+    client.headers["Authorization"] = f"Bearer {token}"
 
     missing_id = 999999
     assert client.get(f"/prompts/{missing_id}").status_code == 404

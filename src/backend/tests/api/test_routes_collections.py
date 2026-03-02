@@ -34,7 +34,7 @@ def test_collections_authorized_visibility(client, db_session):
 
     # --- Login as User B ---
     token_b = create_access_token({"sub": user_b, "email": "b@example.com"})
-    client.cookies.set("access_token", token_b)
+    client.headers["Authorization"] = f"Bearer {token_b}"
 
     # User B lists collections - should not see User A's
     res_list_b = client.get("/api/collections/")
@@ -54,7 +54,7 @@ def test_collections_authorized_visibility(client, db_session):
 
     # --- Login as User A ---
     token_a = create_access_token({"sub": user_a, "email": "a@example.com"})
-    client.cookies.set("access_token", token_a)
+    client.headers["Authorization"] = f"Bearer {token_a}"
 
     # User A lists collections - should see their own
     res_list_a = client.get("/api/collections/")
@@ -74,7 +74,7 @@ def test_collections_crud(client, db_session):
     user_id = "crud_user"
     create_or_update_user(user_id=user_id, email="crud@example.com")
     token = create_access_token({"sub": user_id, "email": "crud@example.com"})
-    client.cookies.set("access_token", token)
+    client.headers["Authorization"] = f"Bearer {token}"
 
     # Create Collection
     res_create = client.post("/api/collections/", json={"name": "CRUD Col", "description": "Test"})
@@ -110,7 +110,7 @@ def test_collections_global_protection(client, db_session):
     user_id = "global_user"
     create_or_update_user(user_id=user_id, email="g@example.com")
     token = create_access_token({"sub": user_id, "email": "g@example.com"})
-    client.cookies.set("access_token", token)
+    client.headers["Authorization"] = f"Bearer {token}"
 
     # Create a global collection natively
     global_id = create_collection("Global Target", "Global Desc", "global_key", None, "global")
@@ -134,7 +134,7 @@ def test_documents_crud(client, db_session):
     user_id = "doc_user"
     create_or_update_user(user_id=user_id, email="doc@example.com")
     token = create_access_token({"sub": user_id, "email": "doc@example.com"})
-    client.cookies.set("access_token", token)
+    client.headers["Authorization"] = f"Bearer {token}"
 
     # Create private collection
     res_create = client.post("/api/collections/", json={"name": "Doc Col", "description": "Docs"})
@@ -176,7 +176,7 @@ def test_search_collections(mock_embedding_service, client, db_session):
     user_id = "search_user"
     create_or_update_user(user_id=user_id, email="search@example.com")
     token = create_access_token({"sub": user_id, "email": "search@example.com"})
-    client.cookies.set("access_token", token)
+    client.headers["Authorization"] = f"Bearer {token}"
 
     # Setup mock
     mock_inst = AsyncMock()
@@ -269,7 +269,7 @@ def test_collections_crud_edge_cases(client, db_session):
     user_id = str(uuid4())
     create_or_update_user(user_id=user_id, email="edge@test.com")
     token = create_access_token({"sub": user_id, "email": "edge@test.com"})
-    client.cookies.set("access_token", token)
+    client.headers["Authorization"] = f"Bearer {token}"
 
     # Update missing col -> 404
     bad_id = str(uuid4())
@@ -300,7 +300,7 @@ def test_collections_crud_edge_cases(client, db_session):
     user_id2 = str(uuid4())
     create_or_update_user(user_id=user_id2, email="e2@test.com")
     token2 = create_access_token({"sub": user_id2, "email": "e2@test.com"})
-    client.cookies.set("access_token", token2)
+    client.headers["Authorization"] = f"Bearer {token2}"
 
     # Update other user's col -> 403
     assert client.patch(f"/api/collections/{col_id}", json={}).status_code == 403
@@ -313,7 +313,7 @@ def test_documents_crud_edge_cases(client, db_session):
     user_id = str(uuid4())
     create_or_update_user(user_id=user_id, email="dedge@test.com")
     token = create_access_token({"sub": user_id, "email": "dedge@test.com"})
-    client.cookies.set("access_token", token)
+    client.headers["Authorization"] = f"Bearer {token}"
 
     bad_id = str(uuid4())
 
@@ -339,7 +339,7 @@ def test_documents_crud_edge_cases(client, db_session):
     user_id2 = str(uuid4())
     create_or_update_user(user_id=user_id2, email="dedge2@test.com")
     token2 = create_access_token({"sub": user_id2, "email": "dedge2@test.com"})
-    client.cookies.set("access_token", token2)
+    client.headers["Authorization"] = f"Bearer {token2}"
 
     # Upload other user col 403
     assert client.post(f"/api/collections/{col_id}/documents", files={"file": ("t.txt", b"x")}).status_code == 403
@@ -432,7 +432,7 @@ def test_search_collections_edge_cases(client, db_session, tmp_path):
     user_id = str(uuid4())
     create_or_update_user(user_id=user_id, email="se@test.com")
     token = create_access_token({"sub": user_id, "email": "se@test.com"})
-    client.cookies.set("access_token", token)
+    client.headers["Authorization"] = f"Bearer {token}"
 
     # 1. Embed exception 503
     create_collection(

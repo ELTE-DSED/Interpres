@@ -20,7 +20,7 @@ def test_list_translations(mock_count, mock_list, client, db_session):
     user_id = "trans_user"
     create_or_update_user(user_id=user_id, email="t@t.com")
     token = create_access_token({"sub": user_id, "email": "t@t.com"})
-    client.cookies.set("access_token", token)
+    client.headers["Authorization"] = f"Bearer {token}"
 
     # Setup mocks
     mock_list.return_value = [
@@ -57,7 +57,7 @@ def test_list_translations(mock_count, mock_list, client, db_session):
 def test_get_translation_by_id(mock_get, client, db_session):
     user_id = "trans_user"
     token = create_access_token({"sub": user_id, "email": "t@t.com"})
-    client.cookies.set("access_token", token)
+    client.headers["Authorization"] = f"Bearer {token}"
 
     mock_get.return_value = {
         "id": 1,
@@ -91,7 +91,7 @@ def test_get_translation_by_id(mock_get, client, db_session):
 def test_delete_translation(mock_del, client, db_session):
     user_id = "trans_user"
     token = create_access_token({"sub": user_id, "email": "t@t.com"})
-    client.cookies.set("access_token", token)
+    client.headers["Authorization"] = f"Bearer {token}"
 
     mock_del.return_value = True
     assert client.delete("/translations/1").status_code == 200
@@ -104,7 +104,7 @@ def test_delete_translation(mock_del, client, db_session):
 def test_delete_all_translations(mock_del_all, client, db_session):
     user_id = "trans_user"
     token = create_access_token({"sub": user_id, "email": "t@t.com"})
-    client.cookies.set("access_token", token)
+    client.headers["Authorization"] = f"Bearer {token}"
 
     mock_del_all.return_value = 5
     res = client.delete("/translations")
@@ -117,7 +117,7 @@ def test_delete_all_translations(mock_del_all, client, db_session):
 def test_share_unshare_endpoints(mock_unshare, mock_share, client, db_session):
     user_id = "trans_user"
     token = create_access_token({"sub": user_id, "email": "t@t.com"})
-    client.cookies.set("access_token", token)
+    client.headers["Authorization"] = f"Bearer {token}"
 
     mock_share.return_value = "share-123"
     res1 = client.post("/translations/1/share")
