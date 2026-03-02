@@ -67,9 +67,6 @@ export default function Home() {
   const [collections, setCollections] = useState<Collection[]>([]);
   const [selectedCollections, setSelectedCollections] = useState<string[]>([]);
 
-  // Final prompt display (with RAG context)
-  const [finalPrompt, setFinalPrompt] = useState<string>("");
-
   // Abort controller for stopping requests
   const abortControllerRef = useRef<AbortController | null>(null);
 
@@ -160,18 +157,20 @@ export default function Home() {
             note: pResult.note,
           });
           setPipelineStatus({ ocr: "completed", correction: "completed", rag: "completed", llm: "completed" });
-          if (pResult.final_prompt) setFinalPrompt(pResult.final_prompt);
         }
         setLoading(false);
       } else if (batchJob.status === "failed") {
         console.error("Pipeline failed:", batchJob.result_json?.error);
         toast.error("Pipeline failed. Please try again.");
-        setPipelineStatus(prev => ({
-          ocr: prev.ocr === 'running' ? 'error' : prev.ocr,
-          correction: prev.correction === 'running' ? 'error' : prev.correction,
-          rag: prev.rag === 'running' ? 'error' : prev.rag,
-          llm: prev.llm === 'running' ? 'error' : prev.llm
-        }));
+        setPipelineStatus(prev => {
+          const serverStatus = (batchJob.result_json?.pipeline_status || {}) as Partial<PipelineStatus>;
+          return {
+            ocr: serverStatus.ocr || (prev.ocr === 'running' ? 'error' : prev.ocr),
+            correction: serverStatus.correction || (prev.correction === 'running' ? 'error' : prev.correction),
+            rag: serverStatus.rag || (prev.rag === 'running' ? 'error' : prev.rag),
+            llm: serverStatus.llm || (prev.llm === 'running' ? 'error' : prev.llm),
+          } as PipelineStatus;
+        });
         setLoading(false);
       } else if (batchJob.status === "processing" || batchJob.status === "queued") {
         if (batchJob.result_json?.pipeline_status) {
@@ -369,7 +368,6 @@ export default function Home() {
     setLoading(true);
     setResult(null);
     setPartialResults({});
-    setFinalPrompt("");
     setPipelineStatus({ ocr: 'running', correction: 'idle', rag: 'idle', llm: 'idle' });
 
     const formData = new FormData();
@@ -467,7 +465,6 @@ export default function Home() {
               // Terminal event handlers
               if (stage === 'done') {
                 setResult(result);
-                if (result?.final_prompt) setFinalPrompt(result.final_prompt);
                 setLoading(false);
               } else if (stage === 'error') {
                 setPipelineStatus(prev => ({
@@ -833,22 +830,6 @@ export default function Home() {
                       <ReactMarkdown>
                         {(partialResults.note || result?.note)!}
                       </ReactMarkdown>
-                    </div>
-                  </div>
-                )}
-
-                {/* Final Prompt Display - Show complete prompt with RAG context */}
-                {finalPrompt && (
-                  <div className="mt-6 p-6 rounded-lg" style={{
-                    background: 'linear-gradient(135deg, rgba(61, 41, 20, 0.9) 0%, rgba(43, 24, 16, 0.9) 100%)',
-                    border: '1px solid rgba(201, 162, 39, 0.3)',
-                    boxShadow: '0 4px 20px rgba(0, 0, 0, 0.4)',
-                  }}>
-                    <h3 className="text-lg font-semibold mb-3 flex items-center gap-2" style={{ fontFamily: 'Cinzel, serif', color: '#c9a227' }}>
-                      <span>📋</span> Final Prompt (with RAG Context)
-                    </h3>
-                    <div className="prose prose-sm prose-invert max-w-none leading-relaxed" style={{ color: '#d4c5a9', fontFamily: 'Cormorant Garamond, serif', fontSize: '15px' }}>
-                      <ReactMarkdown>{finalPrompt}</ReactMarkdown>
                     </div>
                   </div>
                 )}
