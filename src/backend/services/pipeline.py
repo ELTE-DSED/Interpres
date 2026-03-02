@@ -212,15 +212,29 @@ class Pipeline:
 
             full_prompt = "\n\n".join(prompt_parts)
 
-            # Collect full LLM response silently (it's JSON, not user-facing)
+            # Collect full LLM response and stream the 'translation' field live
+            import re
             llm_response = ""
+            last_translation_len = 0
+            
             async for chunk in self.llm.generate(full_prompt, image_input=image_input):
                 if "[ERROR]" in chunk:
                     yield {"stage": "llm", "status": "error", "result": chunk}
                     return
                 llm_response += chunk
+                
+                # Extract the translation string so far, handling escaped quotes
+                match = re.search(r'"translation"\s*:\s*"((?:[^"\\]|\\.)*)', llm_response)
+                if match:
+                    current_translation = match.group(1)
+                    if len(current_translation) > last_translation_len:
+                        new_text = current_translation[last_translation_len:]
+                        # Unescape basic JSON characters for live viewing
+                        new_text = new_text.replace('\\n', '\n').replace('\\"', '"').replace('\\\\', '\\')
+                        yield {"stage": "llm_chunk", "chunk": new_text}
+                        last_translation_len = len(current_translation)
 
-            # Parse structured JSON response
+            # Parse structured JSON response for the final saved result
             try:
                 parsed = json.loads(llm_response)
                 translation = parsed.get("translation", llm_response)
@@ -233,11 +247,6 @@ class Pipeline:
             _logger.info("[LLM] raw json: %s", llm_response[:500])
             _logger.info("[LLM] translation: %s", translation[:300])
             _logger.info("[LLM] note: %s", note[:200] if note else "(none)")
-
-            # Fake-stream the parsed translation text to frontend
-            for chunk in stream_text(translation):
-                yield {"stage": "llm_chunk", "chunk": chunk}
-                await asyncio.sleep(0.015)
 
             yield {
                 "stage": "llm",

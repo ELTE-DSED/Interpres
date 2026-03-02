@@ -325,7 +325,7 @@ export default function Home() {
     try {
       const res = await authFetch(`${API_URL}/jobs/batch`, {
         method: "POST",
-                body: formData
+        body: formData
       });
 
       if (!res.ok) throw new Error("Failed to start batch job");
@@ -375,7 +375,7 @@ export default function Home() {
       const startRes = await authFetch(`${API_URL}/pipeline/start`, {
         method: "POST",
         body: formData,
-              });
+      });
 
       if (startRes.status === 401) {
         throw new Error("Authentication required. Please log in.");
@@ -388,7 +388,7 @@ export default function Home() {
 
       // Step 2: Connect to SSE stream for live word-by-word updates
       const sseRes = await authFetch(`${API_URL}/pipeline/stream/${job_id}`, {
-                signal: abortControllerRef.current.signal,
+        signal: abortControllerRef.current.signal,
       });
 
       if (!sseRes.ok) {
@@ -468,7 +468,7 @@ export default function Home() {
                   llm: prev.llm === 'running' ? 'error' : prev.llm
                 }));
                 console.error("Pipeline error:", message);
-                toast.error("Pipeline failed. Please try again.");
+                toast.error(message || "Pipeline failed. Please try again.", { id: 'pipeline-error-toast' });
                 setLoading(false);
               } else if (stageStatusHandlers[stage]) {
                 stageStatusHandlers[stage]();
@@ -597,7 +597,7 @@ export default function Home() {
                       try {
                         const res = await authFetch(`${API_URL}/jobs/${currentJobId}`, {
                           method: 'DELETE',
-                                                  });
+                        });
                         if (res.ok) {
                           toast.warning("Cancellation requested. Job will stop after current file completes.");
                         } else {
