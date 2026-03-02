@@ -1,10 +1,19 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 import { useUser } from '@/lib/hooks';
+import { AuthProvider } from '@/lib/AuthContext';
+import React from 'react';
 
-describe('useUser', () => {
+// Wrapper to render the AuthProvider
+const wrapper = ({ children }: { children: React.ReactNode }) => (
+    <AuthProvider>{children} </AuthProvider>
+);
+
+describe('useUser via AuthContext', () => {
     beforeEach(() => {
         vi.restoreAllMocks();
+        // Since AuthContext checks localStorage FIRST, we must seed it to trigger the fetch
+        localStorage.setItem("access_token", "mock-token");
     });
 
     it('returns authenticated user after /auth/me succeeds', async () => {
@@ -14,7 +23,7 @@ describe('useUser', () => {
             json: () => Promise.resolve(mockUser),
         } as Response);
 
-        const { result } = renderHook(() => useUser());
+        const { result } = renderHook(() => useUser(), { wrapper });
 
         expect(result.current.authLoading).toBe(true);
 
@@ -30,7 +39,7 @@ describe('useUser', () => {
             status: 401,
         } as Response);
 
-        const { result } = renderHook(() => useUser());
+        const { result } = renderHook(() => useUser(), { wrapper });
 
         await waitFor(() => expect(result.current.authLoading).toBe(false));
 
@@ -41,7 +50,7 @@ describe('useUser', () => {
     it('sets user to null on network error', async () => {
         vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new Error('Network failure'));
 
-        const { result } = renderHook(() => useUser());
+        const { result } = renderHook(() => useUser(), { wrapper });
 
         await waitFor(() => expect(result.current.authLoading).toBe(false));
 
@@ -54,7 +63,7 @@ describe('useUser', () => {
         const fetchPromise = new Promise<Response>((resolve) => { resolvePromise = resolve; });
         vi.spyOn(globalThis, 'fetch').mockReturnValueOnce(fetchPromise);
 
-        const { result } = renderHook(() => useUser());
+        const { result } = renderHook(() => useUser(), { wrapper });
 
         expect(result.current.authLoading).toBe(true);
 
@@ -67,14 +76,13 @@ describe('useUser', () => {
         vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({ ok: false, status: 401 } as Response);
         const locationSpy = vi.spyOn(window, 'location', 'get').mockReturnValue({
             ...window.location,
-            href: '',
-            set href(url: string) { /* captured */ },
-        } as Location);
+            assign: vi.fn(),
+            replace: vi.fn(),
+        } as unknown as Location);
 
-        const { result } = renderHook(() => useUser());
+        const { result } = renderHook(() => useUser(), { wrapper });
         await waitFor(() => expect(result.current.authLoading).toBe(false));
 
-        // handleLogin sets window.location.href
         expect(result.current.handleLogin).toBeDefined();
         expect(typeof result.current.handleLogin).toBe('function');
 
@@ -84,7 +92,7 @@ describe('useUser', () => {
     it('handleLogout redirects to auth logout URL', async () => {
         vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({ ok: false, status: 401 } as Response);
 
-        const { result } = renderHook(() => useUser());
+        const { result } = renderHook(() => useUser(), { wrapper });
         await waitFor(() => expect(result.current.authLoading).toBe(false));
 
         expect(result.current.handleLogout).toBeDefined();
