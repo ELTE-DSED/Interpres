@@ -42,7 +42,7 @@ engine = create_engine(
     DATABASE_URL,
     echo=False,
     pool_pre_ping=True,  # Test connection liveness upon checkout
-    pool_recycle=300,    # Recycle connections older than 5 minutes to prevent EOF drops by proxy/DB
+    pool_recycle=300,  # Recycle connections older than 5 minutes to prevent EOF drops by proxy/DB
 )
 
 # Session Factory
