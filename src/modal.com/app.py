@@ -1,9 +1,12 @@
 import os
 
 import modal
-from dotenv import load_dotenv  # noqa: E402
+try:
+    from dotenv import load_dotenv  # noqa: E402
 
-load_dotenv()  # Load .env file
+    load_dotenv()  # Load .env file
+except ImportError:
+    pass
 
 
 # Define the image with all ML dependencies
