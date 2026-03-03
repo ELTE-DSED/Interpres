@@ -9,7 +9,6 @@ def test_translations_unauthorized(client):
     assert client.get("/translations").status_code == 401
     assert client.get("/translations/1").status_code == 401
     assert client.delete("/translations/1").status_code == 401
-    assert client.delete("/translations").status_code == 401
     assert client.post("/translations/1/share").status_code == 401
     assert client.post("/translations/1/unshare").status_code == 401
 
@@ -98,18 +97,6 @@ def test_delete_translation(mock_del, client, db_session):
 
     mock_del.return_value = False
     assert client.delete("/translations/999").status_code == 404
-
-
-@patch("src.backend.routes.translations.delete_all_translations")
-def test_delete_all_translations(mock_del_all, client, db_session):
-    user_id = "trans_user"
-    token = create_access_token({"sub": user_id, "email": "t@t.com"})
-    client.headers["Authorization"] = f"Bearer {token}"
-
-    mock_del_all.return_value = 5
-    res = client.delete("/translations")
-    assert res.status_code == 200
-    assert res.json()["count"] == 5
 
 
 @patch("src.backend.routes.translations.share_translation")

@@ -49,7 +49,6 @@ from .prompts import (
 
 # Translation operations
 from .translations import (
-    delete_all_translations,
     delete_translation,
     get_shared_translation,
     get_translation,
@@ -84,7 +83,6 @@ __all__ = [
     "get_user_translations",
     "get_translation",
     "delete_translation",
-    "delete_all_translations",
     "get_user_translation_count",
     "share_translation",
     "unshare_translation",

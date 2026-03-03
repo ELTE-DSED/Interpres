@@ -175,28 +175,6 @@ def delete_translation(translation_id: int, user_id: str) -> bool:
     return True
 
 
-def delete_all_translations(user_id: str) -> int:
-    """Delete all translations and their image files for a user."""
-    with get_session() as session:
-        # Get all image paths first
-        translations = session.query(Translation).filter(Translation.user_id == user_id).all()
-        image_paths = [t.image_path for t in translations if t.image_path]
-
-        # Delete records
-        count = session.query(Translation).filter(Translation.user_id == user_id).delete()
-
-    # Delete all image files
-    for image_path in image_paths:
-        image_file = UPLOADS_PATH / image_path
-        if image_file.exists():
-            try:
-                os.remove(image_file)
-            except Exception as e:
-                print(f"[DB] Warning: Could not delete image file {image_path}: {e}")
-
-    return count
-
-
 def get_user_translation_count(user_id: str) -> int:
     """Get total count of user's translations."""
     with get_session() as session:

@@ -1,7 +1,6 @@
 from unittest.mock import patch
 
 from src.backend.db.translations import (
-    delete_all_translations,
     delete_translation,
     get_shared_translation,
     get_translation,
@@ -104,47 +103,6 @@ def test_translation_privacy_isolation(db_session):
     safe_trans = get_translation(trans_id, user_a)
     assert safe_trans is not None
     assert safe_trans["llm_response"] == "Test"
-
-
-def test_translation_image_and_bulk_deletion(db_session):
-    """Test saving image files, fetching translation counts, and bulk deletion."""
-    user_id = "trans_user_bulk"
-    create_or_update_user(user_id=user_id, email="bulk@example.com")
-
-    # Save a translation with actual image data to trigger file saving
-    # Force local fallback by mocking vercel_blob.put to throw an exception
-    with patch("vercel_blob.put", side_effect=Exception("Force local storage fallback")):
-        trans_id = save_translation(
-            user_id=user_id,
-            image_name="my_document.jpg",
-            image_data=b"fake_image_bytes",
-            ocr_model="-",
-            correction_model="-",
-            rag_model="-",
-            llm_model="-",
-            ocr_text="-",
-            corrected_text="-",
-            rag_context=["ctx_a", "ctx_b"],
-            llm_response="-",
-            prompt="-",
-        )
-
-    # Verify count is 1
-    assert get_user_translation_count(user_id) == 1
-
-    # Verify it was saved with an image path
-    trans = get_translation(trans_id, user_id)
-    assert trans["image_path"] is not None
-    assert trans["image_path"].endswith(".jpg")
-
-    # Execute bulk deletion (which also attempts to delete the mocked file)
-    with patch("src.backend.db.translations.os.remove") as mock_remove:
-        count = delete_all_translations(user_id)
-        assert count == 1
-        assert mock_remove.call_count == 1
-
-    # Verify count is 0
-    assert get_user_translation_count(user_id) == 0
 
 
 def test_translation_shared_retrieval(db_session):

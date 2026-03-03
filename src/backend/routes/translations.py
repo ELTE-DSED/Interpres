@@ -4,7 +4,6 @@ Translation history management endpoints.
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from src.backend.db import (
-    delete_all_translations,
     delete_translation,
     get_shared_translation,
     get_translation,
@@ -68,17 +67,6 @@ async def delete_translation_by_id(
         raise HTTPException(status_code=404, detail="Translation not found")
 
     return {"status": "deleted", "id": translation_id}
-
-
-@router.delete("/translations")
-async def delete_all_translations_endpoint(
-    request: Request = None,
-):
-    """Delete all translations for the authenticated user."""
-    user_id = get_current_user_id_required(request)
-
-    deleted_count = delete_all_translations(user_id)
-    return {"status": "deleted", "count": deleted_count}
 
 
 @router.post("/translations/{translation_id}/share")
