@@ -28,6 +28,8 @@ dependencies = [
     "boto3>=1.42.54",
     "google-cloud-storage>=3.9.0",
     "gdown>=5.2.1",
+    "gcsfs>=2026.2.0",
+    "vercel-blob>=0.4.2",
 ]
 
 [dependency-groups]

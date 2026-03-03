@@ -45,7 +45,7 @@ def test_chunk_text_natural_breaks():
 
 def test_extract_text_from_txt():
     """Test extracting text from txt files."""
-    m_open = mock_open(read_data="hello world")
+    m_open = mock_open(read_data=b"hello world")
     with patch("builtins.open", m_open):
         result = extract_text_from_file("dummy.txt", "txt")
     assert result == "hello world"
@@ -59,7 +59,9 @@ def test_extract_text_from_pdf(mock_reader_class):
     mock_page2 = type("obj", (object,), {"extract_text": lambda: "Page 2 text"})
     mock_reader_instance.pages = [mock_page1, mock_page2]
 
-    with patch("builtins.open", mock_open()):
+    # Needs to return bytes for pypdf.PdfReader(io.BytesIO(file_bytes)) to work
+    m_open = mock_open(read_data=b"%PDF-1.4 mock pdf data")
+    with patch("builtins.open", m_open):
         result = extract_text_from_file("dummy.pdf", "pdf")
 
     assert result == "Page 1 text\n\nPage 2 text"

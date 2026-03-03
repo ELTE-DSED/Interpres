@@ -22,8 +22,9 @@ services:
       - "8000:8000"
     volumes:
       - ./src/backend:/app/src/backend
-      - lancedb_data:${LANCEDB_PATH}
+      # - lancedb_data:${LANCEDB_PATH} # Turn on if host lancedb locally
       - uploads_data:${UPLOADS_PATH}
+      - ./google_credentials.json:/app/google_credentials.json:ro # Turn on if host lancedb on GCS
     env_file:
       - .env
     depends_on:
@@ -55,5 +56,5 @@ networks:
 volumes:
   postgres_data:
   uploads_data:
-  lancedb_data:
+  # lancedb_data: # Turn on if host lancedb locally
   node_modules:

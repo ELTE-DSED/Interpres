@@ -9,38 +9,48 @@ logger = logging.getLogger(__name__)
 
 
 def extract_text_from_file(file_path: str, file_type: str) -> str:
-    """Extract text content from a file based on its type."""
+    """Extract text content from a file (local path or HTTP URL) based on its type."""
     file_type = file_type.lower()
+
+    # helper to get bytes whether it's a URL or local file
+    try:
+        if file_path.startswith("http://") or file_path.startswith("https://"):
+            import httpx
+
+            # Download file into memory
+            response = httpx.get(file_path, timeout=30.0)
+            response.raise_for_status()
+            file_bytes = response.content
+        else:
+            with open(file_path, "rb") as f:
+                file_bytes = f.read()
+    except Exception as e:
+        logger.error(f"Failed to read file from {file_path}: {e}")
+        return ""
 
     if file_type in ("txt", "md"):
         try:
-            with open(file_path, encoding="utf-8") as f:
-                return f.read()
+            return file_bytes.decode("utf-8")
         except UnicodeDecodeError:
             # Retry with fallback encoding
-            with open(file_path, encoding="latin-1") as f:
-                return f.read()
+            return file_bytes.decode("latin-1")
 
     elif file_type == "pdf":
         try:
+            import io
+
             import pypdf
 
             text_parts = []
-            with open(file_path, "rb") as f:
-                reader = pypdf.PdfReader(f)
-                for page in reader.pages:
-                    page_text = page.extract_text()
-                    if page_text:
-                        text_parts.append(page_text)
+            reader = pypdf.PdfReader(io.BytesIO(file_bytes))
+            for page in reader.pages:
+                page_text = page.extract_text()
+                if page_text:
+                    text_parts.append(page_text)
             return "\n\n".join(text_parts)
         except ImportError:
             logger.warning("pypdf not installed. Falling back to basic text extraction.")
-            # Fallback: try to read as text (unlikely to work well for PDF but safe fallback)
-            try:
-                with open(file_path, "rb") as f:
-                    return f.read().decode("utf-8", errors="ignore")
-            except Exception:
-                return ""
+            return file_bytes.decode("utf-8", errors="ignore")
         except Exception as e:
             logger.error(f"Error extracting PDF text: {e}")
             return ""

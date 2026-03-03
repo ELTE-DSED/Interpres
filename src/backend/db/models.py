@@ -116,7 +116,6 @@ class VectorCollection(Base):
     document_count: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(TIMESTAMP, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(TIMESTAMP, server_default=func.now(), onupdate=func.now())
-
     user: Mapped[Optional["User"]] = relationship(back_populates="collections")
     documents: Mapped[list["CollectionDocument"]] = relationship(
         back_populates="collection", cascade="all, delete-orphan"

@@ -4,8 +4,11 @@ set -e
 LANCEDB_PATH="${LANCEDB_PATH:-/app/lancedb}"
 
 if [ -n "$LANCEDB_DOWNLOAD_URL" ]; then
+    # Skip download if LANCEDB_PATH is a cloud URI
+    if echo "$LANCEDB_PATH" | grep -q "^gs://\|^s3://"; then
+        echo "LANCEDB_PATH is a cloud URI ($LANCEDB_PATH). Skipping local download."
     # Check if directory is missing or empty
-    if [ ! -d "$LANCEDB_PATH" ] || [ -z "$(ls -A "$LANCEDB_PATH" 2>/dev/null)" ]; then
+    elif [ ! -d "$LANCEDB_PATH" ] || [ -z "$(ls -A "$LANCEDB_PATH" 2>/dev/null)" ]; then
         mkdir -p "$LANCEDB_PATH"
         echo "Downloading LanceDB from $LANCEDB_DOWNLOAD_URL..."
         

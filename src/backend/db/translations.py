@@ -15,16 +15,28 @@ from .models import Translation
 
 
 def save_image_file(image_data: bytes, original_name: str, user_id: str) -> str:
-    """Save image to uploads directory and return the relative path."""
+    """Save image to Vercel Blob (or fallback to uploads directory) and return the path/URL."""
+    import vercel_blob
+
     # Generate unique filename
     ext = Path(original_name).suffix.lower() or ".png"
     filename = f"{user_id}_{uuid.uuid4().hex}{ext}"
-    filepath = UPLOADS_PATH / filename
 
+    # Check if Vercel Blob is configured correctly
+    try:
+        # put() will automatically use BLOB_READ_WRITE_TOKEN from env
+        resp = vercel_blob.put(filename, image_data, options={"addRandomSuffix": "true"})
+        if resp and "url" in resp:
+            return resp["url"]
+    except Exception as e:
+        print(f"[DB] Vercel Blob upload failed or not configured, falling back to local storage: {e}")
+
+    # Fallback to local storage
+    filepath = UPLOADS_PATH / filename
     with open(filepath, "wb") as f:
         f.write(image_data)
 
-    return filename  # Return just filename, not full path
+    return filename  # Return just filename for local storage
 
 
 def save_translation(
@@ -145,12 +157,20 @@ def delete_translation(translation_id: int, user_id: str) -> bool:
 
     # Delete the image file if it exists (outside session to avoid rollback issues if file deletion fails)
     if image_path:
-        image_file = UPLOADS_PATH / image_path
-        if image_file.exists():
+        if image_path.startswith("http://") or image_path.startswith("https://"):
             try:
-                os.remove(image_file)
+                import vercel_blob
+
+                vercel_blob.delete(image_path)
             except Exception as e:
-                print(f"[DB] Warning: Could not delete image file {image_path}: {e}")
+                print(f"[DB] Warning: Could not delete Vercel Blob image {image_path}: {e}")
+        else:
+            image_file = UPLOADS_PATH / image_path
+            if image_file.exists():
+                try:
+                    os.remove(image_file)
+                except Exception as e:
+                    print(f"[DB] Warning: Could not delete local image file {image_path}: {e}")
 
     return True
 

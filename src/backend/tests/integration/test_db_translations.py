@@ -112,20 +112,22 @@ def test_translation_image_and_bulk_deletion(db_session):
     create_or_update_user(user_id=user_id, email="bulk@example.com")
 
     # Save a translation with actual image data to trigger file saving
-    trans_id = save_translation(
-        user_id=user_id,
-        image_name="my_document.jpg",
-        image_data=b"fake_image_bytes",
-        ocr_model="-",
-        correction_model="-",
-        rag_model="-",
-        llm_model="-",
-        ocr_text="-",
-        corrected_text="-",
-        rag_context=["ctx_a", "ctx_b"],
-        llm_response="-",
-        prompt="-",
-    )
+    # Force local fallback by mocking vercel_blob.put to throw an exception
+    with patch("vercel_blob.put", side_effect=Exception("Force local storage fallback")):
+        trans_id = save_translation(
+            user_id=user_id,
+            image_name="my_document.jpg",
+            image_data=b"fake_image_bytes",
+            ocr_model="-",
+            correction_model="-",
+            rag_model="-",
+            llm_model="-",
+            ocr_text="-",
+            corrected_text="-",
+            rag_context=["ctx_a", "ctx_b"],
+            llm_response="-",
+            prompt="-",
+        )
 
     # Verify count is 1
     assert get_user_translation_count(user_id) == 1
