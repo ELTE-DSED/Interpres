@@ -2,18 +2,17 @@
 hide circle
 skinparam linetype ortho
 
-' ── Aesthetics ──
+' -- Aesthetics --
 skinparam BackgroundColor #FCF5E5
-skinparam DefaultFontName "Segoe UI"
 skinparam shadowing false
 skinparam entity {
   BackgroundColor #FFF3E0
   BorderColor #800020
 }
 
-title Database ERD — Interpres
+title Database ERD
 
-' ═══ Row 1: users (center) ═══
+' === Row 1: users (center) ===
 
 entity "users" {
   * id : VARCHAR <<PK>>
@@ -24,7 +23,7 @@ entity "users" {
   created_at : TIMESTAMP
 }
 
-' ═══ Row 2: direct children (left to right) ═══
+' === Row 2: direct children (left to right) ===
 
 entity "api_keys" {
   * id : INTEGER <<PK>>
@@ -72,10 +71,13 @@ entity "translations" {
   llm_response : TEXT
   prompt : TEXT
   final_prompt : TEXT
+  note : TEXT
   created_at : TIMESTAMP
+  is_shared : BOOLEAN
+  share_id : UUID <<UNIQUE>>
 }
 
-' ═══ Row 3: collections ═══
+' === Row 3: collections ===
 
 entity "vector_collections" {
   * id : UUID <<PK>>
@@ -84,7 +86,6 @@ entity "vector_collections" {
   name : VARCHAR
   description : TEXT
   scope : VARCHAR {global|private}
-  embedding_model : VARCHAR
   collection_key : VARCHAR <<UNIQUE>>
   is_enabled : BOOLEAN
   document_count : INTEGER
@@ -92,7 +93,7 @@ entity "vector_collections" {
   updated_at : TIMESTAMP
 }
 
-' ═══ Row 4: documents + vectors ═══
+' === Row 4: documents + vectors ===
 
 entity "collection_documents" {
   * id : UUID <<PK>>
@@ -118,7 +119,7 @@ entity "LanceDB vectors" as LanceDB #E8F5E9 {
   chunk_index : INTEGER
 }
 
-' ═══ Relations (all downward) ═══
+' === Relations (all downward) ===
 
 users ||-left-o{ api_keys
 users ||-r-o{ prompts
@@ -129,7 +130,7 @@ users ||--o{ vector_collections
 vector_collections ||-r-o{ collection_documents
 collection_documents ||-u-o{ LanceDB
 
-' ═══ Layout hints ═══
+' === Layout hints ===
 
 prompts -r[hidden]- vector_collections
 

@@ -14,29 +14,29 @@ skinparam note {
   BorderColor #800020
 }
 
-title Class Diagram — Modal GPU Workers (Remote)
+title Class Diagram ── Modal Workers
 
 ' ─── OCR Workers ───
 
 class PaddleService <<@app.cls, GPU>> {
   + setup()
-  + ocr(image_data: bytes): list[str]
+  + process(image_data: bytes): list[str]
 }
 
 class TrOCRTridisService <<@app.cls, GPU>> {
   + setup()
-  + ocr(image_data: bytes): list[str]
+  + process(image_data: bytes): list[str]
 }
 
 class TrOCRMedievalService <<@app.cls, GPU>> {
   - _load_model(self, repo_id: str)
   + setup()
-  + ocr(image_data: bytes, model_id: str): list[str]
+  + process(image_data: bytes, model_id: str): list[str]
 }
 
 class QwenService <<@app.cls, GPU>> {
   + setup()
-  + ocr(image_data: bytes): list[str]
+  + process(image_data: bytes): list[str]
 }
 
 ' ─── Correction ───

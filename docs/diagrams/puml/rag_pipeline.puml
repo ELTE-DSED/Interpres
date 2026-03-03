@@ -17,10 +17,11 @@ participant Scholar
 participant Frontend
 participant "Backend API" as Backend
 participant PostgreSQL
+database LanceDB
 participant "Modal Services" as Modal
 participant LLM
 
-note over Scholar, Modal: Phase 1: Ingestion (Library Management)
+note over Scholar, LLM: Ingestion (Library Management)
 
 Scholar -> Frontend: Upload Document (PDF/Text)
 Frontend -> Backend: POST /api/collections/{id}/documents
@@ -28,36 +29,39 @@ Backend -> PostgreSQL: Create CollectionDocument (status="pending")
 Backend -> Backend: BackgroundTasks: process_document
 Backend --> Frontend: 202 Accepted (Job ID)
 
-Backend -> Modal: generate_embeddings.remote(text)
+Backend -> Modal: embed(text_chunks)
 activate Modal
-Modal -> Modal: Chunking & Embedding
-Modal -> Modal: Store in LanceDB
-Modal --> Backend: Success (Chunk IDs)
+Modal --> Backend: embedding vectors
 deactivate Modal
 
+Backend -> LanceDB: Store vectors in collection table
 Backend -> PostgreSQL: Update Document status="complete", chunk_ids=...
 
-note over Scholar, Modal: Phase 2: Translation & Retrieval
+note over Scholar, LLM: Translation & Retrieval
 
 Scholar -> Frontend: Start Translation
 Frontend -> Backend: POST /api/pipeline/run (image)
 
-Backend -> Modal: ocr.remote(image)
+Backend -> Modal: process(image)
 Modal --> Backend: Raw OCR Text
 
-Backend -> Modal: correct.remote(raw_text)
+Backend -> Modal: correct(raw_text)
 Modal --> Backend: Corrected Text (ByT5)
 
 Backend -> PostgreSQL: Get Enabled Collections
-Backend -> Modal: generate_embeddings.remote([Q1, Q2, Q3])
+Backend -> Modal: embed([ocr_text, corrected_text])
 activate Modal
-Modal -> Modal: Multi-query
-Modal -> Modal: Re-ranking
-Modal --> Backend: Top-K Context Blocks
+Modal --> Backend: Query vectors
 deactivate Modal
 
+Backend -> LanceDB: Multi-query vector search (top-50 per table)
+LanceDB --> Backend: Candidate results (deduplicated)
+
+Backend -> Modal: rerank(query, candidates)
+Modal --> Backend: Scored results (top-10)
+
 Backend -> LLM: Prompt + Context + Corrected Text
-LLM --> Backend: Final Translation Result
-Backend --> Frontend: Return Result (Stream)
+LLM --> Backend: JSON {translation, note}
+Backend --> Frontend: Return Result (SSE Stream)
 
 @enduml

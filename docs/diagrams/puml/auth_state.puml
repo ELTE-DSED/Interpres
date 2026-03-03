@@ -9,7 +9,7 @@ skinparam state {
   ArrowColor #800020
 }
 
-title Authentication State Diagram (HttpOnly Cookie)
+title Authentication State Diagram
 
 [*] -> GuestMode
 
@@ -20,9 +20,9 @@ state "Guest Mode" as GuestMode {
 
 state "Authenticating" as Authenticating
 state "OAuth Callback" as OAuthCallback
-state "Cookie Set" as CookieSet {
-  CookieSet : JWT written as HttpOnly cookie
-  CookieSet : access_token; Secure; SameSite=Lax
+state "Token Received" as TokenReceived {
+  TokenReceived : JWT received via URL query param
+  TokenReceived : Stored in localStorage
 }
 
 state "Authenticated" as Authenticated {
@@ -31,18 +31,19 @@ state "Authenticated" as Authenticated {
   Authenticated : Manage history
   Authenticated : Manage library
   Authenticated : Manage prompts
-  Authenticated : Cookie sent automatically
+  Authenticated : Share translations
+  Authenticated : Token sent via Authorization header
 }
 
 GuestMode --> Authenticating : Click Login\n(/auth/login)
 Authenticating -> OAuthCallback : User authorizes
-OAuthCallback -> CookieSet : User data received
-CookieSet --> Authenticated : Redirect to /scriptorium
+OAuthCallback -> TokenReceived : Redirect with ?token=<JWT>
+TokenReceived --> Authenticated : Redirect to /scriptorium
 
 OAuthCallback --> GuestMode : Auth failed
 
-Authenticated --> GuestMode : Logout\n(cookie cleared via /auth/logout)
-Authenticated --> GuestMode : Cookie expired\n(401 → "Log In Now")
-Authenticated --> Authenticated : Accessing features\n(credentials: "include")
+Authenticated --> GuestMode : Logout\n(localStorage cleared)
+Authenticated --> GuestMode : Token expired\n(401 -> "Log In Now")
+Authenticated --> Authenticated : Accessing features\n(Authorization: Bearer)
 
 @enduml

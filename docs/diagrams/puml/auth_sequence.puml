@@ -10,7 +10,7 @@ skinparam sequence {
     ParticipantBackgroundColor #FFF3E0
 }
 
-title Authentication Flow (Google OAuth + HttpOnly Cookies)
+title Authentication Flow (Google OAuth + Bearer Token)
 
 actor User
 participant "Frontend" as Frontend
@@ -38,21 +38,21 @@ deactivate DB
 
 Backend -> Backend: create_access_token(user_id)
 
-Backend --> Frontend: Redirect to /scriptorium\n+ Set-Cookie: access_token=<JWT>;\n  HttpOnly; Secure; SameSite=Lax
+Backend --> Frontend: Redirect to /auth/callback?token=<JWT>
+Frontend -> Frontend: Store JWT in localStorage
 Frontend --> User: Login successful
 
 note over Frontend
-  JWT stored in HttpOnly cookie
-  (not accessible via JavaScript)
-  Browser sends it automatically
-  with credentials: "include"
+  JWT stored in localStorage
+  Sent as Authorization: Bearer <JWT>
+  on every API request
 end note
 
 == Authenticated Requests ==
 
 loop For each API request
-  Frontend -> Backend: Request + Cookie: access_token=<JWT>
-  Backend -> Backend: request.cookies.get("access_token")
+  Frontend -> Backend: Request + Authorization: Bearer <JWT>
+  Backend -> Backend: Extract token from header
   Backend -> Backend: verify_token(jwt)
 
   alt Token valid
@@ -66,8 +66,7 @@ end
 == Logout ==
 
 User -> Frontend: Click "Log Out"
-Frontend -> Backend: GET /auth/logout
-Backend --> Frontend: Redirect to /\n+ Set-Cookie: access_token=; Max-Age=0\n  (cookie cleared)
+Frontend -> Frontend: Remove JWT from localStorage
 Frontend --> User: Redirected to landing page
 
 @enduml

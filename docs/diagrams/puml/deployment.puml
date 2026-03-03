@@ -1,36 +1,78 @@
 @startuml deployment
 
-' Aesthetics
+' ── Aesthetics ──
 skinparam BackgroundColor #FCF5E5
 skinparam node {
   BackgroundColor #FFF3E0
   BorderColor #800020
 }
 skinparam frame {
-  BackgroundColor #F3E5F5
+  BackgroundColor #FFFAF0
+  BorderColor #C0A070
+}
+skinparam cloud {
+  BackgroundColor #F5EDD8
+  BorderColor #8B7355
 }
 
 title Physical Deployment View
 
-node "Host Machine (Docker/Local)" {
-    folder "Docker Network" {
-        [Frontend (Next.js)] as FE
-        [Backend API (FastAPI)] as BE
-        database LanceDB as LDB
-        database PostgreSQL as PG
+frame "Local Development (Docker Compose)" as local {
+    node "Host Machine" {
+        folder "Docker Network" {
+            [Frontend (Next.js dev)] as FE_L
+            [Backend API (FastAPI)] as BE_L
+            database PostgreSQL as PG_L
+        }
+        database "LanceDB (local)" as LDB_L
+        folder "uploads/ (volume)" as UP_L
     }
+
+    node "Modal.com" as Modal_L
+    cloud "LLM Providers" as LLM_L
 }
 
-node "Modal.com (Cloud Brain)" as Modal
-cloud "LLM Providers" as LLM_Providers
+FE_L --> BE_L : HTTP :8000
+BE_L -u-> LDB_L : Vector Query
+BE_L --> PG_L : SQL
+BE_L --> UP_L : Save images
+BE_L -u-> Modal_L : \tRPC (GPU)
+BE_L --> LLM_L : \r\tHTTPS
 
-FE -[hidden]left- LLM_Providers
-LLM_Providers -[hidden]down- Modal
+LDB_L -[hidden]- UP_L
 
-FE --> BE : HTTP :8000
-BE --> LDB : Vector Query
-BE --> PG : SQL
-BE --> Modal : RPC
-BE --> LLM_Providers : HTTPS
+local -[hidden]right- prod
+
+frame "Production" as prod {
+        node "Vercel" {
+            [Frontend (Next.js SSR)] as FE_P
+        }
+
+        node "Railway" {
+            [Backend API (FastAPI)] as BE_P
+        }
+
+        cloud "Neon" {
+            database PostgreSQL as PG_P
+        }
+
+        cloud "Google Cloud Storage" as GCS {
+            database "LanceDB vectors" as LDB_P
+        }
+
+        cloud "Vercel Blob" as VB {
+            folder "Manuscript images" as UP_P
+    }
+
+    node "Modal.com " as Modal_P
+    cloud "LLM Providers " as LLM_P
+}
+
+FE_P --> BE_P : HTTPS
+BE_P -r-> PG_P : SQL
+BE_P --> LDB_P : Vector Query (GCS)
+BE_P --> UP_P : Upload images
+BE_P --> Modal_P : RPC (GPU)
+BE_P --> LLM_P : HTTPS
 
 @enduml

@@ -14,7 +14,7 @@ skinparam sequence {
     GroupBorderColor #C0A070
 }
 
-title Streaming Pipeline — SSE Event Flow
+title Streaming Pipeline ── SSE Event Flow
 
 actor "Scholar" as U
 participant "Frontend" as FE
@@ -31,14 +31,18 @@ API --> FE: SSE stream opened
 
 == 1. OCR ==
 
-API -> M: OCR RPC (image)
-M --> API: text lines
-API --> FE: ocr_chunk (word by word)
-API --> FE: ocr completed
+alt OCR enabled
+  API -> M: process(image)
+  M --> API: text lines
+  API --> FE: ocr_chunk (word by word)
+  API --> FE: ocr completed
+else Skipped (LLM-only mode)
+  API --> FE: ocr skipped
+end
 
 == 2. Correction ==
 
-alt ByT5 enabled
+alt ByT5 enabled (requires OCR)
   API -> M: correct(lines)
   M --> API: corrected lines
   API --> FE: correction_chunk (word by word)
@@ -49,7 +53,7 @@ end
 
 == 3. RAG ==
 
-alt RAG enabled
+alt RAG enabled (requires OCR)
   API -> M: embed(queries)
   M --> API: vectors
   API -> LDB: vector search
@@ -62,11 +66,12 @@ else Skipped
   API --> FE: rag skipped
 end
 
-== 4. LLM ==
+== 4. LLM (always required) ==
 
-API -> LLM: generate(prompt + context)
-LLM --> API: JSON {translation, note}
-API --> FE: llm_chunk (word by word)
+API -> LLM: generate(prompt + context + image)
+LLM --> API: streamed JSON {translation, note}
+API -> API: Parse JSON response
+API --> FE: llm_chunk (translation, word by word)
 API --> FE: llm completed
 
 == Done ==

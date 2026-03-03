@@ -6,13 +6,19 @@ skinparam BackgroundColor #FCF5E5
 skinparam TitleFontColor #800020
 skinparam TitleFontSize 20
 
-title System Context Diagram for Interpres
+UpdateElementStyle("person", $bgColor="#2D5A3D", $fontColor="#FFFFFF", $borderColor="#1E3D29", $shadowing="false")
+UpdateElementStyle("system", $bgColor="#B8860B", $fontColor="#FFFFFF", $borderColor="#8B6508", $shadowing="false")
+UpdateElementStyle("external_system", $bgColor="#4A6274", $fontColor="#FFFFFF", $borderColor="#354857", $shadowing="false")
+UpdateBoundaryStyle("system", $bgColor="#FFFAF0", $fontColor="#800020", $borderColor="#B8860B")
+
+
+title Interpres System Context Diagram 
 
 Person(user, "Scholar", "A researcher translating medieval manuscripts.")
 
 System_Boundary(interpres, "Interpres Platform") {
     System(frontend, "Frontend (Next.js)", "Web interface for manuscript management and translation orchestration.")
-    System(api, "Backend API (FastAPI)", "REST API for orchestration, auth, and LanceDB coordination.")
+    System(api, "Backend (FastAPI)", "REST API for orchestration, authentication, and vector database LanceDB coordination.")
 }
 
 System_Boundary(modal, "Modal.com (Remote Brain)") {
@@ -22,15 +28,17 @@ System_Boundary(modal, "Modal.com (Remote Brain)") {
 }
 
 System_Ext(db, "PostgreSQL", "Primary metadata and job tracking store.")
-System_Ext(lancedb, "LanceDB", "Serverless Vector Database (Local/Volume).")
+System_Ext(lancedb, "LanceDB", "Vector Database (local or Google Cloud Storage).")
 System_Ext(llm_provider, "LLM Provider", "LLMs from provider (Gemini/GPT)")
+System_Ext(blob_storage, "Vercel Blob", "Cloud image storage (production).")
 
 Rel_R(user, frontend, "Uses", "HTTPS")
-Rel_R(frontend, api, "API Calls", "JSON/Stream")
+Rel_R(frontend, api, "API Calls", "JSON/SSE Stream")
 
 Rel(api, db, "Metadata Queries", "SQL")
-Rel(api, lancedb, "Vector Search", "LanceDB API")
+Rel(api, lancedb, "Vector Search", "LanceDB API / GCS")
 Rel_R(api, llm_provider, "Generation", "HTTPS")
+Rel(api, blob_storage, "Upload/Read images", "HTTPS")
 
 Rel(api, ocr_suite, "Process Image", "RPC")
 Rel(api, correction_service, "Correct Text", "RPC")
