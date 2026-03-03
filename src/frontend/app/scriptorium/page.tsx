@@ -576,7 +576,7 @@ export default function Home() {
                 }}
               >
                 <h2 className="text-lg font-semibold mb-4 flex items-center gap-2" style={{ fontFamily: 'Cinzel, serif', color: '#f5f0e6' }}>
-                  <span style={{ color: '#c9a227' }}>📜</span> Batch Job Active
+                  Batch Job Active
                 </h2>
                 <div className="space-y-3 text-sm text-[var(--parchment-dark)]">
                   <div className="flex justify-between">

@@ -24,7 +24,7 @@ describe('ImageUpload', () => {
 
     it('renders upload label and URL input', () => {
         render(<ImageUpload {...defaultProps} />);
-        expect(screen.getByText('Batch Upload Manuscripts')).toBeInTheDocument();
+        expect(screen.getByText('Upload Manuscripts')).toBeInTheDocument();
         expect(screen.getByPlaceholderText('Or paste image URL here...')).toBeInTheDocument();
     });
 

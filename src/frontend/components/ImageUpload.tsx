@@ -58,7 +58,7 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
     return (
         <div className="mb-5">
             <span className="flex items-center gap-2 mb-3 text-sm font-medium" style={{ fontFamily: 'Cinzel, serif', color: '#c9a227' }}>
-                <span>📜</span> Batch Upload Manuscripts
+                <span>📜</span> Upload Manuscripts
             </span>
 
             {/* Drag & Drop / Click Upload Area */}
