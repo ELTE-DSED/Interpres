@@ -87,7 +87,7 @@ export function TranslationView({ translation, onClose, isModal = false }: Trans
                     <div className="relative aspect-[3/4] rounded-xl overflow-hidden bg-[var(--deep-brown)]">
                         {translation.image_path ? (
                             <Image
-                                src={`${API_URL}/uploads/${translation.image_path}`}
+                                src={translation.image_path.startsWith('http') ? translation.image_path : `${API_URL}${translation.image_path.startsWith('/') ? '' : '/uploads/'}${translation.image_path}`}
                                 alt={translation.image_name || "Manuscript"}
                                 fill
                                 className="object-contain"
