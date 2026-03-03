@@ -278,8 +278,7 @@ describe('Scriptorium Maximal Coverage', () => {
         await act(async () => { render(<Home />); });
         await userEvent.upload(document.querySelector('input[type="file"]')!, new File(['a'], 't.png', { type: 'image/png' }));
         await userEvent.click(screen.getByText('Transcribe').closest('button')!);
-
-        await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Pipeline failed. Please try again."));
+        await waitFor(() => expect(toast.error).toHaveBeenCalledWith("CRASH", { id: "pipeline-error-toast" }));
     });
 
     it('handles generic fetch errors and aborts', async () => {

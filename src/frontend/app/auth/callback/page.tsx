@@ -1,13 +1,12 @@
 "use client";
 
 import { useEffect } from "react";
-import { useSearchParams, useRouter } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { setToken } from "@/lib/auth";
 import { Suspense } from "react";
 
 function CallbackHandler() {
     const searchParams = useSearchParams();
-    const router = useRouter();
 
     useEffect(() => {
         const token = searchParams.get("token");

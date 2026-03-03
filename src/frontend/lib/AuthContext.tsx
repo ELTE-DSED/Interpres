@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useState, useEffect, ReactNode } from "react";
+import { createContext, useContext, useState, useEffect, useCallback, ReactNode } from "react";
 import { User, API_URL } from "./types";
 import { authFetch, clearToken, getToken } from "./auth";
 
@@ -26,11 +26,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const [user, setUser] = useState<User | null>(null);
     const [authLoading, setAuthLoading] = useState(true);
 
-    const fetchUser = () => {
+    const fetchUser = useCallback(() => {
         const token = getToken();
         if (!token) {
-            setUser(null);
-            setAuthLoading(false);
+            queueMicrotask(() => {
+                setUser(null);
+                setAuthLoading(false);
+            });
             return;
         }
 
@@ -50,11 +52,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 setUser(null);
                 setAuthLoading(false);
             });
-    };
+    }, []);
 
     useEffect(() => {
         fetchUser();
-    }, []);
+    }, [fetchUser]);
 
     const handleLogin = () => {
         window.location.href = `${API_URL}/auth/login`;
