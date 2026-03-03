@@ -8,10 +8,9 @@ export const metadata: Metadata = {
     description: "View a shared medieval manuscript transcription and translation.",
 };
 
-// Since this is a server component, we need the full URL or internal URL to the backend.
-// In docker, backend is accessible at http://backend:8000
+// Since this is a server component, we need the full URL to the backend.
 const getApiUrl = () => {
-    return process.env.INTERNAL_API_URL || "http://backend:8000";
+    return process.env.INTERNAL_API_URL || process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 };
 
 async function getSharedTranslation(shareId: string): Promise<Translation | null> {
