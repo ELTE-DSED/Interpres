@@ -11,18 +11,18 @@ load_dotenv()  # Load .env file
 if "GOOGLE_APPLICATION_CREDENTIALS_JSON" in os.environ:
     import json
     import tempfile
-    
+
     creds_json = os.environ["GOOGLE_APPLICATION_CREDENTIALS_JSON"]
     try:
         # Some platforms export JSON inside quotes, so we parse it to ensure it is clean
         parsed_creds = json.loads(creds_json) if creds_json.startswith("{") else json.loads(json.loads(creds_json))
-        
+
         # Write to temporary file
         temp_dir = tempfile.gettempdir()
         creds_path = os.path.join(temp_dir, "google_credentials.json")
         with open(creds_path, "w") as f:
             json.dump(parsed_creds, f)
-            
+
         # Point the Google Auth libraries to this temp file
         os.environ["GOOGLE_APPLICATION_CREDENTIALS"] = creds_path
         logging.info(f"Loaded Google Application Credentials from JSON env var to {creds_path}")
