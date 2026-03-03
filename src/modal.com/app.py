@@ -1,6 +1,7 @@
 import os
 
 import modal
+
 try:
     from dotenv import load_dotenv  # noqa: E402
 
