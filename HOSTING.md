@@ -10,7 +10,6 @@ Interpres uses LanceDB to store document embeddings for RAG retrieval. The locat
 - **Storage:** Stored locally on the filesystem within the Docker container (or mounted via Docker volumes).
 - **Configuration:** 
   - `LANCEDB_PATH=/lancedb` (or a local directory path).
-  - In `docker-compose.yml`, you must ensure the `lancedb_data` volume is uncommented and mounted to persist vectors across container restarts.
 
 ### Production
 - **Storage:** Hosted on Google Cloud Storage (GCS) for centralized remote access.

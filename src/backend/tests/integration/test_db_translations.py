@@ -4,7 +4,6 @@ from src.backend.db.translations import (
     delete_translation,
     get_shared_translation,
     get_translation,
-    get_user_translation_count,
     get_user_translations,
     save_translation,
     share_translation,
