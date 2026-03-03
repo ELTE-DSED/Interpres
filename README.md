@@ -25,38 +25,7 @@ This project was developed as part of a BSc thesis at the Eötvös Loránd Unive
 
 Interpres follows a three-tier architecture with a clear separation between the frontend, backend API, and GPU-accelerated ML services:
 
-```
-                        +-------------------+
-                        |    Next.js 16     |
-                        |    Frontend       |
-                        |  (React 19, TS)   |
-                        +---------+---------+
-                                  |
-                            REST API calls
-                                  |
-                        +---------v---------+
-                        |    FastAPI        |
-                        |    Backend        |
-                        |  (Python 3.12)    |
-                        +---------+---------+
-                           /      |      \
-                          /       |       \
-              +---------v--+  +---v---+  +-v-----------+
-              | PostgreSQL |  |LanceDB|  | Modal.com   |
-              | (Users,    |  | (RAG  |  | (GPU ML     |
-              |  History,  |  | Vector|  |  Services)  |
-              |  API Keys) |  | Store)|  +------+------+
-              +------------+  +-------+         |
-                                         +------v------+
-                                         | OCR Models  |
-                                         | TrOCR       |
-                                         | PaddleOCR   |
-                                         | Qwen VL     |
-                                         | Embeddings  |
-                                         | Reranking   |
-                                         | Correction  |
-                                         +-------------+
-```
+![C4 Context Diagram](docs/diagrams/render/c4_context.svg)
 
 **Request flow:** A user uploads a manuscript image through the frontend. The backend orchestrates a multi-step pipeline: (1) OCR extracts Latin text from the image, (2) an optional correction model fixes OCR errors, (3) RAG retrieves relevant context from a Latin dictionary and parallel corpora, (4) a reranking model scores retrieval results, and (5) an LLM generates the final translation using all gathered context.
 
