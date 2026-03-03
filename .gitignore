@@ -19,3 +19,7 @@ lancedb
 # Manuscripts / Data
 google_credentials.json
 gpt_responses
+
+# Drawio
+*.bkp
+*.dtmp
