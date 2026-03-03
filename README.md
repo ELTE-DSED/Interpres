@@ -4,7 +4,7 @@
 
 Interpres is a full-stack web application that combines optical character recognition (OCR), post-OCR error correction, retrieval-augmented generation (RAG), and large language models (LLMs) into a configurable pipeline for analyzing historical manuscripts. Users upload manuscript images, select their desired models, and receive transcribed Latin text alongside an English translation enriched with historical context.
 
-This project was developed as part of a BSc thesis at the International University of Applied Sciences (IU).
+This project was developed as part of a BSc thesis at the Eötvös Loránd University (ELTE).
 
 
 ## Table of Contents
