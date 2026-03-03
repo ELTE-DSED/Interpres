@@ -14,6 +14,8 @@ Derived from all backend routes and frontend pages in the actual codebase.
 
 ---
 
+### 📦 Authentication
+
 ## UC-01: Authenticate via Google OAuth
 
 - **Actor**: Visitor
@@ -54,6 +56,8 @@ Derived from all backend routes and frontend pages in the actual codebase.
 - **Related route**: `GET /auth/logout` (server-side redirect, token clearing is client-side)
 
 ---
+
+### 📦 Translation Pipeline
 
 ## UC-04: Translate Manuscript (Single)
 
@@ -134,6 +138,8 @@ Derived from all backend routes and frontend pages in the actual codebase.
 
 ---
 
+### 📦 Batch Processing
+
 ## UC-10: Run Batch Job
 
 - **Actor**: Scholar
@@ -184,6 +190,8 @@ Derived from all backend routes and frontend pages in the actual codebase.
 
 ---
 
+### 📦 Translation History
+
 ## UC-14: View Translation History
 
 - **Actor**: Scholar
@@ -217,16 +225,6 @@ Derived from all backend routes and frontend pages in the actual codebase.
 - **Postcondition**: Translation removed from history.
 - **Related route**: `DELETE /api/translations/{id}`
 
-## UC-17: Delete All Translations
-
-- **Actor**: Scholar
-- **Precondition**: Authenticated.
-- **Main flow**:
-  1. Scholar triggers "Delete All" action.
-  2. Frontend calls `DELETE /api/translations`.
-  3. Backend deletes all translation records for the user.
-- **Postcondition**: Translation history cleared.
-- **Related route**: `DELETE /api/translations`
 
 ## UC-18: Share Translation
 
@@ -264,6 +262,8 @@ Derived from all backend routes and frontend pages in the actual codebase.
 - **Related route**: `GET /api/public/translations/{share_id}`
 
 ---
+
+### 📦 Settings
 
 ## UC-21: Manage Prompts (CRUD)
 
@@ -335,6 +335,8 @@ Derived from all backend routes and frontend pages in the actual codebase.
   - **Related route**: `DELETE /api/user/api-keys/id/{key_id}`
 
 ---
+
+### 📦 Library
 
 ## UC-23: Manage Library (Collections)
 
@@ -416,30 +418,29 @@ Derived from all backend routes and frontend pages in the actual codebase.
 
 ## Summary Table
 
-| ID | Use Case | Actor | Auth Required | Relates To |
-|----|----------|-------|:---:|------------|
-| UC-01 | Authenticate via Google OAuth | Visitor | No | --- |
-| UC-02 | View Profile | Scholar | Yes | --- |
-| UC-03 | Log Out | Scholar | Yes | --- |
-| UC-04 | Translate Manuscript (Single) | Scholar | Yes | includes UC-05..08 |
-| UC-05 | Perform OCR | System | --- | included by UC-04 |
-| UC-06 | Correct Text | System | --- | included by UC-04 |
-| UC-07 | Retrieve Context (RAG) | System | --- | included by UC-04 |
-| UC-08 | Generate Translation (LLM) | System | --- | included by UC-04 |
-| UC-09 | Get Available Models | Scholar | Yes | --- |
-| UC-10 | Run Batch Job | Scholar | Yes | includes UC-04 |
-| UC-11 | View Batch Job Status | Scholar | Yes | extends UC-10 |
-| UC-12 | List Batch Jobs | Scholar | Yes | --- |
-| UC-13 | Delete / Cancel Batch Job | Scholar | Yes | extends UC-10 |
-| UC-14 | View Translation History | Scholar | Yes | --- |
-| UC-15 | View Translation Details | Scholar | Yes | extends UC-14 |
-| UC-16 | Delete Translation | Scholar | Yes | extends UC-14 |
-| UC-17 | Delete All Translations | Scholar | Yes | extends UC-14 |
-| UC-18 | Share Translation | Scholar | Yes | extends UC-15 |
-| UC-19 | Unshare Translation | Scholar | Yes | extends UC-18 |
-| UC-20 | View Shared Translation | Visitor | No | --- |
-| UC-21 | Manage Prompts (CRUD) | Scholar | Yes | --- |
-| UC-22 | Manage API Keys | Scholar | Yes | --- |
-| UC-23 | Manage Library (Collections) | Scholar | Yes | --- |
-| UC-24 | Manage Documents | Scholar | Yes | extends UC-23 |
-| UC-25 | Search Collections | Scholar | Yes | extends UC-23 |
+| ID | Use Case | Group | Actor | Auth | Relates To |
+|----|----------|-------|-------|:---:|------------|
+| UC-01 | Authenticate via Google OAuth | Authentication | Visitor | No | --- |
+| UC-02 | View Profile | Authentication | Scholar | Yes | --- |
+| UC-03 | Log Out | Authentication | Scholar | Yes | --- |
+| UC-04 | Translate Manuscript (Single) | Pipeline | Scholar | Yes | includes UC-05..08 |
+| UC-05 | Perform OCR | Pipeline | System | --- | included by UC-04 |
+| UC-06 | Correct Text | Pipeline | System | --- | included by UC-04 |
+| UC-07 | Retrieve Context (RAG) | Pipeline | System | --- | included by UC-04 |
+| UC-08 | Generate Translation (LLM) | Pipeline | System | --- | included by UC-04 |
+| UC-09 | Get Available Models | Pipeline | Scholar | Yes | --- |
+| UC-10 | Run Batch Job | Batch | Scholar | Yes | includes UC-04 |
+| UC-11 | View Batch Job Status | Batch | Scholar | Yes | extends UC-10 |
+| UC-12 | List Batch Jobs | Batch | Scholar | Yes | --- |
+| UC-13 | Delete / Cancel Batch Job | Batch | Scholar | Yes | extends UC-10 |
+| UC-14 | View Translation History | History | Scholar | Yes | --- |
+| UC-15 | View Translation Details | History | Scholar | Yes | extends UC-14 |
+| UC-16 | Delete Translation | History | Scholar | Yes | extends UC-14 |
+| UC-18 | Share Translation | History | Scholar | Yes | extends UC-15 |
+| UC-19 | Unshare Translation | History | Scholar | Yes | extends UC-18 |
+| UC-20 | View Shared Translation | History | Visitor | No | --- |
+| UC-21 | Manage Prompts (CRUD) | Settings | Scholar | Yes | --- |
+| UC-22 | Manage API Keys | Settings | Scholar | Yes | --- |
+| UC-23 | Manage Library (Collections) | Library | Scholar | Yes | --- |
+| UC-24 | Manage Documents | Library | Scholar | Yes | extends UC-23 |
+| UC-25 | Search Collections | Library | Scholar | Yes | extends UC-23 |
