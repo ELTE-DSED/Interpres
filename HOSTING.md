@@ -1,6 +1,6 @@
 # Hosting: Local vs. Production
 
-This document outlines the architectural and configuration differences when running Interpres in a local development environment versus deploying it to a production environment (such as Railway or Vercel).
+This document outlines the architectural and configuration differences when running Interpres in a local development environment versus deploying it to a production environment (such as Railway or Vercel). See `.env.local.example` and `.env.production.example` for the corresponding environment variable templates.
 
 ## 1. Vector Database (LanceDB)
 
@@ -51,7 +51,7 @@ Transcribed manuscript images need to be stored and served to the frontend.
 
 ## 4. Environment Variables Checklist
 
-When moving from local to production, ensure the following variables are updated:
+When moving from local to production, copy `.env.production.example` and update the following variables:
 
 | Variable | Local Example | Production Example |
 | -------- | ------------- | ------------------ |

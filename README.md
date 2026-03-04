@@ -173,10 +173,10 @@ cd Interpres
 
 ### Step 2: Configure Environment Variables
 
-Copy the example environment file and fill in your credentials:
+Copy the local development environment template and fill in your credentials:
 
 ```bash
-cp .env.example .env
+cp .env.local.example .env
 ```
 
 Edit `.env` and set the following values:
@@ -184,6 +184,7 @@ Edit `.env` and set the following values:
 ```dotenv
 # --- Database Configuration ---
 DATABASE_URL=postgresql://interpres:interpres_secret@postgres:5432/interpres
+LANCEDB_DOWNLOAD_URL=https://drive.google.com/file/d/1vCbxUqTRUVlo0gYJjgZDfWx-P9YF2JZ1/view?usp=share_link
 LANCEDB_PATH=/lancedb
 UPLOADS_PATH=/uploads
 
@@ -191,11 +192,9 @@ UPLOADS_PATH=/uploads
 NEXT_PUBLIC_API_URL=http://localhost:8000
 
 # --- Backend Configuration ---
-GOOGLE_CLIENT_ID=<your-google-client-id>
-GOOGLE_CLIENT_SECRET=<your-google-client-secret>
 FRONTEND_URL=http://localhost:3000
-SESSION_SECRET=<generate-a-random-string>
 JWT_SECRET_KEY=<generate-a-random-string>
+SESSION_SECRET=<generate-a-random-string>
 ENCRYPTION_KEY=<generate-a-fernet-key>
 
 # --- Third Party Services ---
@@ -203,6 +202,8 @@ MODAL_TOKEN_ID=ak-...
 MODAL_TOKEN_SECRET=as-...
 MODAL_APP_NAME=interpres-backend
 HF_TOKEN=hf_...
+GOOGLE_CLIENT_ID=<your-google-client-id>
+GOOGLE_CLIENT_SECRET=<your-google-client-secret>
 ```
 
 To generate the required keys:
@@ -407,7 +408,8 @@ Interpres/
 |-- uv.lock                                  # Locked Python dependencies
 |-- railway.json                             # Railway deployment config
 |-- deploy_modal.sh                          # Script to deploy ML services to Modal
-|-- .env.example                             # Template for environment variables
+|-- .env.local.example                       # Local development env template
+|-- .env.production.example                  # Production env template
 |-- HOSTING.md                               # Local vs production environment guide
 |
 |-- docs/
