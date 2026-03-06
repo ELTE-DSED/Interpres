@@ -41,7 +41,7 @@ export function useJobPolling(initialJobId: string | null = null) {
                 setJob(data);
 
                 // Stop polling if done
-                if (["completed", "failed"].includes(data.status)) {
+                if (["completed", "failed", "cancelled"].includes(data.status)) {
                     stopPolling();
                     setIsLoading(false);
                 }

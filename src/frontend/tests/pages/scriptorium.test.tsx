@@ -95,7 +95,7 @@ describe('Scriptorium Maximal Coverage', () => {
         expect(await screen.findByText(/Model Configuration/)).toBeInTheDocument();
     });
 
-    it('handles pending UI states, processing tags, and batch cancellation', async () => {
+    it('handles pending UI states, processing tags, and batch stop (UI reset)', async () => {
         const { default: Home } = await importPage();
         let rendered: ReturnType<typeof render> | undefined;
         await act(async () => { rendered = render(<Home />); });
@@ -108,7 +108,7 @@ describe('Scriptorium Maximal Coverage', () => {
         vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
             const urlStr = url.toString();
             if (urlStr.includes('/jobs/batch')) return startPromise;
-            if (urlStr.includes('/jobs/')) return { ok: true, json: () => Promise.resolve({ detail: "Cancelled" }) } as Response;
+            if (urlStr.includes('/jobs/')) return { ok: true, json: () => Promise.resolve({ status: 'processing' }) } as Response;
             return baseFetch(url);
         });
 
@@ -130,40 +130,11 @@ describe('Scriptorium Maximal Coverage', () => {
         await userEvent.click(stopBtn);
 
         const { toast } = await import('sonner');
-        expect(toast.warning).toHaveBeenCalledWith(expect.stringContaining("Cancellation requested"));
+        // Stop button is now a UI-only reset — no backend call
+        expect(toast.success).toHaveBeenCalledWith("Batch job continues in background. Check the Jobs page for results.");
 
-        // Fail branch tests
-        vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
-            if (url.toString().includes('/jobs/')) return { ok: false, json: () => Promise.resolve({ detail: "Server fail" }) } as Response;
-            return baseFetch(url);
-        });
-        await userEvent.click(stopBtn);
-        expect(toast.error).toHaveBeenCalledWith("Server fail");
-
-        vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
-            if (url.toString().includes('/jobs/')) throw new Error("Network drop");
-            return baseFetch(url);
-        });
-        await userEvent.click(stopBtn);
-        expect(toast.error).toHaveBeenCalledWith("Failed to cancel job");
-    });
-
-    it('handles batch job status "cancelling"', async () => {
-        const { default: Home } = await importPage();
-        let rendered: ReturnType<typeof render> | undefined;
-        await act(async () => { rendered = render(<Home />); });
-        const { rerender } = rendered!;
-
-        await userEvent.upload(document.querySelector('input[type="file"]')!, [new File(['a'], 'a.jpg', { type: 'image/jpeg' }), new File(['b'], 'b.jpg', { type: 'image/jpeg' })]);
-        await userEvent.click(screen.getByText(/Start Batch Job/).closest('button')!);
-
-        vi.mocked(hooks.useJobPolling).mockReturnValue({
-            job: { id: 'b1', status: 'cancelling', created_at: '', updated_at: '', result_json: { progress: { current: 1, total: 2 } } },
-            isLoading: false, error: null, setJobId: vi.fn(), stopPolling: vi.fn(),
-        });
-        await act(async () => { rerender(<Home />); });
-
-        expect(await screen.findByText("Cancelling...")).toBeInTheDocument();
+        // After stop, UI should return to config view
+        expect(await screen.findByText(/Model Configuration/)).toBeInTheDocument();
     });
 
     it('handles SSE stage results (OCR, Correction, RAG, LLM)', async () => {
@@ -377,7 +348,7 @@ describe('Scriptorium Maximal Coverage', () => {
         await act(async () => { rerender(<Home />); });
 
         vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
-            if (url.toString().includes('/jobs/batch')) return { ok: false } as Response;
+            if (url.toString().includes('/jobs/batch')) return { ok: false, json: () => Promise.resolve({}) } as Response;
             return baseFetch(url);
         });
 
@@ -510,7 +481,7 @@ describe('Scriptorium Maximal Coverage', () => {
             isLoading: false, error: null, setJobId: vi.fn(), stopPolling: vi.fn(),
         });
         await act(async () => { rerender(<Home />); });
-        await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Pipeline failed. Please try again.'));
+        await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Pipeline crashed', { id: 'pipeline-error-toast' }));
 
         // 3. Processing job with pipeline_status
         vi.mocked(hooks.useJobPolling).mockReturnValue({
@@ -719,7 +690,7 @@ describe('Scriptorium Maximal Coverage', () => {
         // First set pipeline to running state
         await act(async () => { rerender(<Home />); });
         // Now set failed — the setPipelineStatus callback should map running→error
-        await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Pipeline failed. Please try again.'));
+        await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Crash during OCR', { id: 'pipeline-error-toast' }));
     });
 
     it('covers batchJob effect guard when abortController is active', async () => {
