@@ -152,6 +152,14 @@ def build_pipeline_config(
         )
 
     api_keys = get_user_api_keys_from_db(user_id)
+
+    # Validate required API keys exist before starting the pipeline
+    if llm_model in ("gemini", "openai") and not api_keys.get(llm_model):
+        raise HTTPException(
+            status_code=400,
+            detail=f"No {llm_model.upper()} API key found. Please add one in Settings → API Keys.",
+        )
+
     return {
         "ocr_model": ocr_model,
         "correction_model": correction_model,

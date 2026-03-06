@@ -15,6 +15,18 @@ from .interfaces import LLMInterface
 
 _logger = logging.getLogger(__name__)
 
+
+def _clean_api_error(e: Exception) -> str:
+    """Extract a human-readable error message from API exceptions."""
+    msg = str(e)
+    # Gemini errors contain a nested dict with 'message' key
+    if "'message':" in msg:
+        import re
+        match = re.search(r"'message':\s*'([^']+)'", msg)
+        if match:
+            return match.group(1)
+    return msg.split("\n")[0][:200]  # First line, capped
+
 SYSTEM_PROMPT = """\
 You are Interpres, an expert in medieval Latin paleography and translation.
 
@@ -91,7 +103,7 @@ class GeminiService(LLMInterface):
                 if chunk.text:
                     yield chunk.text
         except Exception as e:
-            yield f"[ERROR] {str(e)}"
+            yield f"[ERROR] {_clean_api_error(e)}"
 
 
 class GPTService(LLMInterface):
@@ -138,7 +150,7 @@ class GPTService(LLMInterface):
                 if chunk.choices[0].delta.content:
                     yield chunk.choices[0].delta.content
         except Exception as e:
-            yield f"[ERROR] {str(e)}"
+            yield f"[ERROR] {_clean_api_error(e)}"
 
 
 def get_llm_service(model_id: str, api_keys: dict | None = None, model_variant: str | None = None) -> LLMInterface:
