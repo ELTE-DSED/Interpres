@@ -79,12 +79,12 @@ describe('BatchProgressPanel', () => {
     });
 
     it('reset button calls onReset', async () => {
-        const completedJob: Job = { ...baseJob, status: 'completed' };
+        const failedJob: Job = { ...baseJob, status: 'failed', result_json: { items: [{ filename: 'page1.png', status: 'failed' }], progress: { current: 0, total: 1 } } };
         const user = userEvent.setup();
 
-        render(<BatchProgressPanel job={completedJob} files={files} onReset={onReset} />);
+        render(<BatchProgressPanel job={failedJob} files={files} onReset={onReset} />);
 
-        const resetBtn = screen.getByText(/New Batch|New Translation|Start New/i);
+        const resetBtn = screen.getByText('Try Again');
         await user.click(resetBtn);
 
         expect(onReset).toHaveBeenCalled();

@@ -89,7 +89,7 @@ describe('Scriptorium Maximal Coverage', () => {
         });
         await act(async () => { rerender(<Home />); });
 
-        targetBtns = await screen.findAllByText(/Start New Job/);
+        targetBtns = await screen.findAllByText(/Start New Batch/);
         for (const btn of targetBtns) fireEvent.click(btn.closest('button')!);
 
         expect(await screen.findByText(/Model Configuration/)).toBeInTheDocument();
@@ -105,9 +105,10 @@ describe('Scriptorium Maximal Coverage', () => {
 
         let startResolve: ((value: Response) => void) | undefined;
         const startPromise = new Promise<Response>(res => { startResolve = res; });
-        vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+        vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, opts) => {
             const urlStr = url.toString();
             if (urlStr.includes('/jobs/batch')) return startPromise;
+            if (urlStr.includes('/cancel') && (opts as RequestInit)?.method === 'POST') return { ok: true, json: () => Promise.resolve({ status: 'cancelling' }) } as Response;
             if (urlStr.includes('/jobs/')) return { ok: true, json: () => Promise.resolve({ status: 'processing' }) } as Response;
             return baseFetch(url);
         });
@@ -130,11 +131,8 @@ describe('Scriptorium Maximal Coverage', () => {
         await userEvent.click(stopBtn);
 
         const { toast } = await import('sonner');
-        // Stop button is now a UI-only reset — no backend call
-        expect(toast.success).toHaveBeenCalledWith("Batch job continues in background. Check the Jobs page for results.");
-
-        // After stop, UI should return to config view
-        expect(await screen.findByText(/Model Configuration/)).toBeInTheDocument();
+        // Stop button calls cancel API and shows cancelling toast
+        await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Cancelling job..."));
     });
 
     it('handles SSE stage results (OCR, Correction, RAG, LLM)', async () => {
@@ -297,7 +295,7 @@ describe('Scriptorium Maximal Coverage', () => {
         await userEvent.click(screen.getByText(/Start Batch Job/).closest('button')!);
 
         // Prepare Next Batch should be available
-        const prepareBtn = await screen.findByText(/Process New Batch/i);
+        const prepareBtn = await screen.findByText(/Start New Batch/i);
         expect(prepareBtn).toBeInTheDocument();
 
         // Emulate clicking which invokes onReset 
@@ -305,7 +303,7 @@ describe('Scriptorium Maximal Coverage', () => {
 
         // Verify UI restored to file upload mode
         await waitFor(() => {
-            expect(screen.queryByText(/Process New Batch/i)).not.toBeInTheDocument();
+            expect(screen.queryByText(/Start New Batch/i)).not.toBeInTheDocument();
         });
     });
 
