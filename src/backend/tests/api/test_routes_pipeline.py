@@ -42,7 +42,10 @@ def test_start_pipeline_creates_job_and_dispatches(client, db_session):
         "collection_names": '["Latin Texts"]',
     }
 
-    with patch("src.backend.routes.pipeline.BackgroundTasks.add_task") as mock_add_task:
+    with (
+        patch("src.backend.routes.pipeline.BackgroundTasks.add_task") as mock_add_task,
+        patch("src.backend.routes.dependencies.get_user_api_keys_from_db", return_value={"gemini": "fake-key"}),
+    ):
         res = client.post("/pipeline/start", data=data, files=files)
 
         assert res.status_code == 200
@@ -208,4 +211,4 @@ async def test_process_pipeline_background_error(db_session):
         with get_session() as session:
             job = session.query(Job).filter(Job.id == job_id).first()
             assert job.status == "failed"
-            assert "Pipeline failed. Please try again." in job.result_json.get("error", "")
+            assert "Simulated exception failure" in job.result_json.get("error", "")

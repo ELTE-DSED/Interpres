@@ -163,7 +163,13 @@ async def process_pipeline_background(
         def _mark_failed(j):
             j.status = "failed"
             current = dict(j.result_json or {})
-            current["error"] = "Pipeline failed. Please try again."
+            current["error"] = error_msg
+            # Mark any non-terminal pipeline stages as error
+            ps = current.get("pipeline_status", {})
+            for stage in ("ocr", "correction", "rag", "llm"):
+                if ps.get(stage) not in ("completed", "skipped", "error"):
+                    ps[stage] = "error"
+            current["pipeline_status"] = ps
             j.result_json = current
 
         _update_job(job_id, _mark_failed)
@@ -250,9 +256,20 @@ async def stream_pipeline(job_id: str, request: Request):
 
             while True:
                 try:
-                    event = await asyncio.wait_for(queue.get(), timeout=30)
+                    event = await asyncio.wait_for(queue.get(), timeout=5)
                 except TimeoutError:
-                    # Send keepalive comment to prevent proxy/browser timeout
+                    # No event received — check if the job already finished (race condition: events published before SSE subscribed)
+                    with get_session() as session:
+                        existing = session.query(Job).filter(Job.id == uuid.UUID(job_id)).first()
+                        if existing and existing.status == "failed":
+                            error_msg = (existing.result_json or {}).get("error", "Pipeline failed")
+                            yield f"data: {json.dumps({'stage': 'error', 'status': 'error', 'message': error_msg})}\n\n"
+                            break
+                        elif existing and existing.status == "completed":
+                            result = (existing.result_json or {}).get("pipeline_result", {})
+                            yield f"data: {json.dumps({'stage': 'done', 'status': 'completed', 'result': result})}\n\n"
+                            break
+                    # Job still running — send keepalive comment
                     yield ": keepalive\n\n"
                     continue
 

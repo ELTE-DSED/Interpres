@@ -153,7 +153,7 @@ async def process_batch_background(
                 except Exception as e:
                     logger.error(f"Error processing {filename}: {e}")
                     completed_results.append(
-                        {"filename": filename, "status": "failed", "error": "Pipeline failed. Please try again."}
+                        {"filename": filename, "status": "failed", "error": str(e)}
                     )
                 finally:
                     processing_files.discard(filename)
@@ -187,7 +187,7 @@ async def process_batch_background(
             job = session.query(Job).filter(Job.id == uuid.UUID(job_id)).first()
             if job:
                 job.status = "failed"
-                job.result_json = {"error": "Batch job failed. Please try again."}
+                job.result_json = {"error": str(e)}
                 session.commit()
 
 
@@ -290,10 +290,10 @@ async def get_job_status(job_id: str, request: Request, db: Session = Depends(ge
 
 
 @router.delete("/{job_id}")
-async def cancel_job(job_id: str, request: Request, db: Session = Depends(get_db)):
+async def delete_job(job_id: str, request: Request, db: Session = Depends(get_db)):
     """
-    Cancel a running batch job.
-    Updates DB status, which is checked by the background task loop.
+    Hard-delete a job record permanently.
+    Used from the Jobs dashboard for cleanup.
     """
     user_id = get_current_user_id(request)
 
@@ -308,9 +308,8 @@ async def cancel_job(job_id: str, request: Request, db: Session = Depends(get_db
         raise HTTPException(status_code=404, detail="Job not found")
 
     if job.user_id != user_id:
-        raise HTTPException(status_code=403, detail="Not authorized to cancel this job")
+        raise HTTPException(status_code=403, detail="Not authorized to delete this job")
 
-    # Always allow hard-deletion of a job regardless of its state
     db.delete(job)
     db.commit()
     return {"job_id": str(job.id), "status": "deleted", "message": "Job deleted successfully."}
