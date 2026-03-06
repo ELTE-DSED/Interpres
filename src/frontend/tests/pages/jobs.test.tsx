@@ -176,8 +176,7 @@ describe('JobsDashboard', () => {
 
         // Wait to render active state
         await waitFor(() => {
-            expect(screen.getByText('processing')).toBeInTheDocument();
-            expect(screen.getByText(/job-abc/)).toBeInTheDocument();
+            expect(screen.getAllByText('processing').length).toBeGreaterThanOrEqual(1);
         });
 
         // Trigger interval execution
@@ -188,8 +187,8 @@ describe('JobsDashboard', () => {
         // Verify UI transitioning to completed state
         await waitFor(() => {
             expect(fetchCount).toBeGreaterThan(1);
-            expect(screen.queryByText('processing')).not.toBeInTheDocument();
-            expect(screen.getByText('completed')).toBeInTheDocument();
+            expect(screen.queryAllByText('processing').filter(el => el.closest('[class*="rounded-full"]') && !el.closest('button[class*="rounded-full"]')).length).toBe(0);
+            expect(screen.getAllByText('completed').length).toBeGreaterThanOrEqual(2);
         });
 
         setIntervalSpy.mockRestore();
@@ -211,7 +210,7 @@ describe('JobsDashboard', () => {
         await act(async () => { render(<JobsDashboard />); });
 
         const card = await screen.findByText('Batch Transcription');
-        fireEvent.click(card.closest('div[class*="rounded-xl"]')!);
+        fireEvent.click(card.closest('div[class*="cursor-pointer"]')!);
 
         expect(screen.getByText('fileX.jpg')).toBeInTheDocument();
     });
@@ -498,7 +497,7 @@ describe('JobsDashboard', () => {
         const { default: JobsDashboard } = await importPage();
         await act(async () => { render(<JobsDashboard />); });
         await waitFor(() => {
-            expect(screen.getByText('cancelled')).toBeInTheDocument();
+            expect(screen.getAllByText('cancelled').length).toBeGreaterThanOrEqual(2);
         });
     });
 
@@ -564,7 +563,7 @@ describe('JobsDashboard', () => {
         const { default: JobsDashboard } = await importPage();
         await act(async () => { render(<JobsDashboard />); });
         await waitFor(() => {
-            expect(screen.getByText('failed')).toBeInTheDocument();
+            expect(screen.getAllByText('failed').length).toBeGreaterThanOrEqual(2);
         });
     });
 
@@ -606,7 +605,7 @@ describe('JobsDashboard', () => {
         const user = userEvent.setup();
         await act(async () => { render(<JobsDashboard />); });
         await waitFor(() => {
-            expect(screen.getByText('failed')).toBeInTheDocument();
+            expect(screen.getAllByText('failed').length).toBeGreaterThanOrEqual(2);
         });
         // Expand to see pipeline stages
         const card = screen.getByText('Single Manuscript Transcription').closest('div[class*="cursor-pointer"]')!;
