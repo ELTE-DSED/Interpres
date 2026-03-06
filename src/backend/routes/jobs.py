@@ -9,7 +9,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from sqlalchemy.orm import Session
 from src.backend.db.base import get_db, get_session
 from src.backend.db.models import Job
@@ -152,9 +152,7 @@ async def process_batch_background(
 
                 except Exception as e:
                     logger.error(f"Error processing {filename}: {e}")
-                    completed_results.append(
-                        {"filename": filename, "status": "failed", "error": str(e)}
-                    )
+                    completed_results.append({"filename": filename, "status": "failed", "error": str(e)})
                 finally:
                     processing_files.discard(filename)
                     update_job_progress(completed_results, processing_files, len(files))
@@ -181,6 +179,20 @@ async def process_batch_background(
                 job.updated_at = datetime.now(UTC)
                 session.commit()
 
+    except asyncio.CancelledError:
+        logger.info(f"Batch job {job_id} was cancelled by user")
+        with get_session() as session:
+            job = session.query(Job).filter(Job.id == uuid.UUID(job_id)).first()
+            if job:
+                job.status = "cancelled"
+                job.result_json = {
+                    "items": completed_results,
+                    "error": "Batch job cancelled by user",
+                    "progress": {"current": len(completed_results), "total": len(files), "processing_files": []},
+                }
+                job.updated_at = datetime.now(UTC)
+                session.commit()
+
     except Exception as e:
         logger.error(f"Job {job_id} failed: {e}")
         with get_session() as session:
@@ -189,6 +201,11 @@ async def process_batch_background(
                 job.status = "failed"
                 job.result_json = {"error": str(e)}
                 session.commit()
+
+    finally:
+        from .pipeline import _running_tasks
+
+        _running_tasks.pop(job_id, None)
 
 
 @router.post("/batch")
@@ -203,7 +220,6 @@ async def create_batch_job(
     correction_model_variant: str | None = Form(None),
     llm_model_variant: str | None = Form(None),
     collection_names: str | None = Form(None),
-    background_tasks: BackgroundTasks = None,  # Inject background tasks
     request: Request = None,
     db: Session = Depends(get_db),
 ):
@@ -246,17 +262,21 @@ async def create_batch_job(
     )
 
     # Start Background Task
-    if background_tasks:
-        background_tasks.add_task(
-            process_batch_background,
-            job_id=str(job_id),
+    from .pipeline import _running_tasks
+
+    job_id_str = str(job_id)
+    task = asyncio.create_task(
+        process_batch_background(
+            job_id=job_id_str,
             user_id=user_id,
             files=file_data,
             prompt=prompt,
             pipeline_config=pipeline_config,
         )
+    )
+    _running_tasks[job_id_str] = task
 
-    return {"job_id": str(job_id), "status": "queued", "message": "Job started on Modal remote worker."}
+    return {"job_id": job_id_str, "status": "queued", "message": "Batch job started"}
 
 
 @router.get("/{job_id}")
@@ -287,6 +307,37 @@ async def get_job_status(job_id: str, request: Request, db: Session = Depends(ge
         "updated_at": job.updated_at,
         "result_json": job.result_json,
     }
+
+
+@router.post("/{job_id}/cancel")
+async def cancel_job(job_id: str, request: Request, db: Session = Depends(get_db)):
+    """Cancel a running pipeline or batch job."""
+    user_id = get_current_user_id_required(request)
+
+    try:
+        job_uuid = uuid.UUID(job_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid UUID format") from None
+
+    job = db.query(Job).filter(Job.id == job_uuid).first()
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+    if job.user_id != user_id:
+        raise HTTPException(status_code=403, detail="Not authorized")
+    if job.status in ("completed", "failed", "cancelled"):
+        raise HTTPException(status_code=400, detail=f"Job already {job.status}")
+
+    from .pipeline import _running_tasks
+
+    task = _running_tasks.get(job_id)
+    if task and not task.done():
+        task.cancel()
+        return {"status": "cancelling", "message": "Cancellation requested"}
+    else:
+        # Task not found in registry (already finished or server restarted)
+        job.status = "cancelled"
+        db.commit()
+        return {"status": "cancelled", "message": "Job marked as cancelled"}
 
 
 @router.delete("/{job_id}")
