@@ -137,10 +137,24 @@ export default function Home() {
     fetchCollections();
   }, [fetchSavedPrompts, fetchCollections]);
 
+  // Reset job results if files change after a previous run
+  useEffect(() => {
+    if (files.length > 0 && currentJobId && !loading) {
+      // If we have a finished job (completed/failed/cancelled), clear it when files change
+      if (['completed', 'failed', 'cancelled'].includes(batchJob?.status || '')) {
+        setCurrentJobId(null);
+        setPollingJobId(null);
+        setResult(null);
+        setPartialResults({});
+        setPipelineStatus({ ocr: 'idle', correction: 'idle', rag: 'idle', llm: 'idle' });
+      }
+    }
+  }, [files, loading, batchJob?.status, currentJobId, setPollingJobId]);
+
   // Effect to update pipeline stage results from single file background job
   useEffect(() => {
     // If SSE is active and job isn't in a terminal state, let SSE handle updates
-    if (abortControllerRef.current && !['failed', 'completed'].includes(batchJob?.status || '')) return;
+    if (abortControllerRef.current && !['failed', 'completed', 'cancelled'].includes(batchJob?.status || '')) return;
     if (batchJob && !isBatchMode) {
       if (batchJob.status === "completed") {
         const pResult = batchJob.result_json?.pipeline_result;
@@ -170,6 +184,21 @@ export default function Home() {
             correction: serverStatus.correction || markError(prev.correction),
             rag: serverStatus.rag || markError(prev.rag),
             llm: serverStatus.llm || markError(prev.llm),
+          } as PipelineStatus;
+        });
+        setLoading(false);
+      } else if (batchJob.status === "cancelled") {
+        abortControllerRef.current?.abort();
+        abortControllerRef.current = null;
+        toast.success("Pipeline cancelled.", { id: 'pipeline-cancel-toast' });
+        setPipelineStatus(prev => {
+          const serverStatus = (batchJob.result_json?.pipeline_status || {}) as Partial<PipelineStatus>;
+          const markCancelled = (s: string | undefined) => (s === 'completed' || s === 'skipped') ? s : 'cancelled';
+          return {
+            ocr: serverStatus.ocr || markCancelled(prev.ocr),
+            correction: serverStatus.correction || markCancelled(prev.correction),
+            rag: serverStatus.rag || markCancelled(prev.rag),
+            llm: serverStatus.llm || markCancelled(prev.llm),
           } as PipelineStatus;
         });
         setLoading(false);
@@ -321,6 +350,10 @@ export default function Home() {
     }
 
     setLoading(true);
+    setCurrentJobId(null);
+    setPollingJobId(null);
+    setResult(null);
+    setPartialResults({});
 
     const formData = new FormData();
     files.forEach(f => formData.append("files", f));
@@ -369,6 +402,8 @@ export default function Home() {
     abortControllerRef.current = new AbortController();
 
     setLoading(true);
+    setCurrentJobId(null);
+    setPollingJobId(null);
     setResult(null);
     setPartialResults({});
     setPipelineStatus({ ocr: 'running', correction: 'idle', rag: 'idle', llm: 'idle' });
@@ -602,11 +637,20 @@ export default function Home() {
                 </div>
                 {batchJob.status === 'processing' || batchJob.status === 'queued' ? (
                   <button
-                    onClick={() => {
-                      // Just reset UI — job keeps running in background, viewable on Jobs page
-                      toast.success("Batch job continues in background. Check the Jobs page for results.");
-                      setCurrentJobId(null);
-                      setPollingJobId(null);
+                    onClick={async () => {
+                      try {
+                        const cancelRes = await authFetch(`${API_URL}/jobs/${currentJobId}/cancel`, { method: 'POST' });
+                        if (cancelRes.ok) {
+                          toast.success("Cancelling job...");
+                        } else {
+                          const err = await cancelRes.json().catch(() => ({}));
+                          toast.error(err.detail || "Failed to cancel job");
+                        }
+                      } catch {
+                        toast.error("Failed to cancel job");
+                      }
+                      abortControllerRef.current?.abort();
+                      abortControllerRef.current = null;
                       setLoading(false);
                     }}
                     className="w-full mt-4 py-2 rounded-lg text-sm transition-all cursor-pointer hover:bg-red-900/40"
@@ -657,7 +701,7 @@ export default function Home() {
                         color: '#c9a227',
                       }}
                     >
-                      Start New Job
+                      Start New Batch
                     </button>
                   </div>
                 ) : null}
@@ -762,6 +806,37 @@ export default function Home() {
                       </span>
                     )}
                   </button>
+
+                  {/* Cancel button — visible while pipeline is running */}
+                  {loading && currentJobId && !isBatchMode && (
+                    <button
+                      onClick={async () => {
+                        try {
+                          const cancelRes = await authFetch(`${API_URL}/jobs/${currentJobId}/cancel`, { method: 'POST' });
+                          if (cancelRes.ok) {
+                            toast.success("Cancelling pipeline...");
+                          } else {
+                            const err = await cancelRes.json().catch(() => ({}));
+                            toast.error(err.detail || "Failed to cancel");
+                          }
+                        } catch {
+                          toast.error("Failed to cancel");
+                        }
+                        abortControllerRef.current?.abort();
+                        abortControllerRef.current = null;
+                        setLoading(false);
+                      }}
+                      className="w-full mt-3 py-2 rounded-lg text-sm transition-all cursor-pointer hover:bg-red-900/40"
+                      style={{
+                        fontFamily: 'Cinzel, serif',
+                        background: 'rgba(114, 47, 55, 0.3)',
+                        border: '1px solid rgba(114, 47, 55, 0.5)',
+                        color: '#ef4444',
+                      }}
+                    >
+                      Cancel Pipeline
+                    </button>
+                  )}
                 </div>
               </>
             )}
