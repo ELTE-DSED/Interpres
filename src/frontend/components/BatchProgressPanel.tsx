@@ -232,12 +232,6 @@ export default function BatchProgressPanel({ job, files, onReset }: BatchProgres
                                 {currentIndex} of {totalFiles} files processed
                             </span>
                         )}
-                        <button
-                            onClick={onReset}
-                            className="px-4 py-2 bg-[#1a1510] border border-[var(--border-ornate)] rounded-lg text-[var(--parchment)] hover:border-[var(--gold)]/50 transition-all text-sm cursor-pointer"
-                        >
-                            {isCancelled ? "Start New Batch" : "Process New Batch"}
-                        </button>
                     </div>
                 )}
 

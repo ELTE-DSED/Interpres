@@ -4,7 +4,7 @@ import ReactMarkdown from 'react-markdown';
 
 interface PipelineStageProps {
     title: string;
-    status: 'idle' | 'running' | 'completed' | 'error' | 'skipped';
+    status: 'idle' | 'running' | 'completed' | 'error' | 'skipped' | 'cancelled';
     output?: string | string[];
     stepNumber: number;
 }
@@ -65,6 +65,14 @@ export default function PipelineStage({ title, status, output, stepNumber }: Pip
                     badgeBg: 'rgba(139, 115, 85, 0.2)',
                     badgeColor: '#8b7355',
                     icon: '⊘',
+                };
+            case 'cancelled':
+                return {
+                    borderColor: 'rgba(107, 114, 128, 0.4)',
+                    bgColor: 'rgba(55, 65, 81, 0.2)',
+                    badgeBg: 'rgba(107, 114, 128, 0.2)',
+                    badgeColor: '#9ca3af',
+                    icon: '■',
                 };
             case 'error':
             default:

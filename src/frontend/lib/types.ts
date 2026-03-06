@@ -47,10 +47,10 @@ export interface SavedPrompt {
 }
 
 export interface PipelineStatus {
-    ocr: 'idle' | 'running' | 'completed' | 'skipped' | 'error';
-    correction: 'idle' | 'running' | 'completed' | 'skipped' | 'error';
-    rag: 'idle' | 'running' | 'completed' | 'skipped' | 'error';
-    llm: 'idle' | 'running' | 'completed' | 'skipped' | 'error';
+    ocr: 'idle' | 'running' | 'completed' | 'skipped' | 'error' | 'cancelled';
+    correction: 'idle' | 'running' | 'completed' | 'skipped' | 'error' | 'cancelled';
+    rag: 'idle' | 'running' | 'completed' | 'skipped' | 'error' | 'cancelled';
+    llm: 'idle' | 'running' | 'completed' | 'skipped' | 'error' | 'cancelled';
 }
 
 export interface PartialResults {
