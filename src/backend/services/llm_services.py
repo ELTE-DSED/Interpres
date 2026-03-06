@@ -22,10 +22,12 @@ def _clean_api_error(e: Exception) -> str:
     # Gemini errors contain a nested dict with 'message' key
     if "'message':" in msg:
         import re
+
         match = re.search(r"'message':\s*'([^']+)'", msg)
         if match:
             return match.group(1)
     return msg.split("\n")[0][:200]  # First line, capped
+
 
 SYSTEM_PROMPT = """\
 You are Interpres, an expert in medieval Latin paleography and translation.

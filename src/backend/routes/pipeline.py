@@ -8,7 +8,7 @@ import logging
 import uuid
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 from src.backend.db.base import get_db, get_session
@@ -24,6 +24,9 @@ from .schemas import ModelsResponse
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+
+# Module-level registry of running asyncio.Tasks, keyed by job_id
+_running_tasks: dict[str, asyncio.Task] = {}
 
 
 @router.get("/models", response_model=ModelsResponse)
@@ -155,6 +158,23 @@ async def process_pipeline_background(
         # Publish saved event (done was already published via the stream loop above)
         event_bus.publish(job_id, {"stage": "saved", "translation_id": translation_id})
 
+    except asyncio.CancelledError:
+        logger.info(f"Job {job_id} was cancelled")
+        event_bus.publish(job_id, {"stage": "error", "status": "error", "message": "Pipeline cancelled by user"})
+
+        def _mark_cancelled(j):
+            j.status = "cancelled"
+            current = dict(j.result_json or {})
+            current["error"] = "Pipeline cancelled by user"
+            ps = current.get("pipeline_status", {})
+            for stage in ("ocr", "correction", "rag", "llm"):
+                if ps.get(stage) not in ("completed", "skipped", "error"):
+                    ps[stage] = "cancelled"
+            current["pipeline_status"] = ps
+            j.result_json = current
+
+        _update_job(job_id, _mark_cancelled)
+
     except Exception as e:
         logger.error(f"Job {job_id} failed: {e}")
         error_msg = str(e)
@@ -175,12 +195,12 @@ async def process_pipeline_background(
         _update_job(job_id, _mark_failed)
 
     finally:
+        _running_tasks.pop(job_id, None)
         event_bus.cleanup(job_id)
 
 
 @router.post("/pipeline/start")
 async def start_pipeline(
-    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     prompt: str = Form(""),
     image: UploadFile = File(...),
@@ -224,17 +244,20 @@ async def start_pipeline(
         collection_names=collection_names,
     )
 
-    background_tasks.add_task(
-        process_pipeline_background,
-        job_id=str(job_id),
-        user_id=user_id,
-        image_bytes=image_bytes,
-        image_name=image_name,
-        prompt=prompt,
-        pipeline_config=pipeline_config,
+    job_id_str = str(job_id)
+    task = asyncio.create_task(
+        process_pipeline_background(
+            job_id=job_id_str,
+            user_id=user_id,
+            image_bytes=image_bytes,
+            image_name=image_name,
+            prompt=prompt,
+            pipeline_config=pipeline_config,
+        )
     )
+    _running_tasks[job_id_str] = task
 
-    return {"job_id": str(job_id), "status": "queued", "message": "Pipeline background job started"}
+    return {"job_id": job_id_str, "status": "queued", "message": "Pipeline background job started"}
 
 
 @router.get("/pipeline/stream/{job_id}")
@@ -258,7 +281,8 @@ async def stream_pipeline(job_id: str, request: Request):
                 try:
                     event = await asyncio.wait_for(queue.get(), timeout=5)
                 except TimeoutError:
-                    # No event received — check if the job already finished (race condition: events published before SSE subscribed)
+                    # No event received — check if the job already finished
+                    # (race condition: events published before SSE subscribed)
                     with get_session() as session:
                         existing = session.query(Job).filter(Job.id == uuid.UUID(job_id)).first()
                         if existing and existing.status == "failed":
