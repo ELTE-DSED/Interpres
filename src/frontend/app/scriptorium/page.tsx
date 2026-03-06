@@ -139,8 +139,8 @@ export default function Home() {
 
   // Effect to update pipeline stage results from single file background job
   useEffect(() => {
-    // If we are actively streaming via SSE, do not overwrite live state with delayed DB state
-    if (abortControllerRef.current) return;
+    // If SSE is active and job isn't in a terminal state, let SSE handle updates
+    if (abortControllerRef.current && !['failed', 'completed'].includes(batchJob?.status || '')) return;
     if (batchJob && !isBatchMode) {
       if (batchJob.status === "completed") {
         const pResult = batchJob.result_json?.pipeline_result;
@@ -157,15 +157,19 @@ export default function Home() {
         }
         setLoading(false);
       } else if (batchJob.status === "failed") {
+        // Abort SSE immediately so it doesn't fire a duplicate error toast
+        abortControllerRef.current?.abort();
+        abortControllerRef.current = null;
         console.error("Pipeline failed:", batchJob.result_json?.error);
-        toast.error("Pipeline failed. Please try again.");
+        toast.error(batchJob.result_json?.error || "Pipeline failed. Please try again.", { id: 'pipeline-error-toast' });
         setPipelineStatus(prev => {
           const serverStatus = (batchJob.result_json?.pipeline_status || {}) as Partial<PipelineStatus>;
+          const markError = (s: string | undefined) => (s === 'completed' || s === 'skipped') ? s : 'error';
           return {
-            ocr: serverStatus.ocr || (prev.ocr === 'running' ? 'error' : prev.ocr),
-            correction: serverStatus.correction || (prev.correction === 'running' ? 'error' : prev.correction),
-            rag: serverStatus.rag || (prev.rag === 'running' ? 'error' : prev.rag),
-            llm: serverStatus.llm || (prev.llm === 'running' ? 'error' : prev.llm),
+            ocr: serverStatus.ocr || markError(prev.ocr),
+            correction: serverStatus.correction || markError(prev.correction),
+            rag: serverStatus.rag || markError(prev.rag),
+            llm: serverStatus.llm || markError(prev.llm),
           } as PipelineStatus;
         });
         setLoading(false);
@@ -328,7 +332,10 @@ export default function Home() {
         body: formData
       });
 
-      if (!res.ok) throw new Error("Failed to start batch job");
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.detail || "Failed to start batch job");
+      }
 
       const data = await res.json();
       setCurrentJobId(data.job_id);
@@ -380,7 +387,10 @@ export default function Home() {
       if (startRes.status === 401) {
         throw new Error("Authentication required. Please log in.");
       }
-      if (!startRes.ok) throw new Error("Failed to start pipeline");
+      if (!startRes.ok) {
+        const errData = await startRes.json().catch(() => ({}));
+        throw new Error(errData.detail || "Failed to start pipeline");
+      }
 
       const { job_id } = await startRes.json();
       setCurrentJobId(job_id);
@@ -462,10 +472,10 @@ export default function Home() {
                 setLoading(false);
               } else if (stage === 'error') {
                 setPipelineStatus(prev => ({
-                  ocr: prev.ocr === 'running' ? 'error' : prev.ocr,
-                  correction: prev.correction === 'running' ? 'error' : prev.correction,
-                  rag: prev.rag === 'running' ? 'error' : prev.rag,
-                  llm: prev.llm === 'running' ? 'error' : prev.llm
+                  ocr: (prev.ocr === 'completed' || prev.ocr === 'skipped') ? prev.ocr : 'error',
+                  correction: (prev.correction === 'completed' || prev.correction === 'skipped') ? prev.correction : 'error',
+                  rag: (prev.rag === 'completed' || prev.rag === 'skipped') ? prev.rag : 'error',
+                  llm: (prev.llm === 'completed' || prev.llm === 'skipped') ? prev.llm : 'error'
                 }));
                 console.error("Pipeline error:", message);
                 toast.error(message || "Pipeline failed. Please try again.", { id: 'pipeline-error-toast' });
@@ -592,23 +602,11 @@ export default function Home() {
                 </div>
                 {batchJob.status === 'processing' || batchJob.status === 'queued' ? (
                   <button
-                    onClick={async () => {
-                      // Request cancellation via backend - keep polling to see result
-                      try {
-                        const res = await authFetch(`${API_URL}/jobs/${currentJobId}`, {
-                          method: 'DELETE',
-                        });
-                        if (res.ok) {
-                          toast.warning("Cancellation requested. Job will stop after current file completes.");
-                        } else {
-                          const data = await res.json();
-                          toast.error(data.detail || "Failed to cancel job");
-                        }
-                      } catch (err) {
-                        console.error("Failed to cancel job:", err);
-                        toast.error("Failed to cancel job");
-                      }
-                      // Don't clear state - keep polling to see the cancelled result
+                    onClick={() => {
+                      // Just reset UI — job keeps running in background, viewable on Jobs page
+                      toast.success("Batch job continues in background. Check the Jobs page for results.");
+                      setCurrentJobId(null);
+                      setPollingJobId(null);
                       setLoading(false);
                     }}
                     className="w-full mt-4 py-2 rounded-lg text-sm transition-all cursor-pointer hover:bg-red-900/40"
