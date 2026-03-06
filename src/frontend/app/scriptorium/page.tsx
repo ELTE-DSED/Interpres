@@ -71,6 +71,9 @@ export default function Home() {
   // Abort controller for stopping requests
   const abortControllerRef = useRef<AbortController | null>(null);
 
+  // Track the files used for the currently active/last run to detect manual changes
+  const lastRunFilesRef = useRef<string[]>([]);
+
   // Poll for job status if we have a job ID
   const { job: batchJob, setJobId: setPollingJobId } = useJobPolling(currentJobId);
 
@@ -137,16 +140,23 @@ export default function Home() {
     fetchCollections();
   }, [fetchSavedPrompts, fetchCollections]);
 
-  // Reset job results if files change after a previous run
+  // Reset job results if files change *after* a previous run is finished
   useEffect(() => {
     if (files.length > 0 && currentJobId && !loading) {
-      // If we have a finished job (completed/failed/cancelled), clear it when files change
-      if (['completed', 'failed', 'cancelled'].includes(batchJob?.status || '')) {
+      const currentFileNames = files.map(f => f.name).sort();
+      const lastRunFileNames = [...lastRunFilesRef.current].sort();
+      const filesHaveChanged =
+        currentFileNames.length !== lastRunFileNames.length ||
+        !currentFileNames.every((name, i) => name === lastRunFileNames[i]);
+
+      // If we have a finished job (completed/failed/cancelled), clear it *only* when the files actually change
+      if (['completed', 'failed', 'cancelled'].includes(batchJob?.status || '') && filesHaveChanged) {
         setCurrentJobId(null);
         setPollingJobId(null);
         setResult(null);
         setPartialResults({});
         setPipelineStatus({ ocr: 'idle', correction: 'idle', rag: 'idle', llm: 'idle' });
+        lastRunFilesRef.current = [];
       }
     }
   }, [files, loading, batchJob?.status, currentJobId, setPollingJobId]);
@@ -371,6 +381,7 @@ export default function Home() {
       }
 
       const data = await res.json();
+      lastRunFilesRef.current = files.map(f => f.name);
       setCurrentJobId(data.job_id);
       setPollingJobId(data.job_id); // Start polling
 
@@ -428,6 +439,7 @@ export default function Home() {
       }
 
       const { job_id } = await startRes.json();
+      lastRunFilesRef.current = files.map(f => f.name);
       setCurrentJobId(job_id);
       setPollingJobId(job_id); // DB polling fallback (works even if SSE disconnects)
 
