@@ -142,7 +142,7 @@ export default function Home() {
 
   // Reset job results if files change *after* a previous run is finished
   useEffect(() => {
-    if (files.length > 0 && currentJobId && !loading) {
+    if (currentJobId && !loading) {
       const currentFileNames = files.map(f => f.name).sort();
       const lastRunFileNames = [...lastRunFilesRef.current].sort();
       const filesHaveChanged =
