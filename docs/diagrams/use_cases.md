@@ -204,10 +204,10 @@ Derived from all backend routes and frontend pages in the actual codebase.
 - **Main flow**:
   1. Scholar selects multiple jobs using "Select All" or individual checkboxes.
   2. Scholar clicks "Expunge" or "Delete" (Bulk).
-  3. Frontend calls `POST /api/jobs/bulk-delete` or multiple `DELETE` requests.
+  3. Frontend issues multiple `DELETE /api/jobs/{job_id}` requests, one for each selected job.
   4. Backend removes the selected job records and stops any active tasks.
 - **Postcondition**: Selected jobs are removed from the system.
-- **Related route**: `POST /api/jobs/bulk-delete` (or equivalent loop)
+- **Related route**: `DELETE /api/jobs/{job_id}` (invoked in bulk from the UI)
 
 ---
 
