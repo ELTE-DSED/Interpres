@@ -2,7 +2,6 @@
 
 ' ── Aesthetics ──
 skinparam BackgroundColor #FCF5E5
-skinparam DefaultFontName "Segoe UI"
 skinparam shadowing false
 skinparam sequence {
     ArrowColor #800020
@@ -13,8 +12,6 @@ skinparam sequence {
     GroupBackgroundColor #FFFAF0
     GroupBorderColor #C0A070
 }
-
-title Streaming Pipeline ── SSE Event Flow
 
 actor "Scholar" as U
 participant "Frontend" as FE
@@ -27,9 +24,8 @@ U -> FE: Start Translation
 FE -> API: POST /api/pipeline/run
 activate API
 
+API -> API: Create Job (status=queued)
 API --> FE: SSE stream opened
-
-== 1. OCR ==
 
 alt OCR enabled
   API -> M: process(image)
@@ -40,8 +36,6 @@ else Skipped (LLM-only mode)
   API --> FE: ocr skipped
 end
 
-== 2. Correction ==
-
 alt ByT5 enabled (requires OCR)
   API -> M: correct(lines)
   M --> API: corrected lines
@@ -50,8 +44,6 @@ alt ByT5 enabled (requires OCR)
 else Skipped
   API --> FE: correction skipped
 end
-
-== 3. RAG ==
 
 alt RAG enabled (requires OCR)
   API -> M: embed(queries)
@@ -66,16 +58,13 @@ else Skipped
   API --> FE: rag skipped
 end
 
-== 4. LLM (always required) ==
-
 API -> LLM: generate(prompt + context + image)
 LLM --> API: streamed JSON {translation, note}
 API -> API: Parse JSON response
 API --> FE: llm_chunk (translation, word by word)
 API --> FE: llm completed
 
-== Done ==
-
+API -> API: Save Translation + Update Job (status=completed)
 API --> FE: done + full result
 deactivate API
 

@@ -12,8 +12,6 @@ UpdateElementStyle("external_system", $bgColor="#4A6274", $fontColor="#FFFFFF", 
 UpdateBoundaryStyle("system", $bgColor="#FFFAF0", $fontColor="#800020", $borderColor="#B8860B")
 
 
-title Interpres System Context Diagram 
-
 Person(user, "Scholar", "A researcher translating medieval manuscripts.")
 
 System_Boundary(interpres, "Interpres Platform") {

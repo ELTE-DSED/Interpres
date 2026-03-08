@@ -9,13 +9,11 @@ skinparam state {
   ArrowColor #800020
 }
 
-title Authentication State Diagram
-
 [*] -> GuestMode
 
 state "Guest Mode" as GuestMode {
   GuestMode : Landing page & pipeline preview
-  GuestMode : Protected pages show "Log In Now"
+  GuestMode : Protected pages show "Sign In"
 }
 
 state "Authenticating" as Authenticating
@@ -28,6 +26,7 @@ state "Token Received" as TokenReceived {
 state "Authenticated" as Authenticated {
   Authenticated : Run/save translations
   Authenticated : Manage API keys
+  Authenticated : Manage jobs
   Authenticated : Manage history
   Authenticated : Manage library
   Authenticated : Manage prompts
@@ -35,15 +34,15 @@ state "Authenticated" as Authenticated {
   Authenticated : Token sent via Authorization header
 }
 
-GuestMode --> Authenticating : Click Login\n(/auth/login)
-Authenticating -> OAuthCallback : User authorizes
-OAuthCallback -> TokenReceived : Redirect with ?token=<JWT>
+GuestMode --> Authenticating : Click Sign In\n(/auth/login)
+Authenticating -> OAuthCallback : \t\t\t\tUser authorizes
+OAuthCallback -> TokenReceived : \t\t\t\t\t\t\tRedirect with ?token=<JWT>
 TokenReceived --> Authenticated : Redirect to /scriptorium
 
 OAuthCallback --> GuestMode : Auth failed
 
 Authenticated --> GuestMode : Logout\n(localStorage cleared)
-Authenticated --> GuestMode : Token expired\n(401 -> "Log In Now")
+Authenticated --> GuestMode : Token expired\n(401 -> Sign In)
 Authenticated --> Authenticated : Accessing features\n(Authorization: Bearer)
 
 @enduml
