@@ -45,8 +45,9 @@ describe('ApiKeysPage', () => {
             user: { id: 'u1', email: 'test@example.com', name: 'Test User', picture: undefined, api_keys: {} },
             authLoading: false,
             isAuthenticated: true,
-            handleLogin: vi.fn(),
-            handleLogout: vi.fn(),
+            handleSignIn: vi.fn(),
+            handleSignOut: vi.fn(),
+            refreshUser: vi.fn(),
         });
         mockFetch(mockKeys);
     });
@@ -90,7 +91,8 @@ describe('ApiKeysPage', () => {
         const { default: Page } = await importPage();
         render(<Page />);
         await waitFor(() => {
-            expect(screen.getByText(/Please log in to manage API keys/)).toBeInTheDocument();
+            expect(screen.getByText(/Please sign in to manage API keys/)).toBeInTheDocument();
+            expect(screen.getAllByText('Sign In').length).toBeGreaterThan(0);
         });
     });
 
