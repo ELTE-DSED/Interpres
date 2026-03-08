@@ -33,7 +33,7 @@ export default function ApiKeysPage() {
     const [newKeyName, setNewKeyName] = useState("");
     const [newKeyValue, setNewKeyValue] = useState("");
     const [saving, setSaving] = useState(false);
-    const { handleLogin } = useUser();
+    const { handleSignIn } = useUser();
 
 
     const fetchKeys = useCallback(async () => {
@@ -41,7 +41,7 @@ export default function ApiKeysPage() {
             const res = await authFetch(`${API_URL}/user/api-keys/all`);
 
             if (res.status === 401) {
-                setError("Please log in to manage API keys");
+                setError("Please sign in to manage API keys");
                 return;
             }
 
@@ -71,7 +71,7 @@ export default function ApiKeysPage() {
                 headers: {
                     "Content-Type": "application/json",
                 },
-                                body: JSON.stringify({
+                body: JSON.stringify({
                     api_key: newKeyValue,
                     name: newKeyName || "Default",
                     set_active: true,
@@ -98,7 +98,7 @@ export default function ApiKeysPage() {
                 headers: {
                     "Content-Type": "application/json",
                 },
-                                body: JSON.stringify({ key_id: keyId }),
+                body: JSON.stringify({ key_id: keyId }),
             });
 
             if (!res.ok) throw new Error("Failed to activate key");
@@ -117,7 +117,7 @@ export default function ApiKeysPage() {
                     try {
                         const res = await authFetch(`${API_URL}/user/api-keys/id/${keyId}`, {
                             method: "DELETE",
-                                                    });
+                        });
 
                         if (!res.ok) throw new Error("Failed to delete key");
                         fetchKeys();
@@ -215,16 +215,16 @@ export default function ApiKeysPage() {
                 {error && (
                     <div className="text-center py-20 flex flex-col items-center gap-6">
                         <p className="text-[var(--burgundy)] text-lg">{error}</p>
-                        {error.includes("log in") && (
+                        {error.includes("sign in") && (
                             <button
-                                onClick={handleLogin}
+                                onClick={handleSignIn}
                                 className="flex items-center gap-2 px-6 py-3 bg-[var(--gold)]/10 border border-[var(--gold)] rounded-lg text-[var(--gold)] hover:bg-[var(--gold)]/20 transition-all font-semibold"
                                 style={{ fontFamily: "var(--font-cinzel), serif" }}
                             >
                                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3 3V7a3 3 0 013-3h7a3 3 0 013 3v1" />
                                 </svg>
-                                <span>Log In Now</span>
+                                <span>Sign In</span>
                             </button>
                         )}
                     </div>

@@ -8,8 +8,8 @@ interface AuthContextType {
     user: User | null;
     authLoading: boolean;
     isAuthenticated: boolean;
-    handleLogin: () => void;
-    handleLogout: () => void;
+    handleSignIn: () => void;
+    handleSignOut: () => void;
     refreshUser: () => void;
 }
 
@@ -17,8 +17,8 @@ const AuthContext = createContext<AuthContextType>({
     user: null,
     authLoading: true,
     isAuthenticated: false,
-    handleLogin: () => { },
-    handleLogout: () => { },
+    handleSignIn: () => { },
+    handleSignOut: () => { },
     refreshUser: () => { },
 });
 
@@ -58,11 +58,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         fetchUser();
     }, [fetchUser]);
 
-    const handleLogin = () => {
+    const handleSignIn = () => {
         window.location.href = `${API_URL}/auth/login`;
     };
 
-    const handleLogout = () => {
+    const handleSignOut = () => {
         clearToken();
         setUser(null);
         window.location.href = "/";
@@ -73,8 +73,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             user,
             authLoading,
             isAuthenticated: !!user,
-            handleLogin,
-            handleLogout,
+            handleSignIn,
+            handleSignOut,
             refreshUser: fetchUser,
         }}>
             {children}

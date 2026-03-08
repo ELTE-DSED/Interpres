@@ -58,8 +58,8 @@ export default function Home() {
   const [correctionModelVariant, setCorrectionModelVariant] = useState("");
   const [llmModelVariant, setLlmModelVariant] = useState("");
 
-  // Auth (delegated to useUser hook, custom handleLogin below)
-  const { user, isAuthenticated, handleLogout } = useUser();
+  // Auth (delegated to useUser hook, custom handleSignIn below)
+  const { user, isAuthenticated, handleSignOut } = useUser();
 
   // Saved prompts for picker
   const [savedPrompts, setSavedPrompts] = useState<SavedPrompt[]>([]);
@@ -262,7 +262,7 @@ export default function Home() {
     }
   }, [user]);
 
-  const handleLogin = () => {
+  const handleSignIn = () => {
     // Save current state before redirecting
     const settings = {
       prompt,
@@ -295,7 +295,7 @@ export default function Home() {
     if (!llmActive) return { valid: false, message: 'LLM is required for all pipelines.' };
     if ((correctionActive || ragActive) && !ocrActive) return { valid: false, message: 'OCR is required when Correction or RAG is enabled.' };
     if (ragActive && selectedCollections.length === 0) {
-      if (!isAuthenticated) return { valid: true, message: 'Log in to select RAG collections.' };
+      if (!isAuthenticated) return { valid: true, message: 'Sign in to select RAG collections.' };
       return { valid: false, message: 'At least one collection must be selected when RAG is enabled.' };
     }
     return { valid: true, message: '' };
@@ -356,7 +356,7 @@ export default function Home() {
     }
     if (!isAuthenticated) {
       toast.error("You must be logged in to use batch mode.");
-      handleLogin();
+      handleSignIn();
       return;
     }
 
@@ -405,8 +405,8 @@ export default function Home() {
 
     // Single File Mode
     if (!isAuthenticated) {
-      toast.error("You must be logged in to transcribe images.");
-      handleLogin();
+      toast.error("You must be signed in to transcribe images.");
+      handleSignIn();
       return;
     }
 
@@ -432,7 +432,7 @@ export default function Home() {
       });
 
       if (startRes.status === 401) {
-        throw new Error("Authentication required. Please log in.");
+        throw new Error("Authentication required. Please sign in.");
       }
       if (!startRes.ok) {
         const errData = await startRes.json().catch(() => ({}));
@@ -546,9 +546,9 @@ export default function Home() {
       } else {
         console.error(error);
         if (error instanceof Error && error.message.includes("Authentication required")) {
-          toast.error("Session expired or invalid. Please log in again.");
-          handleLogout();
-          handleLogin();
+          toast.error("Session expired or invalid. Please sign in again.");
+          handleSignOut();
+          handleSignIn();
         } else {
           toast.error("Error starting pipeline. Is the backend running?");
         }
@@ -791,7 +791,7 @@ export default function Home() {
 
                   {/* Run Button */}
                   <button
-                    onClick={isAuthenticated ? handleRunPipeline : handleLogin}
+                    onClick={isAuthenticated ? handleRunPipeline : handleSignIn}
                     disabled={loading || files.length === 0 || !pipelineValidation.valid}
                     className="w-full py-4 rounded-lg font-semibold transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                     style={{
@@ -815,7 +815,7 @@ export default function Home() {
                       </span>
                     ) : (
                       <span className="flex items-center justify-center gap-2">
-                        {!isAuthenticated ? "Login to Process" : (files.length > 1 ? "Start Batch Job" : "Transcribe")} <span>{!isAuthenticated ? "🔓" : "→"}</span>
+                        {!isAuthenticated ? "Sign In to Process" : (files.length > 1 ? "Start Batch Job" : "Transcribe")} <span>{!isAuthenticated ? "🔓" : "→"}</span>
                       </span>
                     )}
                   </button>

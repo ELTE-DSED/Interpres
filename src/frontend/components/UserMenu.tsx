@@ -5,13 +5,13 @@ import Image from "next/image";
 import { useUser } from "@/lib/hooks";
 
 export default function UserMenu() {
-    const { user, handleLogin, handleLogout } = useUser();
+    const { user, handleSignIn, handleSignOut } = useUser();
     const [isOpen, setIsOpen] = useState(false);
 
     if (!user) {
         return (
             <button
-                onClick={handleLogin}
+                onClick={handleSignIn}
                 className="flex items-center gap-2 px-4 py-2 rounded-lg transition-all hover:scale-105"
                 style={{
                     background: 'linear-gradient(135deg, rgba(61, 41, 20, 0.9) 0%, rgba(43, 24, 16, 0.9) 100%)',
@@ -90,7 +90,7 @@ export default function UserMenu() {
 
                     {/* Switch Account */}
                     <button
-                        onClick={() => { setIsOpen(false); handleLogout(); handleLogin(); }}
+                        onClick={() => { setIsOpen(false); handleSignOut(); handleSignIn(); }}
                         className="w-full px-4 py-3 text-left text-sm hover:bg-black/20 transition-colors flex items-center gap-2"
                         style={{ color: '#d4c5a9', fontFamily: 'Cinzel, serif', borderBottom: '1px solid rgba(201, 162, 39, 0.2)' }}
                     >
@@ -99,7 +99,7 @@ export default function UserMenu() {
 
                     {/* Logout */}
                     <button
-                        onClick={() => { setIsOpen(false); handleLogout(); }}
+                        onClick={() => { setIsOpen(false); handleSignOut(); }}
                         className="w-full px-4 py-3 text-left text-sm hover:bg-black/20 transition-colors"
                         style={{ color: '#722f37', fontFamily: 'Cinzel, serif' }}
                     >

@@ -47,7 +47,7 @@ export default function CollectionDetailPage() {
             // Fetch Collection Info
             const resCol = await authFetch(`${API_URL}/api/collections/${id}`);
             if (!resCol.ok) {
-                if (resCol.status === 401) throw new Error("Please log in to view this collection");
+                if (resCol.status === 401) throw new Error("Please sign in to view this collection");
                 if (resCol.status === 404) throw new Error("Collection not found");
                 if (resCol.status === 403) throw new Error("Access denied");
                 throw new Error("Failed to load collection");
@@ -147,7 +147,7 @@ export default function CollectionDetailPage() {
         });
     };
 
-    const handleLogin = () => {
+    const handleSignIn = () => {
         window.location.href = `${API_URL}/auth/login`;
     };
 
@@ -163,16 +163,16 @@ export default function CollectionDetailPage() {
         return (
             <div className="max-w-7xl mx-auto p-6 md:p-8 text-center flex flex-col items-center gap-6">
                 <h2 className="text-[var(--burgundy)] text-xl mb-4">{error || "Not found"}</h2>
-                {error?.includes("log in") ? (
+                {error?.includes("sign in") ? (
                     <button
-                        onClick={handleLogin}
+                        onClick={handleSignIn}
                         className="flex items-center gap-2 px-6 py-3 bg-[var(--gold)]/10 border border-[var(--gold)] rounded-lg text-[var(--gold)] hover:bg-[var(--gold)]/20 transition-all font-semibold"
                         style={{ fontFamily: "var(--font-cinzel), serif" }}
                     >
                         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3 3V7a3 3 0 013-3h7a3 3 0 013 3v1" />
                         </svg>
-                        <span>Log In Now</span>
+                        <span>Sign In</span>
                     </button>
                 ) : (
                     <Link href="/library" className="text-[var(--gold)] hover:underline">← Back to Library</Link>
