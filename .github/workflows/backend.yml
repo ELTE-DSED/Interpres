@@ -46,7 +46,7 @@ jobs:
     # Set working directory to root to follow pyproject.toml logic
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:15-alpine
         env:
           POSTGRES_USER: test
           POSTGRES_PASSWORD: test
