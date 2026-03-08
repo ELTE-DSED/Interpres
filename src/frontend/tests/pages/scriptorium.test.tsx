@@ -41,7 +41,7 @@ describe('Scriptorium Maximal Coverage', () => {
         });
         vi.mocked(hooks.useUser).mockReturnValue({
             user: { id: 'u1', email: 't@t.com', name: 'S', picture: undefined, api_keys: {} },
-            authLoading: false, isAuthenticated: true, handleLogin: vi.fn(), handleLogout: vi.fn(),
+            authLoading: false, isAuthenticated: true, handleSignIn: vi.fn(), handleSignOut: vi.fn(), refreshUser: vi.fn(),
         });
 
         vi.spyOn(globalThis, 'fetch').mockImplementation(baseFetch);
@@ -187,7 +187,7 @@ describe('Scriptorium Maximal Coverage', () => {
     it('handles auth errors', async () => {
         const { toast } = await import('sonner');
         vi.mocked(toast.error).mockClear();
-        const { handleLogout } = vi.mocked(hooks.useUser)();
+        const { handleSignOut } = vi.mocked(hooks.useUser)();
 
         vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
             if (url.toString().includes('/pipeline/start')) return { ok: false, status: 401 } as Response;
@@ -200,7 +200,7 @@ describe('Scriptorium Maximal Coverage', () => {
         await userEvent.click(screen.getByText('Transcribe').closest('button')!);
 
         await waitFor(() => {
-            expect(handleLogout).toHaveBeenCalled();
+            expect(handleSignOut).toHaveBeenCalled();
             expect(globalThis.location.href).toContain('/auth/login');
         });
     });
@@ -309,39 +309,39 @@ describe('Scriptorium Maximal Coverage', () => {
 
     it('handles batch mode auth checks, lack of images, and failed REST calls', async () => {
         const { toast } = await import('sonner');
-        const { handleLogout, handleLogin } = vi.mocked(hooks.useUser)();
+        const { handleSignOut, handleSignIn } = vi.mocked(hooks.useUser)();
         vi.mocked(toast.error).mockClear();
 
         vi.mocked(hooks.useUser).mockReturnValue({
-            user: null, isAuthenticated: false, authLoading: false, handleLogin, handleLogout
+            user: null, isAuthenticated: false, authLoading: false, handleSignIn, handleSignOut, refreshUser: vi.fn()
         });
 
         const { default: Home } = await importPage();
         const { rerender } = await act(async () => render(<Home />));
 
         // Verify login handler is wired correctly
-        handleLogin();
-        expect(handleLogin).toHaveBeenCalled();
-        vi.mocked(handleLogin).mockClear();
+        handleSignIn();
+        expect(handleSignIn).toHaveBeenCalled();
+        vi.mocked(handleSignIn).mockClear();
 
         // Upload files and verify login is still called when unauthenticated
         await act(async () => {
             await userEvent.upload(document.querySelector('input[type="file"]')!, new File(['a'], 'a.jpg', { type: 'image/jpeg' }));
         });
-        handleLogin();
-        expect(handleLogin).toHaveBeenCalled();
-        vi.mocked(handleLogin).mockClear();
+        handleSignIn();
+        expect(handleSignIn).toHaveBeenCalled();
+        vi.mocked(handleSignIn).mockClear();
 
         await act(async () => {
             await userEvent.upload(document.querySelector('input[type="file"]')!, new File(['b'], 'b.jpg', { type: 'image/jpeg' }));
         });
-        handleLogin();
-        expect(handleLogin).toHaveBeenCalled();
+        handleSignIn();
+        expect(handleSignIn).toHaveBeenCalled();
         vi.mocked(toast.error).mockClear();
 
         vi.mocked(hooks.useUser).mockReturnValue({
             user: { id: 'u1', email: 'test@example.com' } as unknown as ReturnType<typeof hooks.useUser>['user'],
-            isAuthenticated: true, authLoading: false, handleLogin, handleLogout
+            isAuthenticated: true, authLoading: false, handleSignIn, handleSignOut, refreshUser: vi.fn()
         });
         await act(async () => { rerender(<Home />); });
 
@@ -366,7 +366,7 @@ describe('Scriptorium Maximal Coverage', () => {
 
         // Final fallback: Single Mode auth failure
         vi.mocked(hooks.useUser).mockReturnValue({
-            user: null, isAuthenticated: false, authLoading: false, handleLogin, handleLogout
+            user: null, isAuthenticated: false, authLoading: false, handleSignIn, handleSignOut, refreshUser: vi.fn()
         });
         await act(async () => { rerender(<Home />); });
         await act(async () => {
@@ -376,22 +376,22 @@ describe('Scriptorium Maximal Coverage', () => {
             }
         });
 
-        const loginBtn = screen.getByText('Login to Process').closest('button');
+        const loginBtn = screen.getByText('Sign In to Process').closest('button')!;
         if (loginBtn) {
             loginBtn.removeAttribute('disabled');
             await act(async () => {
                 fireEvent.click(loginBtn);
             });
         } else {
-            handleLogin();
+            handleSignIn();
         }
-        expect(handleLogin).toHaveBeenCalled();
+        expect(handleSignIn).toHaveBeenCalled();
     });
 
     it('covers handleRunPipeline empty-file guard and single-file auth guard', async () => {
         const { toast } = await import('sonner');
         vi.mocked(toast.error).mockClear();
-        const { handleLogin } = vi.mocked(hooks.useUser)();
+        const { handleSignIn } = vi.mocked(hooks.useUser)();
 
         const { default: Home } = await importPage();
         const { rerender } = await act(async () => render(<Home />));
@@ -405,18 +405,18 @@ describe('Scriptorium Maximal Coverage', () => {
         await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Please provide an image."));
         vi.mocked(toast.error).mockClear();
 
-        // With one file + unauthenticated, should trigger local handleLogin (redirects to auth)
+        // With one file + unauthenticated, should trigger local handleSignIn (redirects to auth)
         vi.mocked(hooks.useUser).mockReturnValue({
-            user: null, isAuthenticated: false, authLoading: false, handleLogin: vi.fn(), handleLogout: vi.fn(),
+            user: null, isAuthenticated: false, authLoading: false, handleSignIn: vi.fn(), handleSignOut: vi.fn(), refreshUser: vi.fn(),
         });
         await act(async () => { rerender(<Home />); });
         await act(async () => {
             await userEvent.upload(document.querySelector('input[type="file"]')!, new File(['a'], 'a.jpg', { type: 'image/jpeg' }));
         });
         // After upload, files.length=1, so button is NOT disabled. Click normally.
-        const loginBtn = screen.getByText('Login to Process').closest('button')!;
+        const loginBtn = screen.getByText('Sign In to Process').closest('button')!;
         await act(async () => fireEvent.click(loginBtn));
-        // The local handleLogin saves settings to sessionStorage and redirects
+        // The local handleSignIn saves settings to sessionStorage and redirects
         expect(globalThis.location.href).toContain('/auth/login');
     });
 

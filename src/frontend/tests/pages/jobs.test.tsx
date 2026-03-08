@@ -66,8 +66,9 @@ describe('JobsDashboard', () => {
             user: { id: 'u1', email: 'test@example.com', name: 'Test User', picture: undefined, api_keys: {} },
             authLoading: false,
             isAuthenticated: true,
-            handleLogin: vi.fn(),
-            handleLogout: vi.fn(),
+            handleSignIn: vi.fn(),
+            handleSignOut: vi.fn(),
+            refreshUser: vi.fn(),
         });
         mockFetch([singleJob, batchJob]);
     });
@@ -81,14 +82,15 @@ describe('JobsDashboard', () => {
             user: null,
             authLoading: false,
             isAuthenticated: false,
-            handleLogin: vi.fn(),
-            handleLogout: vi.fn(),
+            handleSignIn: vi.fn(),
+            handleSignOut: vi.fn(),
+            refreshUser: vi.fn(),
         });
         const { default: JobsDashboard } = await importPage();
         await act(async () => { render(<JobsDashboard />); });
         expect(screen.getByText('PIPELINE JOBS')).toBeInTheDocument();
-        expect(screen.getByText('Please log in to view your jobs')).toBeInTheDocument();
-        expect(screen.getByText('Log In Now')).toBeInTheDocument();
+        expect(screen.getByText('Please sign in to view your jobs')).toBeInTheDocument();
+        expect(screen.getAllByText('Sign In').length).toBeGreaterThan(0);
     });
 
     it('renders page title and subtitle', async () => {

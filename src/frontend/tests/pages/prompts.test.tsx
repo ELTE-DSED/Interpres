@@ -32,8 +32,9 @@ describe('PromptsPage', () => {
             user: { id: 'u1', email: 'test@example.com', name: 'Test User', picture: undefined, api_keys: {} },
             authLoading: false,
             isAuthenticated: true,
-            handleLogin: vi.fn(),
-            handleLogout: vi.fn(),
+            handleSignIn: vi.fn(),
+            handleSignOut: vi.fn(),
+            refreshUser: vi.fn(),
         });
 
         mockFetch({ prompts: [mockPrompt] });
@@ -79,8 +80,8 @@ describe('PromptsPage', () => {
         const { default: PromptsPage } = await importPage();
         render(<PromptsPage />);
         await waitFor(() => {
-            expect(screen.getByText(/Please log in to manage your prompts/)).toBeInTheDocument();
-            expect(screen.getByText('Log In Now')).toBeInTheDocument();
+            expect(screen.getByText(/Please sign in to manage your prompts/)).toBeInTheDocument();
+            expect(screen.getByText('Sign In')).toBeInTheDocument();
         });
     });
 

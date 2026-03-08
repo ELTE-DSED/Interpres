@@ -46,8 +46,9 @@ describe('HistoryPage', () => {
             user: { id: 'u1', email: 'test@example.com', name: 'Test User', picture: undefined, api_keys: {} },
             authLoading: false,
             isAuthenticated: true,
-            handleLogin: vi.fn(),
-            handleLogout: vi.fn(),
+            handleSignIn: vi.fn(),
+            handleSignOut: vi.fn(),
+            refreshUser: vi.fn(),
         });
 
         mockFetch({
@@ -105,8 +106,8 @@ describe('HistoryPage', () => {
         const { default: HistoryPage } = await importPage();
         await act(async () => { render(<HistoryPage />); });
         await waitFor(() => {
-            expect(screen.getByText(/Please log in to view your translation history/)).toBeInTheDocument();
-            expect(screen.getByText('Log In Now')).toBeInTheDocument();
+            expect(screen.getByText(/Please sign in to view your translation history/)).toBeInTheDocument();
+            expect(screen.getByText('Sign In')).toBeInTheDocument();
         });
     });
 

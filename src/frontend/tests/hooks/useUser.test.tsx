@@ -72,7 +72,7 @@ describe('useUser via AuthContext', () => {
         await waitFor(() => expect(result.current.authLoading).toBe(false));
     });
 
-    it('handleLogin redirects to auth login URL', async () => {
+    it('handleSignIn redirects to auth login URL', async () => {
         vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({ ok: false, status: 401 } as Response);
         const locationSpy = vi.spyOn(window, 'location', 'get').mockReturnValue({
             ...window.location,
@@ -83,19 +83,19 @@ describe('useUser via AuthContext', () => {
         const { result } = renderHook(() => useUser(), { wrapper });
         await waitFor(() => expect(result.current.authLoading).toBe(false));
 
-        expect(result.current.handleLogin).toBeDefined();
-        expect(typeof result.current.handleLogin).toBe('function');
+        expect(result.current.handleSignIn).toBeDefined();
+        expect(typeof result.current.handleSignIn).toBe('function');
 
         locationSpy.mockRestore();
     });
 
-    it('handleLogout redirects to auth logout URL', async () => {
+    it('handleSignOut redirects to auth logout URL', async () => {
         vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({ ok: false, status: 401 } as Response);
 
         const { result } = renderHook(() => useUser(), { wrapper });
         await waitFor(() => expect(result.current.authLoading).toBe(false));
 
-        expect(result.current.handleLogout).toBeDefined();
-        expect(typeof result.current.handleLogout).toBe('function');
+        expect(result.current.handleSignOut).toBeDefined();
+        expect(typeof result.current.handleSignOut).toBe('function');
     });
 });
