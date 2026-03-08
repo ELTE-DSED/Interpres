@@ -19,7 +19,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
             {!isLandingPage && <Sidebar />}
 
             {/* Main content area - takes remaining space and scrolls */}
-            <main className={`flex-1 h-screen overflow-y-auto ${!isLandingPage ? 'ml-64' : ''}`}>
+            <main className={`flex-1 h-screen overflow-y-auto scroll-smooth ${!isLandingPage ? 'ml-64' : ''}`}>
                 {/* Decorative top border */}
                 {!isLandingPage && (
                     <div className="h-1 bg-gradient-to-r from-[var(--gold)]/0 via-[var(--gold)]/30 to-[var(--gold)]/0"></div>

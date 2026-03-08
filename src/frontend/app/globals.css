@@ -25,6 +25,10 @@
   --font-manuscript: 'Cardo', 'Cormorant Garamond', Georgia, serif;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 html,
 body {
   background-color: var(--background);
