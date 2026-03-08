@@ -14,8 +14,6 @@ skinparam note {
   BorderColor #800020
 }
 
-title Class Diagram ── Modal Workers
-
 ' ─── OCR Workers ───
 
 class PaddleService <<@app.cls, GPU>> {
@@ -58,20 +56,5 @@ class RerankingService <<@app.cls, CPU>> {
   + setup()
   + rerank(query: str, docs: list[str]): list[float]
 }
-
-' ─── Positioning ───
-
-CorrectionService -l[hidden]- TrOCRMedievalService
-
-TrOCRMedievalService -l[hidden]- TrOCRTridisService
-TrOCRMedievalService -u[hidden]- PaddleService
-TrOCRMedievalService -u[hidden]- QwenService
-
-CorrectionService -u[hidden]- QwenService
-CorrectionService -u[hidden]- EmbeddingService
-CorrectionService -r[hidden]- RerankingService
-
-QwenService -r[hidden]- EmbeddingService
-QwenService -l[hidden]- PaddleService
 
 @enduml

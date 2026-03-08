@@ -188,6 +188,27 @@ Derived from all backend routes and frontend pages in the actual codebase.
 - **Postcondition**: Job permanently removed from the database.
 - **Related route**: `DELETE /api/jobs/{job_id}`
 
+## UC-26: Filter Jobs by Status
+
+- **Actor**: Scholar
+- **Precondition**: Authenticated.
+- **Main flow**:
+  1. Scholar selects a status tab (All, Running, Completed, Failed, Cancelled) on the Jobs page.
+  2. Frontend filters the displayed list based on the `status` attribute of the job records.
+- **Postcondition**: Dashboard view updated to show only jobs matching the selected status.
+
+## UC-27: Bulk Job Management (Expunge)
+
+- **Actor**: Scholar
+- **Precondition**: Authenticated. Multiple jobs selected.
+- **Main flow**:
+  1. Scholar selects multiple jobs using "Select All" or individual checkboxes.
+  2. Scholar clicks "Expunge" or "Delete" (Bulk).
+  3. Frontend calls `POST /api/jobs/bulk-delete` or multiple `DELETE` requests.
+  4. Backend removes the selected job records and stops any active tasks.
+- **Postcondition**: Selected jobs are removed from the system.
+- **Related route**: `POST /api/jobs/bulk-delete` (or equivalent loop)
+
 ---
 
 ### 📦 Translation History
@@ -444,3 +465,5 @@ Derived from all backend routes and frontend pages in the actual codebase.
 | UC-23 | Manage Library (Collections) | Library | Scholar | Yes | --- |
 | UC-24 | Manage Documents | Library | Scholar | Yes | extends UC-23 |
 | UC-25 | Search Collections | Library | Scholar | Yes | extends UC-23 |
+| UC-26 | Filter Jobs by Status | Batch | Scholar | Yes | extends UC-12 |
+| UC-27 | Bulk Job Management | Batch | Scholar | Yes | extends UC-12 |

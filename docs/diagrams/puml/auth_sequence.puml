@@ -10,8 +10,6 @@ skinparam sequence {
     ParticipantBackgroundColor #FFF3E0
 }
 
-title Authentication Flow (Google OAuth + Bearer Token)
-
 actor User
 participant "Frontend" as Frontend
 participant "Auth API" as Backend

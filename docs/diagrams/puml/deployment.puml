@@ -15,17 +15,15 @@ skinparam cloud {
   BorderColor #8B7355
 }
 
-title Physical Deployment View
-
-frame "Local Development (Docker Compose)" as local {
+frame "Local Development" as local {
     node "Host Machine" {
         folder "Docker Network" {
             [Frontend (Next.js dev)] as FE_L
             [Backend API (FastAPI)] as BE_L
             database PostgreSQL as PG_L
         }
-        database "LanceDB (local)" as LDB_L
-        folder "uploads/ (volume)" as UP_L
+        database "LanceDB" as LDB_L
+        folder "uploads/" as UP_L
     }
 
     node "Modal.com" as Modal_L
@@ -41,9 +39,7 @@ BE_L --> LLM_L : \r\tHTTPS
 
 LDB_L -[hidden]- UP_L
 
-local -[hidden]right- prod
-
-frame "Production" as prod {
+frame "Production" {
         node "Vercel" {
             [Frontend (Next.js SSR)] as FE_P
         }
@@ -69,10 +65,13 @@ frame "Production" as prod {
 }
 
 FE_P --> BE_P : HTTPS
-BE_P -r-> PG_P : SQL
-BE_P --> LDB_P : Vector Query (GCS)
+BE_P --> PG_P : SQL
+BE_P -u-> LDB_P : Vector Query
 BE_P --> UP_P : Upload images
-BE_P --> Modal_P : RPC (GPU)
-BE_P --> LLM_P : HTTPS
+BE_P --> Modal_P : RPC
+BE_P -r-> LLM_P : HTTPS
 
+
+UP_P -r[hidden]- PG_P
+BE_P -[hidden] UP_P
 @enduml

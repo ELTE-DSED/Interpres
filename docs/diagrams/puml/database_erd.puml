@@ -10,8 +10,6 @@ skinparam entity {
   BorderColor #800020
 }
 
-title Database ERD
-
 ' === Row 1: users (center) ===
 
 entity "users" {
