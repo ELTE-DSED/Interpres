@@ -2,19 +2,18 @@
 End-to-end tests for the pipeline SSE streaming, client disconnect/reconnection,
 and pipeline background processing with Modal service mocking.
 """
+
 import asyncio
 import json
 import uuid
 from datetime import UTC, datetime
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import patch
 
 import pytest
-
 from src.backend.db.base import get_session
 from src.backend.db.models import Job
 from src.backend.db.users import create_or_update_user
 from src.backend.routes.dependencies import create_access_token
-from src.backend.routes.pipeline import _running_tasks
 
 
 def _auth_client(client, user_id):
@@ -27,6 +26,7 @@ def _auth_client(client, user_id):
 # ---------------------------------------------------------------------------
 # E2E: Full SSE streaming pipeline via /pipeline/stream/{job_id}
 # ---------------------------------------------------------------------------
+
 
 class FullStreamMockQueue:
     """Simulates the full pipeline lifecycle streamed via the event bus."""
@@ -44,8 +44,24 @@ class FullStreamMockQueue:
             {"stage": "llm", "status": "running"},
             {"stage": "llm_chunk", "chunk": "In the "},
             {"stage": "llm_chunk", "chunk": "name of the "},
-            {"stage": "llm", "status": "completed", "result": {"translation": "In the name of the Lord", "note": "Standard medieval opening."}},
-            {"stage": "done", "status": "completed", "result": {"ocr_text": "In nomine domini", "corrected_text": "In nomine Domini", "rag_context": ["[Source: dictionary] In nomine = In the name of"], "translation": "In the name of the Lord", "note": "Standard medieval opening.", "final_prompt": "...", "llm_response_raw": "..."}},
+            {
+                "stage": "llm",
+                "status": "completed",
+                "result": {"translation": "In the name of the Lord", "note": "Standard medieval opening."},
+            },
+            {
+                "stage": "done",
+                "status": "completed",
+                "result": {
+                    "ocr_text": "In nomine domini",
+                    "corrected_text": "In nomine Domini",
+                    "rag_context": ["[Source: dictionary] In nomine = In the name of"],
+                    "translation": "In the name of the Lord",
+                    "note": "Standard medieval opening.",
+                    "final_prompt": "...",
+                    "llm_response_raw": "...",
+                },
+            },
         ]
         self.idx = 0
 
@@ -95,7 +111,7 @@ def test_stream_pipeline_sse_done_event_includes_result(client, db_session):
 
     with (
         patch("src.backend.routes.pipeline.event_bus.subscribe") as mock_subscribe,
-        patch("src.backend.routes.pipeline.event_bus.unsubscribe") as mock_unsubscribe,
+        patch("src.backend.routes.pipeline.event_bus.unsubscribe"),
     ):
         mock_subscribe.return_value = SingleQueue()
 
@@ -129,6 +145,7 @@ def test_stream_pipeline_sse_saved_event_terminates_stream(client, db_session):
 # Client Disconnect / Reconnection handling
 # ---------------------------------------------------------------------------
 
+
 def test_stream_pipeline_timeout_returns_completed_if_job_already_done(client, db_session):
     """When SSE times out waiting for events but the job is already completed, return the result."""
     user_id = "sse_timeout_complete"
@@ -152,11 +169,11 @@ def test_stream_pipeline_timeout_returns_completed_if_job_already_done(client, d
         """Queue that never returns anything (simulates no events published)."""
 
         async def get(self):
-            raise asyncio.TimeoutError()
+            raise TimeoutError()
 
     with (
         patch("src.backend.routes.pipeline.event_bus.subscribe") as mock_subscribe,
-        patch("src.backend.routes.pipeline.event_bus.unsubscribe") as mock_unsubscribe,
+        patch("src.backend.routes.pipeline.event_bus.unsubscribe"),
     ):
         mock_subscribe.return_value = NeverQueue()
 
@@ -189,7 +206,7 @@ def test_stream_pipeline_timeout_returns_failed_if_job_already_failed(client, db
 
     class NeverQueue:
         async def get(self):
-            raise asyncio.TimeoutError()
+            raise TimeoutError()
 
     with patch("src.backend.routes.pipeline.event_bus.subscribe", return_value=NeverQueue()):
         with client.stream("GET", f"/pipeline/stream/{job_id}") as response:
@@ -225,7 +242,7 @@ def test_stream_pipeline_timeout_sends_keepalive_while_job_running(client, db_se
             nonlocal call_count
             call_count += 1
             if call_count == 1:
-                raise asyncio.TimeoutError()  # First get times out
+                raise TimeoutError()  # First get times out
             return {"stage": "done", "status": "completed", "result": {"translation": "Late result"}}
 
     with patch("src.backend.routes.pipeline.event_bus.subscribe", return_value=CountingQueue()):
@@ -268,7 +285,7 @@ def test_stream_pipeline_client_disconnect_pipeline_continues(client, db_session
     # The SSE reader should handle CancelledError gracefully
     with (
         patch("src.backend.routes.pipeline.event_bus.subscribe", return_value=ShortQueue()),
-        patch("src.backend.routes.pipeline.event_bus.unsubscribe") as mock_unsub,
+        patch("src.backend.routes.pipeline.event_bus.unsubscribe"),
     ):
         with patch("src.backend.routes.pipeline.event_bus.cleanup"):
             response = client.get(f"/pipeline/stream/{job_id}")
@@ -279,6 +296,7 @@ def test_stream_pipeline_client_disconnect_pipeline_continues(client, db_session
 # ---------------------------------------------------------------------------
 # process_pipeline_background — additional edge cases
 # ---------------------------------------------------------------------------
+
 
 @pytest.mark.asyncio
 async def test_process_pipeline_background_llm_str_result_fallback(db_session):
@@ -301,11 +319,19 @@ async def test_process_pipeline_background_llm_str_result_fallback(db_session):
             yield {"stage": "rag", "status": "completed", "result": []}
             # LLM returns plain string instead of {translation, note}
             yield {"stage": "llm", "status": "completed", "result": "Plain string translation"}
-            yield {"stage": "done", "status": "completed", "result": {
-                "ocr_text": "OCR text", "corrected_text": "Corrected",
-                "rag_context": [], "translation": "Plain string translation",
-                "note": "", "final_prompt": "...", "llm_response_raw": "Plain string translation"
-            }}
+            yield {
+                "stage": "done",
+                "status": "completed",
+                "result": {
+                    "ocr_text": "OCR text",
+                    "corrected_text": "Corrected",
+                    "rag_context": [],
+                    "translation": "Plain string translation",
+                    "note": "",
+                    "final_prompt": "...",
+                    "llm_response_raw": "Plain string translation",
+                },
+            }
 
     from src.backend.routes.pipeline import process_pipeline_background
 
@@ -315,8 +341,12 @@ async def test_process_pipeline_background_llm_str_result_fallback(db_session):
         patch("src.backend.routes.pipeline.get_user_collection_names", return_value=[]),
     ):
         await process_pipeline_background(
-            job_id=str(job_id), user_id=user_id, image_bytes=b"img", image_name="t.png",
-            prompt="p", pipeline_config={"llm_model": "gemini"},
+            job_id=str(job_id),
+            user_id=user_id,
+            image_bytes=b"img",
+            image_name="t.png",
+            prompt="p",
+            pipeline_config={"llm_model": "gemini"},
         )
 
         # Verify save was called (verifies string LLM result doesn't crash)
@@ -352,8 +382,12 @@ async def test_process_pipeline_background_rag_timeout(db_session):
 
     with patch("src.backend.routes.pipeline.Pipeline.from_model_ids", return_value=RAGTimeoutPipeline()):
         await process_pipeline_background(
-            job_id=str(job_id), user_id=user_id, image_bytes=b"img", image_name="t.png",
-            prompt="p", pipeline_config={},
+            job_id=str(job_id),
+            user_id=user_id,
+            image_bytes=b"img",
+            image_name="t.png",
+            prompt="p",
+            pipeline_config={},
         )
 
         with get_session() as session:
@@ -385,8 +419,12 @@ async def test_process_pipeline_background_cancelled_during_ocr(db_session):
 
     with patch("src.backend.routes.pipeline.Pipeline.from_model_ids", return_value=CancelledPipeline()):
         await process_pipeline_background(
-            job_id=str(job_id), user_id=user_id, image_bytes=b"img", image_name="t.png",
-            prompt="p", pipeline_config={},
+            job_id=str(job_id),
+            user_id=user_id,
+            image_bytes=b"img",
+            image_name="t.png",
+            prompt="p",
+            pipeline_config={},
         )
 
         with get_session() as session:
@@ -399,6 +437,7 @@ async def test_process_pipeline_background_cancelled_during_ocr(db_session):
 # ---------------------------------------------------------------------------
 # Event bus concurrency — multiple subscribers
 # ---------------------------------------------------------------------------
+
 
 def test_event_bus_multiple_subscribers(client, db_session):
     """Test that multiple SSE subscribers can receive the same job events."""

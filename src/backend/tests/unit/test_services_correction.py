@@ -1,4 +1,5 @@
 """Tests for ByT5 CorrectionService and get_correction_service factory."""
+
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -9,8 +10,8 @@ from src.backend.services.correction_services import (
 )
 from src.backend.services.skip_service import SkipService
 
-
 # ── CorrectionService init ───────────────────────────────────────────────────
+
 
 def test_init_valid_yayamomt():
     srv = CorrectionService("byt5-yayamomt")
@@ -34,6 +35,7 @@ def test_init_invalid_variant():
 
 
 # ── CorrectionService.correct ────────────────────────────────────────────────
+
 
 @pytest.mark.asyncio
 @patch("src.backend.services.interfaces.CorrectionInterface._get_service")
@@ -87,6 +89,7 @@ async def test_correct_modal_exception(mock_get_service):
 
 
 # ── get_correction_service factory ───────────────────────────────────────────
+
 
 def test_factory_byt5_returns_correction_service():
     srv = get_correction_service("byt5", "byt5-wnkh")

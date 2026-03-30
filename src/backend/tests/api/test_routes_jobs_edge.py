@@ -1,21 +1,21 @@
 """
 Batch job cancellation edge cases and additional job route coverage.
 """
+
 import asyncio
 import base64
 import uuid
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-
 from src.backend.db.models import Job
 from src.backend.db.users import create_or_update_user
 from src.backend.routes.dependencies import create_access_token
 
-
 # ---------------------------------------------------------------------------
 # Batch job cancellation during processing
 # ---------------------------------------------------------------------------
+
 
 @pytest.mark.asyncio
 async def test_process_batch_cancelled_during_file_processing():
@@ -54,9 +54,7 @@ async def test_process_batch_cancelled_during_file_processing():
                 # Simulate one task being cancelled
                 mock_gather.side_effect = asyncio.CancelledError()
 
-                await process_batch_background(
-                    job_id, user_id, files, "Analyze", {"llm_model": "gemini"}
-                )
+                await process_batch_background(job_id, user_id, files, "Analyze", {"llm_model": "gemini"})
 
     assert mock_job_canc.status == "cancelled"
     assert "cancelled by user" in mock_job_canc.result_json.get("error", "")
@@ -84,8 +82,11 @@ async def test_process_batch_all_files_complete_before_cancellation():
             mock_pipe_cls.return_value = mock_pipe_inst
 
             await process_batch_background(
-                job_id, user_id, files, "p",
-                {"ocr_model": "skip", "correction_model": "skip", "rag_model": "skip", "llm_model": "gemini"}
+                job_id,
+                user_id,
+                files,
+                "p",
+                {"ocr_model": "skip", "correction_model": "skip", "rag_model": "skip", "llm_model": "gemini"},
             )
 
     # Job should be completed (not cancelled) since all files processed before any cancellation
@@ -117,10 +118,11 @@ async def test_process_batch_job_missing_from_db_on_cancel_check():
             mock_pipe_cls.return_value = mock_pipe_inst
 
             await process_batch_background(
-                job_id, user_id,
+                job_id,
+                user_id,
                 [{"filename": "f.jpg", "content_b64": base64.b64encode(b"i").decode()}],
                 "p",
-                {"llm_model": "gemini"}
+                {"llm_model": "gemini"},
             )
 
 
@@ -147,10 +149,7 @@ async def test_process_batch_concurrent_file_processing():
             mock_pipe_cls.return_value = mock_pipe_inst
 
             with patch("src.backend.routes.jobs.get_user_collection_names", return_value=[]):
-                await process_batch_background(
-                    job_id, user_id, files, "p",
-                    {"llm_model": "gemini"}
-                )
+                await process_batch_background(job_id, user_id, files, "p", {"llm_model": "gemini"})
 
                 # All 5 files should have been processed
                 assert mock_pipe_inst.run.call_count == 5
@@ -175,9 +174,7 @@ async def test_process_batch_empty_files_list():
             mock_pipe_cls.return_value = mock_pipe_inst
 
             # Empty file list - should handle gracefully
-            await process_batch_background(
-                job_id, user_id, [], "p", {"llm_model": "gemini"}
-            )
+            await process_batch_background(job_id, user_id, [], "p", {"llm_model": "gemini"})
 
             # Pipeline should not be called since no files
             mock_pipe_inst.run.assert_not_called()
@@ -199,10 +196,11 @@ async def test_process_batch_cancelled_sets_final_status_correctly():
 
         with patch("src.backend.routes.jobs.asyncio.gather", side_effect=asyncio.CancelledError()):
             await process_batch_background(
-                job_id, user_id,
+                job_id,
+                user_id,
                 [{"filename": "f.jpg", "content_b64": base64.b64encode(b"i").decode()}],
                 "p",
-                {"llm_model": "gemini"}
+                {"llm_model": "gemini"},
             )
 
     assert mock_job.status == "cancelled"
@@ -211,6 +209,7 @@ async def test_process_batch_cancelled_sets_final_status_correctly():
 # ---------------------------------------------------------------------------
 # Job cancel endpoint edge cases
 # ---------------------------------------------------------------------------
+
 
 @patch("src.backend.routes.pipeline._running_tasks", {})
 def test_cancel_job_task_already_done(client, db_session):
@@ -298,6 +297,7 @@ def test_cancel_job_already_cancelled(client, db_session):
 # Delete job edge cases
 # ---------------------------------------------------------------------------
 
+
 def test_delete_job_success(client, db_session):
     """Test successful hard deletion of a completed job."""
     user_id = "del_job"
@@ -333,6 +333,7 @@ def test_delete_job_already_deleted(client, db_session):
 # List jobs pagination
 # ---------------------------------------------------------------------------
 
+
 def test_list_jobs_respects_limit(client, db_session):
     """Test that list_jobs returns at most 5 jobs ordered by created_at desc."""
     user_id = "list_limit"
@@ -341,7 +342,7 @@ def test_list_jobs_respects_limit(client, db_session):
     client.headers["Authorization"] = f"Bearer {token}"
 
     # Create 7 jobs
-    for i in range(7):
+    for _ in range(7):
         job = Job(id=uuid.uuid4(), user_id=user_id, status="completed")
         db_session.add(job)
     db_session.commit()

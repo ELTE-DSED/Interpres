@@ -1,11 +1,12 @@
 """Tests for EmbeddingService, RerankingService, and their interface base classes."""
+
 from unittest.mock import AsyncMock, patch
 
 import pytest
 from src.backend.services.interfaces import EmbeddingInterface, RerankingInterface
 
-
 # ── EmbeddingInterface ───────────────────────────────────────────────────────
+
 
 class ConcreteEmbedding(EmbeddingInterface):
     async def embed(self, texts):
@@ -55,10 +56,12 @@ async def test_embed_modal_exception_propagates(mock_get_service):
 
 # ── EmbeddingService (concrete from rag_services) ───────────────────────────
 
+
 @pytest.mark.asyncio
 @patch("src.backend.services.interfaces.ModalInterface._get_service")
 async def test_embedding_service_concrete(mock_get_service):
     from src.backend.services.rag_services import EmbeddingService
+
     srv = EmbeddingService()
     mock_svc = mock_get_service.return_value
     mock_svc.embed.remote.aio = AsyncMock(return_value=[[1.0, 2.0]])
@@ -69,12 +72,14 @@ async def test_embedding_service_concrete(mock_get_service):
 @pytest.mark.asyncio
 async def test_embedding_service_empty():
     from src.backend.services.rag_services import EmbeddingService
+
     srv = EmbeddingService()
     res = await srv.embed([])
     assert res == []
 
 
 # ── RerankingInterface ───────────────────────────────────────────────────────
+
 
 class ConcreteReranking(RerankingInterface):
     async def rerank(self, query, candidates):
@@ -154,9 +159,11 @@ async def test_rerank_assigns_scores_to_all_candidates(mock_wait_for):
 
 # ── RerankingService (concrete from rag_services) ───────────────────────────
 
+
 @pytest.mark.asyncio
 async def test_reranking_service_concrete_empty():
     from src.backend.services.rag_services import RerankingService
+
     srv = RerankingService()
     res = await srv.rerank("query", [])
     assert res == []
@@ -166,6 +173,7 @@ async def test_reranking_service_concrete_empty():
 @patch("src.backend.services.interfaces.asyncio.wait_for")
 async def test_reranking_service_concrete_success(mock_wait_for):
     from src.backend.services.rag_services import RerankingService
+
     srv = RerankingService()
     with patch.object(srv, "_get_service"):
         mock_wait_for.return_value = [0.9, 0.1]

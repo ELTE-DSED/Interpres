@@ -1,4 +1,5 @@
 """Tests for OCR services and the get_ocr_service factory."""
+
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -11,8 +12,8 @@ from src.backend.services.ocr_services import (
 )
 from src.backend.services.skip_service import SkipService
 
-
 # ── PaddleService ────────────────────────────────────────────────────────────
+
 
 @pytest.mark.asyncio
 @patch("src.backend.services.interfaces.ModalInterface._get_service")
@@ -46,6 +47,7 @@ async def test_paddle_process_modal_exception(mock_get_service):
 
 # ── TrOCRTridisService ───────────────────────────────────────────────────────
 
+
 @pytest.mark.asyncio
 @patch("src.backend.services.interfaces.ModalInterface._get_service")
 async def test_trocr_tridis_process_success(mock_get_service):
@@ -77,6 +79,7 @@ async def test_trocr_tridis_process_modal_error(mock_get_service):
 
 
 # ── TrOCRMedievalService ─────────────────────────────────────────────────────
+
 
 @pytest.mark.asyncio
 @patch("src.backend.services.interfaces.ModalInterface._get_service")
@@ -115,6 +118,7 @@ def test_trocr_medieval_stores_variant():
 
 # ── QwenService ──────────────────────────────────────────────────────────────
 
+
 @pytest.mark.asyncio
 @patch("src.backend.services.interfaces.ModalInterface._get_service")
 async def test_qwen_process_success(mock_get_service):
@@ -146,6 +150,7 @@ async def test_qwen_process_modal_error(mock_get_service):
 
 
 # ── get_ocr_service factory ──────────────────────────────────────────────────
+
 
 def test_get_ocr_service_trocr_tridis():
     srv = get_ocr_service("trocr", "trocr-tridis")
