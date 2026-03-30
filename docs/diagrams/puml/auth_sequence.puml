@@ -36,15 +36,15 @@ deactivate DB
 
 Backend -> Backend: create_access_token(user_id)
 
-Backend --> Frontend: Redirect to /auth/callback?token=<JWT>
-Frontend -> Frontend: Store JWT in localStorage
-Frontend --> User: Login successful
-
 note over Frontend
   JWT stored in localStorage
   Sent as Authorization: Bearer <JWT>
   on every API request
 end note
+
+Backend --> Frontend: Redirect to /auth/callback?token=<JWT>
+Frontend -> Frontend: Store JWT in localStorage
+Frontend --> User: Login successful
 
 == Authenticated Requests ==
 
