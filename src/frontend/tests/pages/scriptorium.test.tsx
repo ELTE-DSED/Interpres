@@ -19,22 +19,35 @@ const mockModels = {
     llm: [{ id: 'gemini', name: 'Gemini', accepts_model_input: true, default_model: 'gemini-2.0-flash' }],
 };
 
-describe('Scriptorium Maximal Coverage', () => {
-    const baseFetch = async (url: RequestInfo | URL) => {
-        const urlStr = url.toString();
-        if (/\/models\/?$/.test(urlStr)) return { ok: true, json: () => Promise.resolve(mockModels) } as Response;
-        if (/\/prompts\/?$/.test(urlStr)) return { ok: true, json: () => Promise.resolve({ prompts: [{ id: 1, title: 'Test Prompt', content: 'Test Content' }] }) } as Response;
-        if (urlStr.includes('/collections')) return { ok: true, json: () => Promise.resolve([{ id: 'c1', name: 'Latin Texts', description: 'Latin docs', collection_key: 'latin', is_enabled: true }]) } as Response;
-        if (urlStr.includes('/pipeline/start')) return { ok: true, json: () => Promise.resolve({ job_id: 'j1' }) } as Response;
-        if (urlStr.includes('/jobs/batch')) return { ok: true, json: () => Promise.resolve({ job_id: 'b1' }) } as Response;
-        if (urlStr.includes('/jobs/')) return { ok: true, json: () => Promise.resolve({ status: 'completed', result_json: { items: [] } }) } as Response;
-        return { ok: true, json: () => Promise.resolve([]) } as Response;
-    };
+const baseFetch = async (url: RequestInfo | URL) => {
+    const urlStr = url.toString();
+    if (/\/models\/?$/.test(urlStr)) return { ok: true, json: () => Promise.resolve(mockModels) } as Response;
+    if (/\/prompts\/?$/.test(urlStr)) return { ok: true, json: () => Promise.resolve({ prompts: [{ id: 1, title: 'Test Prompt', content: 'Test Content' }] }) } as Response;
+    if (urlStr.includes('/collections')) return { ok: true, json: () => Promise.resolve([{ id: 'c1', name: 'Latin Texts', description: 'Latin docs', collection_key: 'latin', is_enabled: true }]) } as Response;
+    if (urlStr.includes('/pipeline/start')) return { ok: true, json: () => Promise.resolve({ job_id: 'j1' }) } as Response;
+    if (urlStr.includes('/jobs/batch')) return { ok: true, json: () => Promise.resolve({ job_id: 'b1' }) } as Response;
+    if (urlStr.includes('/jobs/')) return { ok: true, json: () => Promise.resolve({ status: 'completed', result_json: { items: [] } }) } as Response;
+    return { ok: true, json: () => Promise.resolve([]) } as Response;
+};
 
+const hangingSSEStream = (opts?: RequestInit) => ({
+    ok: true,
+    body: {
+        getReader: () => ({
+            read: vi.fn().mockImplementation(() => new Promise((_, reject) => {
+                const signal = opts?.signal;
+                if (signal) signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+            })),
+        }),
+    },
+} as unknown as Response);
+
+describe('Scriptorium Page', () => {
     beforeEach(() => {
         vi.restoreAllMocks();
         (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
         vi.stubGlobal('location', { assign: vi.fn(), href: 'http://localhost:3000/scriptorium' });
+        vi.stubGlobal('history', { replaceState: vi.fn() });
 
         vi.mocked(hooks.useJobPolling).mockReturnValue({
             job: null, isLoading: false, error: null, setJobId: vi.fn(), stopPolling: vi.fn(),
@@ -47,11 +60,11 @@ describe('Scriptorium Maximal Coverage', () => {
         vi.spyOn(globalThis, 'fetch').mockImplementation(baseFetch);
     });
 
-    afterEach(() => {
-        cleanup();
-    });
+    afterEach(() => { cleanup(); });
 
-    it('renders loading models state', async () => {
+    // ── Initialization & Data Fetching ──────────────────────────────────────
+
+    it('shows loading state while models are being fetched', async () => {
         vi.spyOn(globalThis, 'fetch').mockImplementationOnce(async (url) => {
             if (url.toString().includes('/models')) return new Promise(() => { });
             return baseFetch(url);
@@ -60,82 +73,316 @@ describe('Scriptorium Maximal Coverage', () => {
         await act(async () => { render(<Home />); });
     });
 
-    it('handles batch UI interaction and restart', async () => {
-        const { default: Home } = await importPage();
-        let rendered: ReturnType<typeof render> | undefined;
-        await act(async () => { rendered = render(<Home />); });
-        const { rerender } = rendered!;
-
-        // Initial setup for Restart Batch
-        await userEvent.upload(document.querySelector('input[type="file"]')!, [new File(['a'], 'a.jpg', { type: 'image/jpeg' }), new File(['b'], 'b.jpg', { type: 'image/jpeg' })]);
-        await userEvent.click(screen.getByText(/Start Batch Job/).closest('button')!);
-
-        vi.mocked(hooks.useJobPolling).mockReturnValue({
-            job: { id: 'b1', status: 'completed', created_at: '2024-01-01T00:00:00Z', updated_at: '2024-01-01T00:00:00Z', result_json: { progress: { current: 2, total: 2 }, items: [] } },
-            isLoading: false, error: null, setJobId: vi.fn(), stopPolling: vi.fn(),
-        });
-        await act(async () => { rerender(<Home />); });
-
-        let targetBtns = await screen.findAllByText(/Restart Batch/);
-        for (const btn of targetBtns) await userEvent.click(btn);
-
-        // Reset and trigger ALL 'Start New Job' buttons
-        await userEvent.upload(document.querySelector('input[type="file"]')!, [new File(['a'], 'a.jpg', { type: 'image/jpeg' }), new File(['b'], 'b.jpg', { type: 'image/jpeg' })]);
-        await userEvent.click(screen.getByText(/Start Batch Job/).closest('button')!);
-
-        vi.mocked(hooks.useJobPolling).mockReturnValue({
-            job: { id: 'b1', status: 'completed', created_at: '2024-01-01T00:00:00Z', updated_at: '2024-01-01T00:00:00Z', result_json: { progress: { current: 2, total: 2 }, items: [] } },
-            isLoading: false, error: null, setJobId: vi.fn(), stopPolling: vi.fn(),
-        });
-        await act(async () => { rerender(<Home />); });
-
-        targetBtns = await screen.findAllByText(/Start New Batch/);
-        for (const btn of targetBtns) fireEvent.click(btn.closest('button')!);
-
-        expect(await screen.findByText(/Model Configuration/)).toBeInTheDocument();
-    });
-
-    it('handles pending UI states, processing tags, and batch stop (UI reset)', async () => {
-        const { default: Home } = await importPage();
-        let rendered: ReturnType<typeof render> | undefined;
-        await act(async () => { rendered = render(<Home />); });
-        const { rerender } = rendered!;
-
-        await userEvent.upload(document.querySelector('input[type="file"]')!, [new File(['a'], 'a.jpg', { type: 'image/jpeg' }), new File(['b'], 'b.jpg', { type: 'image/jpeg' })]);
-
-        let startResolve: ((value: Response) => void) | undefined;
-        const startPromise = new Promise<Response>(res => { startResolve = res; });
-        vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, opts) => {
-            const urlStr = url.toString();
-            if (urlStr.includes('/jobs/batch')) return startPromise;
-            if (urlStr.includes('/cancel') && (opts as RequestInit)?.method === 'POST') return { ok: true, json: () => Promise.resolve({ status: 'cancelling' }) } as Response;
-            if (urlStr.includes('/jobs/')) return { ok: true, json: () => Promise.resolve({ status: 'processing' }) } as Response;
+    it('logs error when models fetch throws', async () => {
+        const spy = vi.spyOn(console, 'error').mockImplementation(() => { });
+        vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+            if (url.toString().includes('/models')) throw new Error("Network unavailable");
             return baseFetch(url);
         });
+        const { default: Home } = await importPage();
+        await act(async () => { render(<Home />); });
+        await waitFor(() => expect(spy).toHaveBeenCalledWith("Failed to fetch models:", expect.any(Error)));
+        spy.mockRestore();
+    });
 
-        const startBtn = screen.getByText(/Start Batch Job/);
-        fireEvent.click(startBtn.closest('button')!);
+    it('renders normally when prompts fetch fails', async () => {
+        vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+            if (url.toString().includes('/prompts')) throw new Error("Prompts failed");
+            return baseFetch(url);
+        });
+        const { default: Home } = await importPage();
+        await act(async () => { render(<Home />); });
+        await waitFor(() => expect(screen.getByText(/Model Configuration/)).toBeInTheDocument());
+    });
 
-        // Assert "Start Batch Job..." is shown when loading === true during multiple files processing
-        expect(await screen.findByText(/Start Batch Job.../)).toBeInTheDocument();
+    it('logs error when collections fetch throws', async () => {
+        const spy = vi.spyOn(console, 'error').mockImplementation(() => { });
+        vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+            if (url.toString().includes('/collections')) throw new Error("Collections fetch failed");
+            return baseFetch(url);
+        });
+        const { default: Home } = await importPage();
+        await act(async () => { render(<Home />); });
+        await waitFor(() => expect(spy).toHaveBeenCalledWith("Failed to fetch collections:", expect.any(Error)));
+        spy.mockRestore();
+    });
 
-        startResolve!({ ok: true, json: () => Promise.resolve({ job_id: 'b2' }) } as Response);
+    it('renders only enabled collections', async () => {
+        const mockCollections = [
+            { id: 'c1', name: 'Latin Texts', description: 'Latin docs', collection_key: 'latin', is_enabled: true },
+            { id: 'c2', name: 'Greek Texts', description: 'Greek docs', collection_key: 'greek', is_enabled: true },
+            { id: 'c3', name: 'Disabled', description: 'Off', collection_key: 'off', is_enabled: false },
+        ];
+        vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+            if (url.toString().includes('/collections')) return { ok: true, json: () => Promise.resolve(mockCollections) } as Response;
+            return baseFetch(url);
+        });
+        const { default: Home } = await importPage();
+        await act(async () => { render(<Home />); });
+        await waitFor(() => {
+            expect(screen.getByText('Latin Texts')).toBeInTheDocument();
+            expect(screen.getByText('Greek Texts')).toBeInTheDocument();
+            expect(screen.queryByText('Disabled')).not.toBeInTheDocument();
+        });
+    });
 
+    it('falls back to empty array when prompts response lacks prompts key', async () => {
+        const { toast } = await import('sonner');
+        vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+            if (url.toString().includes('/prompts')) return { ok: true, json: () => Promise.resolve({}) } as Response;
+            return baseFetch(url);
+        });
+        const { default: Home } = await importPage();
+        const { rerender } = await act(async () => render(<Home />));
+        await screen.findByText(/Model Configuration/);
+
+        vi.mocked(toast.error).mockClear();
         vi.mocked(hooks.useJobPolling).mockReturnValue({
-            job: { id: 'b2', status: 'processing', created_at: '2024-01-01T00:00:00Z', updated_at: '2024-01-01T00:00:00Z', result_json: { progress: { current: 1, total: 2 } } },
+            job: { id: 'j-fail', status: 'failed', created_at: '', updated_at: '', result_json: { error: 'Crash during OCR' } },
             isLoading: false, error: null, setJobId: vi.fn(), stopPolling: vi.fn(),
         });
         await act(async () => { rerender(<Home />); });
-
-        const stopBtn = await screen.findByText(/Stop Batch Job/);
-        await userEvent.click(stopBtn);
-
-        const { toast } = await import('sonner');
-        // Stop button calls cancel API and shows cancelling toast
-        await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Cancelling job..."));
+        await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Crash during OCR', { id: 'pipeline-error-toast' }));
     });
 
-    it('handles SSE stage results (OCR, Correction, RAG, LLM)', async () => {
+    // ── Model Configuration ─────────────────────────────────────────────────
+
+    it('shows and hides correction variant select when switching models', async () => {
+        const modelsWithSubModels = {
+            ...mockModels,
+            correction: [
+                { id: 'skip', name: 'Skip' },
+                { id: 'sub-correction', name: 'SubCorrection', sub_models: [{ id: 'sub-a', name: 'Sub A' }, { id: 'sub-b', name: 'Sub B' }] },
+            ],
+        };
+        vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+            if (url.toString().includes('/models')) return { ok: true, json: () => Promise.resolve(modelsWithSubModels) } as Response;
+            return baseFetch(url);
+        });
+        const { default: Home } = await importPage();
+        await act(async () => { render(<Home />); });
+        const selects = screen.getAllByRole('combobox');
+        fireEvent.change(selects[1], { target: { value: 'sub-correction' } });
+        await waitFor(() => expect(screen.getByText('Correction Variant')).toBeInTheDocument());
+        fireEvent.change(selects[1], { target: { value: 'skip' } });
+        await waitFor(() => expect(screen.queryByText('Correction Variant')).not.toBeInTheDocument());
+    });
+
+    it('shows OCR variant select for models with sub_models but no default_model', async () => {
+        vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+            if (url.toString().includes('/models')) return {
+                ok: true, json: () => Promise.resolve({
+                    ...mockModels,
+                    ocr: [{ id: 'paddleocr', name: 'PaddleOCR', sub_models: [{ id: 'variant-a', name: 'Variant A' }, { id: 'variant-b', name: 'Variant B' }] }],
+                })
+            } as Response;
+            return baseFetch(url);
+        });
+        const { default: Home } = await importPage();
+        await act(async () => { render(<Home />); });
+        await waitFor(() => expect(screen.getByText('Script Variant')).toBeInTheDocument());
+    });
+
+    it('shows correction variant select when model has default_model', async () => {
+        vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+            if (url.toString().includes('/models')) return {
+                ok: true, json: () => Promise.resolve({
+                    ...mockModels,
+                    correction: [{ id: 'skip', name: 'Skip', default_model: 'default-variant', sub_models: [{ id: 'default-variant', name: 'Default V' }, { id: 'other-v', name: 'Other V' }] }],
+                })
+            } as Response;
+            return baseFetch(url);
+        });
+        const { default: Home } = await importPage();
+        await act(async () => { render(<Home />); });
+        await waitFor(() => expect(screen.getByText('Correction Variant')).toBeInTheDocument());
+    });
+
+    // ── SessionStorage & URL Params ─────────────────────────────────────────
+
+    it('logs OAuth error from URL params and cleans the URL', async () => {
+        const replaceStateSpy = vi.fn();
+        vi.stubGlobal('location', { assign: vi.fn(), href: 'http://localhost:3000/scriptorium?error=auth_failed', search: '?error=auth_failed' });
+        vi.stubGlobal('history', { replaceState: replaceStateSpy });
+        const spy = vi.spyOn(console, 'error').mockImplementation(() => { });
+        const { default: Home } = await importPage();
+        await act(async () => { render(<Home />); });
+        await waitFor(() => {
+            expect(spy).toHaveBeenCalledWith('OAuth error:', 'auth_failed');
+            expect(replaceStateSpy).toHaveBeenCalledWith({}, '', '/scriptorium');
+        });
+        spy.mockRestore();
+    });
+
+    it('preloads prompt from sessionStorage selected_prompt', async () => {
+        const getItemSpy = vi.spyOn(Storage.prototype, 'getItem').mockImplementation((key) => key === 'selected_prompt' ? 'My saved prompt text' : null);
+        const removeItemSpy = vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => { });
+        const { default: Home } = await importPage();
+        await act(async () => { render(<Home />); });
+        await waitFor(() => {
+            expect(getItemSpy).toHaveBeenCalledWith('selected_prompt');
+            expect(removeItemSpy).toHaveBeenCalledWith('selected_prompt');
+        });
+        getItemSpy.mockRestore();
+        removeItemSpy.mockRestore();
+    });
+
+    it('restores pending_settings with hasFiles=true after login', async () => {
+        const { toast } = await import('sonner');
+        const settings = {
+            prompt: 'Test prompt', ocrModel: 'paddleocr', correctionModel: 'gemini', ragModel: 'lancedb',
+            llmModel: 'gemini', ocrModelVariant: 'trocr', correctionModelVariant: '', llmModelVariant: 'gemini-2.0-flash',
+            hasFiles: true, selectedCollections: ['c1'],
+        };
+        vi.spyOn(Storage.prototype, 'getItem').mockImplementation((key) => key === 'pending_settings' ? JSON.stringify(settings) : null);
+        const removeItemSpy = vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => { });
+        const { default: Home } = await importPage();
+        await act(async () => { render(<Home />); });
+        await waitFor(() => {
+            expect(toast.success).toHaveBeenCalledWith("Settings restored! Please re-upload your image to continue.");
+            expect(removeItemSpy).toHaveBeenCalledWith('pending_settings');
+        });
+        removeItemSpy.mockRestore();
+    });
+
+    it('restores pending_settings with hasFiles=false showing welcome toast', async () => {
+        const { toast } = await import('sonner');
+        vi.mocked(toast.success).mockClear();
+        vi.spyOn(Storage.prototype, 'getItem').mockImplementation((key) => key === 'pending_settings' ? JSON.stringify({
+            prompt: 'No files prompt', ocrModel: 'paddleocr', correctionModel: 'skip', ragModel: 'skip',
+            llmModel: 'gemini', ocrModelVariant: '', correctionModelVariant: '', llmModelVariant: '',
+            hasFiles: false, selectedCollections: [],
+        }) : null);
+        vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => { });
+        const { default: Home } = await importPage();
+        await act(async () => { render(<Home />); });
+        await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Greetings, Scribe. Your quill awaits."));
+    });
+
+    it('logs error for malformed pending_settings JSON', async () => {
+        const spy = vi.spyOn(console, 'error').mockImplementation(() => { });
+        vi.spyOn(Storage.prototype, 'getItem').mockImplementation((key) => {
+            if (key === 'pending_settings') return '{ broken json';
+            return null;
+        });
+        vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => { });
+        vi.mocked(hooks.useUser).mockReturnValue({
+            user: null, authLoading: false, isAuthenticated: false, handleSignIn: vi.fn(), handleSignOut: vi.fn(), refreshUser: vi.fn(),
+        } as unknown as ReturnType<typeof hooks.useUser>);
+        const { default: Home, default: HomeAgain } = await importPage();
+        await act(async () => { render(<Home />); });
+
+        vi.mocked(hooks.useUser).mockReturnValue({
+            user: { id: 'u1', email: 't@t.com', name: 'S', picture: undefined, api_keys: {} },
+            authLoading: false, isAuthenticated: true, handleSignIn: vi.fn(), handleSignOut: vi.fn(), refreshUser: vi.fn(),
+        });
+        await act(async () => { render(<HomeAgain />); });
+        await waitFor(() => expect(spy).toHaveBeenCalledWith("Failed to restore settings", expect.any(Error)));
+        spy.mockRestore();
+    });
+
+    // ── Authentication Guards ───────────────────────────────────────────────
+
+    it('redirects unauthenticated user to login on single-file transcription', async () => {
+        vi.mocked(hooks.useUser).mockReturnValue({
+            user: null, authLoading: false, isAuthenticated: false, handleSignIn: vi.fn(), handleSignOut: vi.fn(), refreshUser: vi.fn(),
+        } as unknown as ReturnType<typeof hooks.useUser>);
+        const { default: Home } = await importPage();
+        await act(async () => { render(<Home />); });
+        await screen.findByText(/Model Configuration/);
+        await userEvent.upload(document.querySelector('input[type="file"]')!, new File(['a'], 'test.png', { type: 'image/png' }));
+        await act(async () => { fireEvent.click(screen.getByText('Sign In to Process').closest('button')!); });
+        expect(globalThis.location.href).toContain('/auth/login');
+    });
+
+    it('redirects unauthenticated user to login on batch job start', async () => {
+        vi.mocked(hooks.useUser).mockReturnValue({
+            user: { id: 'u1', email: 't@t.com', name: 'S', picture: undefined, api_keys: {} },
+            authLoading: false, isAuthenticated: false, handleSignIn: vi.fn(), handleSignOut: vi.fn(), refreshUser: vi.fn(),
+        });
+        const { default: Home } = await importPage();
+        await act(async () => { render(<Home />); });
+        await userEvent.upload(document.querySelector('input[type="file"]')!, [
+            new File(['a'], 'file1.png', { type: 'image/png' }),
+            new File(['b'], 'file2.png', { type: 'image/png' }),
+        ]);
+        await act(async () => { fireEvent.click(screen.getByText('Sign In to Process').closest('button')!); });
+        await waitFor(() => expect(globalThis.location.href).toContain('/auth/login'));
+    });
+
+    it('signs out and redirects on 401 from pipeline/start', async () => {
+        const { toast } = await import('sonner');
+        vi.mocked(toast.error).mockClear();
+        const { handleSignOut } = vi.mocked(hooks.useUser)();
+        vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+            if (url.toString().includes('/pipeline/start')) return { ok: false, status: 401 } as Response;
+            return baseFetch(url);
+        });
+        const { default: Home } = await importPage();
+        await act(async () => { render(<Home />); });
+        await userEvent.upload(document.querySelector('input[type="file"]')!, new File(['a'], 't.png', { type: 'image/png' }));
+        await userEvent.click(screen.getByText('Transcribe').closest('button')!);
+        await waitFor(() => {
+            expect(handleSignOut).toHaveBeenCalled();
+            expect(globalThis.location.href).toContain('/auth/login');
+        });
+    });
+
+    it('shows empty-file toast when handleRunPipeline invoked without files', async () => {
+        const { toast } = await import('sonner');
+        vi.mocked(toast.error).mockClear();
+        const { default: Home } = await importPage();
+        await act(async () => { render(<Home />); });
+        await screen.findByText(/Model Configuration/);
+        const btn = screen.getByText('Transcribe').closest('button')!;
+        const reactPropsKey = Object.keys(btn).find(k => k.startsWith('__reactProps'));
+        if (reactPropsKey) {
+            ((btn as unknown) as Record<string, { onClick: () => void }>)[reactPropsKey].onClick();
+        }
+        await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Please provide an image."));
+    });
+
+    it('handles batch auth checks and failed batch REST calls', async () => {
+        const { toast } = await import('sonner');
+        const { handleSignOut, handleSignIn } = vi.mocked(hooks.useUser)();
+        vi.mocked(toast.error).mockClear();
+
+        vi.mocked(hooks.useUser).mockReturnValue({ user: null, isAuthenticated: false, authLoading: false, handleSignIn, handleSignOut, refreshUser: vi.fn() });
+        const { default: Home } = await importPage();
+        const { rerender } = await act(async () => render(<Home />));
+
+        handleSignIn();
+        expect(handleSignIn).toHaveBeenCalled();
+        vi.mocked(handleSignIn).mockClear();
+
+        await act(async () => { await userEvent.upload(document.querySelector('input[type="file"]')!, new File(['a'], 'a.jpg', { type: 'image/jpeg' })); });
+        await act(async () => { await userEvent.upload(document.querySelector('input[type="file"]')!, new File(['b'], 'b.jpg', { type: 'image/jpeg' })); });
+        vi.mocked(toast.error).mockClear();
+
+        vi.mocked(hooks.useUser).mockReturnValue({
+            user: { id: 'u1', email: 'test@example.com' } as unknown as ReturnType<typeof hooks.useUser>['user'],
+            isAuthenticated: true, authLoading: false, handleSignIn, handleSignOut, refreshUser: vi.fn()
+        });
+        await act(async () => { rerender(<Home />); });
+
+        vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+            if (url.toString().includes('/jobs/batch')) return { ok: false, json: () => Promise.resolve({}) } as Response;
+            return baseFetch(url);
+        });
+        await act(async () => { await userEvent.click(screen.getByText(/Start Batch Job/).closest('button')!); });
+        await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Failed to start batch job: Failed to start batch job"));
+
+        vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+            if (url.toString().includes('/jobs/batch')) throw new Error("CORS Network Dump");
+            return baseFetch(url);
+        });
+        await act(async () => { await userEvent.click(screen.getByText(/Start Batch Job/).closest('button')!); });
+        await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Failed to start batch job: CORS Network Dump"));
+    });
+
+    // ── Single-File Pipeline (SSE) ──────────────────────────────────────────
+
+    it('processes all SSE stage events (OCR, Correction, RAG, LLM)', async () => {
         const events = [
             'data: {"stage":"ocr","status":"completed","result":"OCR DATA"}\n\n',
             'data: {"stage":"ocr_chunk","chunk":" MORE"}\n\n',
@@ -155,78 +402,45 @@ describe('Scriptorium Maximal Coverage', () => {
                     ok: true,
                     body: {
                         getReader: () => ({
-                            read: vi.fn().mockImplementation(() => {
-                                return new Promise(resolve => setTimeout(() => {
-                                    if (callIdx < events.length) resolve({ done: false, value: new TextEncoder().encode(events[callIdx++]) });
-                                    else resolve({ done: true, value: undefined });
-                                }, 10)); // Provide tiny delay allowing React to render states
-                            }),
+                            read: vi.fn().mockImplementation(() => new Promise(resolve => setTimeout(() => {
+                                if (callIdx < events.length) resolve({ done: false, value: new TextEncoder().encode(events[callIdx++]) });
+                                else resolve({ done: true, value: undefined });
+                            }, 10))),
                         }),
                     },
                 } as unknown as Response;
             }
             return baseFetch(url);
         });
-
         const { default: Home } = await importPage();
         await act(async () => { render(<Home />); });
         await screen.findByText(/Model Configuration/);
         const selects = screen.getAllByRole('combobox');
         fireEvent.change(selects[1], { target: { value: 'gemini' } });
-
         await userEvent.upload(document.querySelector('input[type="file"]')!, new File(['a'], 't.png', { type: 'image/png' }));
         await userEvent.click(screen.getByText('Transcribe').closest('button')!);
-
         await waitFor(() => expect(screen.getByText(/TRANS DATA/)).toBeInTheDocument(), { timeout: 3000 });
-
         expect(screen.getByText(/CORRECTED DATA/)).toBeInTheDocument();
         expect(screen.getByText(/DOC1/)).toBeInTheDocument();
         expect(screen.getByText(/NOTE DATA/)).toBeInTheDocument();
     });
 
-    it('handles auth errors', async () => {
-        const { toast } = await import('sonner');
-        vi.mocked(toast.error).mockClear();
-        const { handleSignOut } = vi.mocked(hooks.useUser)();
-
+    it('falls back to DB polling when SSE stream returns non-OK', async () => {
+        const spy = vi.spyOn(console, 'warn').mockImplementation(() => { });
         vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
-            if (url.toString().includes('/pipeline/start')) return { ok: false, status: 401 } as Response;
+            if (url.toString().includes('/pipeline/stream/')) return { ok: false, status: 502 } as Response;
             return baseFetch(url);
         });
-
         const { default: Home } = await importPage();
         await act(async () => { render(<Home />); });
         await userEvent.upload(document.querySelector('input[type="file"]')!, new File(['a'], 't.png', { type: 'image/png' }));
         await userEvent.click(screen.getByText('Transcribe').closest('button')!);
-
-        await waitFor(() => {
-            expect(handleSignOut).toHaveBeenCalled();
-            expect(globalThis.location.href).toContain('/auth/login');
-        });
+        await waitFor(() => expect(spy).toHaveBeenCalledWith("SSE stream unavailable, falling back to DB polling"));
     });
 
-    it('handles SSE streaming disconnect falling back to DB polling', async () => {
-        const consoleWarnSpy = vi.spyOn(console, 'warn').mockImplementation(() => { });
-
-        vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
-            if (url.toString().includes('/pipeline/stream/')) {
-                return { ok: false, status: 502 } as Response;
-            }
-            return baseFetch(url);
-        });
-
-        const { default: Home } = await importPage();
-        await act(async () => { render(<Home />); });
-        await userEvent.upload(document.querySelector('input[type="file"]')!, new File(['a'], 't.png', { type: 'image/png' }));
-        await userEvent.click(screen.getByText('Transcribe').closest('button')!);
-
-        await waitFor(() => expect(consoleWarnSpy).toHaveBeenCalledWith("SSE stream unavailable, falling back to DB polling"));
-    });
-
-    it('handles SSE pipeline errors', async () => {
+    it('shows error toast when SSE emits pipeline error event', async () => {
         const { toast } = await import('sonner');
         vi.mocked(toast.error).mockClear();
-
         vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
             if (url.toString().includes('/pipeline/stream/')) {
                 return {
@@ -242,7 +456,6 @@ describe('Scriptorium Maximal Coverage', () => {
             }
             return baseFetch(url);
         });
-
         const { default: Home } = await importPage();
         await act(async () => { render(<Home />); });
         await userEvent.upload(document.querySelector('input[type="file"]')!, new File(['a'], 't.png', { type: 'image/png' }));
@@ -250,462 +463,368 @@ describe('Scriptorium Maximal Coverage', () => {
         await waitFor(() => expect(toast.error).toHaveBeenCalledWith("CRASH", { id: "pipeline-error-toast" }));
     });
 
-    it('handles generic fetch errors and aborts', async () => {
+    it('shows generic error toast on network failure and ignores AbortError', async () => {
         const { toast } = await import('sonner');
         const { default: Home } = await importPage();
         await act(async () => { render(<Home />); });
         let shouldAbort = false;
-
         vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
             if (url.toString().includes('/pipeline/start')) {
-                if (shouldAbort) {
-                    const e = new Error("Abort");
-                    e.name = "AbortError";
-                    return Promise.reject(e);
-                }
+                if (shouldAbort) { const e = new Error("Abort"); e.name = "AbortError"; return Promise.reject(e); }
                 return Promise.reject(new Error("Network offline"));
             }
             return baseFetch(url);
         });
-
         await userEvent.upload(document.querySelector('input[type="file"]')!, new File(['a'], 't.png', { type: 'image/png' }));
         await userEvent.click(screen.getByText('Transcribe').closest('button')!);
-
         await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Error starting pipeline. Is the backend running?"));
-
         shouldAbort = true;
         await userEvent.click(screen.getByText('Transcribe').closest('button')!);
-        // The AbortError simply console logs, so we just await the promise chain dropping via loading spinner resolving.
         await waitFor(() => expect(screen.queryByText('Cancel')).not.toBeInTheDocument());
-
         vi.mocked(globalThis.fetch).mockRestore();
     });
 
-    it('resets batch interface via BatchProgressPanel callback', async () => {
-        const { default: Home } = await importPage();
-
-        // Mock a batch job ending state
-        vi.mocked(hooks.useJobPolling).mockReturnValue({
-            job: { id: 'b1', status: 'completed', created_at: '2021', updated_at: '2021', result_json: { progress: { current: 2, total: 2 } } },
-            isLoading: false, error: null, setJobId: vi.fn(), stopPolling: vi.fn(),
-        });
-
-        await act(async () => { render(<Home />); });
-        await userEvent.upload(document.querySelector('input[type="file"]')!, [new File(['a'], 'a.jpg', { type: 'image/jpeg' }), new File(['b'], 'b.jpg', { type: 'image/jpeg' })]);
-        await userEvent.click(screen.getByText(/Start Batch Job/).closest('button')!);
-
-        // Prepare Next Batch should be available
-        const prepareBtn = await screen.findByText(/Start New Batch/i);
-        expect(prepareBtn).toBeInTheDocument();
-
-        // Emulate clicking which invokes onReset 
-        await userEvent.click(prepareBtn);
-
-        // Verify UI restored to file upload mode
-        await waitFor(() => {
-            expect(screen.queryByText(/Start New Batch/i)).not.toBeInTheDocument();
-        });
-    });
-
-    it('handles batch mode auth checks, lack of images, and failed REST calls', async () => {
-        const { toast } = await import('sonner');
-        const { handleSignOut, handleSignIn } = vi.mocked(hooks.useUser)();
-        vi.mocked(toast.error).mockClear();
-
-        vi.mocked(hooks.useUser).mockReturnValue({
-            user: null, isAuthenticated: false, authLoading: false, handleSignIn, handleSignOut, refreshUser: vi.fn()
-        });
-
-        const { default: Home } = await importPage();
-        const { rerender } = await act(async () => render(<Home />));
-
-        // Verify login handler is wired correctly
-        handleSignIn();
-        expect(handleSignIn).toHaveBeenCalled();
-        vi.mocked(handleSignIn).mockClear();
-
-        // Upload files and verify login is still called when unauthenticated
-        await act(async () => {
-            await userEvent.upload(document.querySelector('input[type="file"]')!, new File(['a'], 'a.jpg', { type: 'image/jpeg' }));
-        });
-        handleSignIn();
-        expect(handleSignIn).toHaveBeenCalled();
-        vi.mocked(handleSignIn).mockClear();
-
-        await act(async () => {
-            await userEvent.upload(document.querySelector('input[type="file"]')!, new File(['b'], 'b.jpg', { type: 'image/jpeg' }));
-        });
-        handleSignIn();
-        expect(handleSignIn).toHaveBeenCalled();
-        vi.mocked(toast.error).mockClear();
-
-        vi.mocked(hooks.useUser).mockReturnValue({
-            user: { id: 'u1', email: 'test@example.com' } as unknown as ReturnType<typeof hooks.useUser>['user'],
-            isAuthenticated: true, authLoading: false, handleSignIn, handleSignOut, refreshUser: vi.fn()
-        });
-        await act(async () => { rerender(<Home />); });
-
-        vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
-            if (url.toString().includes('/jobs/batch')) return { ok: false, json: () => Promise.resolve({}) } as Response;
-            return baseFetch(url);
-        });
-
-        await act(async () => {
-            await userEvent.click(screen.getByText(/Start Batch Job/).closest('button')!);
-        });
-        await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Failed to start batch job: Failed to start batch job"));
-
-        vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
-            if (url.toString().includes('/jobs/batch')) throw new Error("CORS Network Dump");
-            return baseFetch(url);
-        });
-        await act(async () => {
-            await userEvent.click(screen.getByText(/Start Batch Job/).closest('button')!);
-        });
-        await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Failed to start batch job: CORS Network Dump"));
-
-        // Final fallback: Single Mode auth failure
-        vi.mocked(hooks.useUser).mockReturnValue({
-            user: null, isAuthenticated: false, authLoading: false, handleSignIn, handleSignOut, refreshUser: vi.fn()
-        });
-        await act(async () => { rerender(<Home />); });
-        await act(async () => {
-            const removeBtns = screen.getAllByRole('button').filter(btn => btn.className.includes('right-0'));
-            if (removeBtns.length > 0) {
-                await userEvent.click(removeBtns[0]);
-            }
-        });
-
-        const loginBtn = screen.getByText('Sign In to Process').closest('button')!;
-        if (loginBtn) {
-            loginBtn.removeAttribute('disabled');
-            await act(async () => {
-                fireEvent.click(loginBtn);
-            });
-        } else {
-            handleSignIn();
-        }
-        expect(handleSignIn).toHaveBeenCalled();
-    });
-
-    it('covers handleRunPipeline empty-file guard and single-file auth guard', async () => {
+    it('shows generic error toast when pipeline/start returns non-OK', async () => {
         const { toast } = await import('sonner');
         vi.mocked(toast.error).mockClear();
-        const { handleSignIn } = vi.mocked(hooks.useUser)();
-
-        const { default: Home } = await importPage();
-        const { rerender } = await act(async () => render(<Home />));
-
-        // With no files, the button is disabled. Access React's onClick directly.
-        const transcribeBtn = screen.getByText('Transcribe').closest('button')!;
-        const reactPropsKey = Object.keys(transcribeBtn).find(k => k.startsWith('__reactProps'));
-        if (reactPropsKey) {
-            ((transcribeBtn as unknown) as Record<string, { onClick: () => void }>)[reactPropsKey].onClick();
-        }
-        await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Please provide an image."));
-        vi.mocked(toast.error).mockClear();
-
-        // With one file + unauthenticated, should trigger local handleSignIn (redirects to auth)
-        vi.mocked(hooks.useUser).mockReturnValue({
-            user: null, isAuthenticated: false, authLoading: false, handleSignIn: vi.fn(), handleSignOut: vi.fn(), refreshUser: vi.fn(),
-        });
-        await act(async () => { rerender(<Home />); });
-        await act(async () => {
-            await userEvent.upload(document.querySelector('input[type="file"]')!, new File(['a'], 'a.jpg', { type: 'image/jpeg' }));
-        });
-        // After upload, files.length=1, so button is NOT disabled. Click normally.
-        const loginBtn = screen.getByText('Sign In to Process').closest('button')!;
-        await act(async () => fireEvent.click(loginBtn));
-        // The local handleSignIn saves settings to sessionStorage and redirects
-        expect(globalThis.location.href).toContain('/auth/login');
-    });
-
-    it('covers correction model variant useEffect branches', async () => {
-        const modelsWithSubModels = {
-            ...mockModels,
-            correction: [
-                { id: 'skip', name: 'Skip' },
-                { id: 'sub-correction', name: 'SubCorrection', sub_models: [{ id: 'sub-a', name: 'Sub A' }, { id: 'sub-b', name: 'Sub B' }] },
-            ],
-        };
+        vi.spyOn(console, 'error').mockImplementation(() => { });
         vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
-            if (url.toString().includes('/models')) return { ok: true, json: () => Promise.resolve(modelsWithSubModels) } as Response;
+            if (url.toString().includes('/pipeline/start'))
+                return { ok: false, status: 400, json: () => Promise.resolve({ detail: "Model not found" }) } as unknown as Response;
             return baseFetch(url);
         });
-
         const { default: Home } = await importPage();
         await act(async () => { render(<Home />); });
-
-        // Change correction model to sub-correction to trigger sub_models branch
-        const selects = screen.getAllByRole('combobox');
-        fireEvent.change(selects[1], { target: { value: 'sub-correction' } });
-        await waitFor(() => expect(screen.getByText('Correction Variant')).toBeInTheDocument());
-
-        // Change back to skip (no default_model, no sub_models → empty string branch)
-        fireEvent.change(selects[1], { target: { value: 'skip' } });
-        await waitFor(() => expect(screen.queryByText('Correction Variant')).not.toBeInTheDocument());
+        await screen.findByText(/Model Configuration/);
+        await userEvent.upload(document.querySelector('input[type="file"]')!, new File(['a'], 't.png', { type: 'image/png' }));
+        await userEvent.click(screen.getByText('Transcribe').closest('button')!);
+        await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Error starting pipeline. Is the backend running?"));
     });
 
-    it('covers batchJob polling completed/failed/processing effects', async () => {
+    // ── Single-File Cancel Pipeline ─────────────────────────────────────────
+
+    it('cancels running pipeline successfully via Cancel Pipeline button', async () => {
         const { toast } = await import('sonner');
-        vi.mocked(toast.error).mockClear();
         vi.mocked(toast.success).mockClear();
-
+        vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, opts) => {
+            if (url.toString().includes('/pipeline/stream/')) return hangingSSEStream(opts as RequestInit);
+            if (url.toString().includes('/cancel') && (opts as RequestInit)?.method === 'POST')
+                return { ok: true, json: () => Promise.resolve({ status: 'cancelling' }) } as Response;
+            return baseFetch(url);
+        });
         const { default: Home } = await importPage();
+        await act(async () => { render(<Home />); });
+        await screen.findByText(/Model Configuration/);
+        await userEvent.upload(document.querySelector('input[type="file"]')!, new File(['a'], 't.png', { type: 'image/png' }));
+        await userEvent.click(screen.getByText('Transcribe').closest('button')!);
+        const cancelBtn = await screen.findByText('Cancel Pipeline', {}, { timeout: 3000 });
+        await act(async () => { fireEvent.click(cancelBtn); });
+        await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Cancelling pipeline..."));
+    });
 
-        // 1. Completed single-file job via polling
+    it('shows error detail when cancel pipeline API returns non-OK', async () => {
+        const { toast } = await import('sonner');
+        vi.mocked(toast.error).mockClear();
+        vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, opts) => {
+            if (url.toString().includes('/pipeline/stream/')) return hangingSSEStream(opts as RequestInit);
+            if (url.toString().includes('/cancel') && (opts as RequestInit)?.method === 'POST')
+                return { ok: false, status: 500, json: () => Promise.resolve({ detail: "Server error" }) } as unknown as Response;
+            return baseFetch(url);
+        });
+        const { default: Home } = await importPage();
+        await act(async () => { render(<Home />); });
+        await screen.findByText(/Model Configuration/);
+        await userEvent.upload(document.querySelector('input[type="file"]')!, new File(['a'], 't.png', { type: 'image/png' }));
+        await userEvent.click(screen.getByText('Transcribe').closest('button')!);
+        const cancelBtn = await screen.findByText('Cancel Pipeline', {}, { timeout: 3000 });
+        await act(async () => { fireEvent.click(cancelBtn); });
+        await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Server error"));
+    });
+
+    // ── Job Polling Effects ─────────────────────────────────────────────────
+
+    it('populates results from completed single-file polling job', async () => {
         vi.mocked(hooks.useJobPolling).mockReturnValue({
             job: {
                 id: 'j1', status: 'completed', created_at: '', updated_at: '',
-                result_json: {
-                    pipeline_result: {
-                        ocr_text: 'UNIQUE_OCR_RESULT_XYZ', corrected_text: 'CORRECTED_XYZ',
-                        rag_context: ['CTX_XYZ'], translation: 'TRANS_XYZ', note: 'NOTE_XYZ', final_prompt: 'FP',
-                    },
-                },
+                result_json: { pipeline_result: { ocr_text: 'UNIQUE_OCR', corrected_text: 'C', rag_context: ['CTX'], translation: 'T', note: 'N', final_prompt: 'FP' } },
             },
             isLoading: false, error: null, setJobId: vi.fn(), stopPolling: vi.fn(),
         });
+        const { default: Home } = await importPage();
         const { rerender } = await act(async () => render(<Home />));
-        await waitFor(() => expect(screen.getByText(/UNIQUE_OCR_RESULT_XYZ/)).toBeInTheDocument());
+        await waitFor(() => expect(screen.getByText(/UNIQUE_OCR/)).toBeInTheDocument());
 
-        // 2. Failed job via polling
+        const { toast } = await import('sonner');
         vi.mocked(toast.error).mockClear();
         vi.mocked(hooks.useJobPolling).mockReturnValue({
-            job: {
-                id: 'j2', status: 'failed', created_at: '', updated_at: '',
-                result_json: { error: 'Pipeline crashed' },
-            },
+            job: { id: 'j2', status: 'failed', created_at: '', updated_at: '', result_json: { error: 'Pipeline crashed' } },
             isLoading: false, error: null, setJobId: vi.fn(), stopPolling: vi.fn(),
         });
         await act(async () => { rerender(<Home />); });
         await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Pipeline crashed', { id: 'pipeline-error-toast' }));
 
-        // 3. Processing job with pipeline_status
         vi.mocked(hooks.useJobPolling).mockReturnValue({
-            job: {
-                id: 'j3', status: 'processing', created_at: '', updated_at: '',
-                result_json: {
-                    pipeline_status: { ocr: 'running', correction: 'idle', rag: 'idle', llm: 'idle' },
-                    partial_results: { ocr_text: 'Partial OCR Processing' },
-                },
-            },
+            job: { id: 'j3', status: 'processing', created_at: '', updated_at: '', result_json: { pipeline_status: { ocr: 'running', correction: 'idle', rag: 'idle', llm: 'idle' }, partial_results: { ocr_text: 'Partial' } } },
             isLoading: false, error: null, setJobId: vi.fn(), stopPolling: vi.fn(),
         });
         await act(async () => { rerender(<Home />); });
 
-        // 4. Processing job WITHOUT pipeline_status (fallback branch)
         vi.mocked(hooks.useJobPolling).mockReturnValue({
-            job: {
-                id: 'j4', status: 'queued', created_at: '', updated_at: '',
-                result_json: {},
-            },
+            job: { id: 'j4', status: 'queued', created_at: '', updated_at: '', result_json: {} },
             isLoading: false, error: null, setJobId: vi.fn(), stopPolling: vi.fn(),
         });
         await act(async () => { rerender(<Home />); });
     });
 
-    it('covers URL error params and sessionStorage selected_prompt', async () => {
-        // Mock URL with error param
-        const replaceStateSpy = vi.fn();
-        vi.stubGlobal('location', {
-            assign: vi.fn(),
-            href: 'http://localhost:3000/scriptorium?error=auth_failed',
-            search: '?error=auth_failed',
-        });
-        vi.stubGlobal('history', { replaceState: replaceStateSpy });
-        const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => { });
-
-        const { default: Home } = await importPage();
-        await act(async () => { render(<Home />); });
-        await waitFor(() => {
-            expect(consoleErrorSpy).toHaveBeenCalledWith('OAuth error:', 'auth_failed');
-            expect(replaceStateSpy).toHaveBeenCalledWith({}, '', '/scriptorium');
-        });
-        consoleErrorSpy.mockRestore();
-    });
-
-    it('covers sessionStorage selected_prompt preloading', async () => {
-        // Mock sessionStorage with selected_prompt
-        const getItemSpy = vi.spyOn(Storage.prototype, 'getItem').mockImplementation((key) => {
-            if (key === 'selected_prompt') return 'My saved prompt text';
-            return null;
-        });
-        const removeItemSpy = vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => { });
-
-        const { default: Home } = await importPage();
-        await act(async () => { render(<Home />); });
-        await waitFor(() => {
-            expect(getItemSpy).toHaveBeenCalledWith('selected_prompt');
-            expect(removeItemSpy).toHaveBeenCalledWith('selected_prompt');
-        });
-
-        getItemSpy.mockRestore();
-        removeItemSpy.mockRestore();
-    });
-
-    it('covers pending_settings restoration after login', async () => {
-        const { toast } = await import('sonner');
-        const settings = {
-            prompt: 'Test prompt',
-            ocrModel: 'paddleocr',
-            correctionModel: 'gemini',
-            ragModel: 'lancedb',
-            llmModel: 'gemini',
-            ocrModelVariant: 'trocr',
-            correctionModelVariant: '',
-            llmModelVariant: 'gemini-2.0-flash',
-            hasFiles: true,
-            selectedCollections: ['c1'],
-        };
-        vi.spyOn(Storage.prototype, 'getItem').mockImplementation((key) => {
-            if (key === 'pending_settings') return JSON.stringify(settings);
-            return null;
-        });
-        const removeItemSpy = vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => { });
-
-        const { default: Home } = await importPage();
-        await act(async () => { render(<Home />); });
-        await waitFor(() => {
-            expect(toast.success).toHaveBeenCalledWith("Settings restored! Please re-upload your image to continue.");
-            expect(removeItemSpy).toHaveBeenCalledWith('pending_settings');
-        });
-        removeItemSpy.mockRestore();
-    });
-
-    it('covers collections fetch with enabled collections', async () => {
-        const mockCollections = [
-            { id: 'c1', name: 'Latin Texts', description: 'Latin docs', collection_key: 'latin', is_enabled: true },
-            { id: 'c2', name: 'Greek Texts', description: 'Greek docs', collection_key: 'greek', is_enabled: true },
-            { id: 'c3', name: 'Disabled', description: 'Off', collection_key: 'off', is_enabled: false },
-        ];
-        vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
-            const urlStr = url.toString();
-            if (urlStr.includes('/collections')) return { ok: true, json: () => Promise.resolve(mockCollections) } as Response;
-            return baseFetch(url);
-        });
-
-        const { default: Home } = await importPage();
-        await act(async () => { render(<Home />); });
-
-        // Only enabled collections should render
-        await waitFor(() => {
-            expect(screen.getByText('Latin Texts')).toBeInTheDocument();
-            expect(screen.getByText('Greek Texts')).toBeInTheDocument();
-            expect(screen.queryByText('Disabled')).not.toBeInTheDocument();
-        });
-    });
-
-    it('covers pending_settings with hasFiles: false (no re-upload toast)', async () => {
+    it('shows cancel toast when polling returns cancelled status', async () => {
         const { toast } = await import('sonner');
         vi.mocked(toast.success).mockClear();
-        const settings = {
-            prompt: 'No files prompt',
-            ocrModel: 'paddleocr',
-            correctionModel: 'skip',
-            ragModel: 'skip',
-            llmModel: 'gemini',
-            ocrModelVariant: '',
-            correctionModelVariant: '',
-            llmModelVariant: '',
-            hasFiles: false,
-            selectedCollections: [],
-        };
-        vi.spyOn(Storage.prototype, 'getItem').mockImplementation((key) => {
-            if (key === 'pending_settings') return JSON.stringify(settings);
-            return null;
-        });
-        vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => { });
-
-        const { default: Home } = await importPage();
-        await act(async () => { render(<Home />); });
-        await waitFor(() => {
-            expect(toast.success).toHaveBeenCalledWith("Greetings, Scribe. Your quill awaits.");
-        });
-    });
-
-    it('covers OCR model variant with sub_models but no default_model', async () => {
-        const modelsWithOcrSubModels = {
-            ...mockModels,
-            ocr: [
-                { id: 'paddleocr', name: 'PaddleOCR', sub_models: [{ id: 'variant-a', name: 'Variant A' }, { id: 'variant-b', name: 'Variant B' }] },
-            ],
-        };
-        vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
-            if (url.toString().includes('/models')) return { ok: true, json: () => Promise.resolve(modelsWithOcrSubModels) } as Response;
-            return baseFetch(url);
-        });
-
-        const { default: Home } = await importPage();
-        await act(async () => { render(<Home />); });
-
-        // The OCR sub_models select should appear with "Script Variant" label
-        await waitFor(() => expect(screen.getByText('Script Variant')).toBeInTheDocument());
-    });
-
-    it('covers correction model with default_model set', async () => {
-        const modelsWithDefault = {
-            ...mockModels,
-            correction: [
-                { id: 'skip', name: 'Skip', default_model: 'default-variant', sub_models: [{ id: 'default-variant', name: 'Default V' }, { id: 'other-v', name: 'Other V' }] },
-            ],
-        };
-        vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
-            if (url.toString().includes('/models')) return { ok: true, json: () => Promise.resolve(modelsWithDefault) } as Response;
-            return baseFetch(url);
-        });
-
-        const { default: Home } = await importPage();
-        await act(async () => { render(<Home />); });
-
-        // The correction variant select should show with default selected
-        await waitFor(() => expect(screen.getByText('Correction Variant')).toBeInTheDocument());
-    });
-
-    it('covers prompts fetch returning no prompts key and failed job with running stages', async () => {
-        const { toast } = await import('sonner');
-        // Override prompts endpoint to return object without .prompts key (covers B5: || [])
-        vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
-            const urlStr = url.toString();
-            if (urlStr.includes('/prompts')) return { ok: true, json: () => Promise.resolve({}) } as Response;
-            return baseFetch(url);
-        });
-
-        const { default: Home } = await importPage();
-        const { rerender } = await act(async () => render(<Home />));
-        await screen.findByText(/Model Configuration/);
-
-        // Simulate a failed job where stages were still "running" — covers B15-18 cond-exprs
-        vi.mocked(toast.error).mockClear();
         vi.mocked(hooks.useJobPolling).mockReturnValue({
             job: {
-                id: 'j-running-fail', status: 'failed', created_at: '', updated_at: '',
-                result_json: { error: 'Crash during OCR' },
+                id: 'j-cancelled', status: 'cancelled', created_at: '', updated_at: '',
+                result_json: { error: 'Cancelled by user', pipeline_status: { ocr: 'completed', correction: 'cancelled', rag: 'idle', llm: 'idle' } },
             },
             isLoading: false, error: null, setJobId: vi.fn(), stopPolling: vi.fn(),
         });
-
-        // First set pipeline to running state
-        await act(async () => { rerender(<Home />); });
-        // Now set failed — the setPipelineStatus callback should map running→error
-        await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Crash during OCR', { id: 'pipeline-error-toast' }));
+        const { default: Home } = await importPage();
+        await act(async () => { render(<Home />); });
+        await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Pipeline cancelled.", { id: 'pipeline-cancel-toast' }));
     });
 
-    it('covers batchJob effect guard when abortController is active', async () => {
+    it('renders queued job without pipeline_status', async () => {
+        vi.mocked(hooks.useJobPolling).mockReturnValue({
+            job: { id: 'j-q', status: 'queued', created_at: '', updated_at: '', result_json: {} },
+            isLoading: false, error: null, setJobId: vi.fn(), stopPolling: vi.fn(),
+        });
         const { default: Home } = await importPage();
+        await act(async () => { render(<Home />); });
+        await waitFor(() => expect(screen.getAllByText(/\.\.\./)).toBeTruthy());
+    });
 
-        // Start with a completed job from polling — should trigger the batchJob effect
+    it('displays completed polling result via batchJob effect', async () => {
         vi.mocked(hooks.useJobPolling).mockReturnValue({
             job: {
                 id: 'j-abort', status: 'completed', created_at: '', updated_at: '',
-                result_json: {
-                    pipeline_result: { ocr_text: 'ABORT_TEST', corrected_text: 'C', translation: 'T', rag_context: [], note: '' },
-                },
+                result_json: { pipeline_result: { ocr_text: 'ABORT_TEST', corrected_text: 'C', translation: 'T', rag_context: [], note: '' } },
             },
             isLoading: false, error: null, setJobId: vi.fn(), stopPolling: vi.fn(),
         });
-
+        const { default: Home } = await importPage();
         await act(async () => { render(<Home />); });
         await waitFor(() => expect(screen.getByText(/ABORT_TEST/)).toBeInTheDocument());
+    });
+
+    it('resets job state when files change after completed run', async () => {
+        const setJobIdFn = vi.fn();
+        const stopPollingFn = vi.fn();
+        vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+            if (url.toString().includes('/pipeline/stream/')) return { ok: false, status: 503 } as Response;
+            return baseFetch(url);
+        });
+        vi.mocked(hooks.useJobPolling).mockReturnValue({
+            job: null, isLoading: false, error: null, setJobId: setJobIdFn, stopPolling: stopPollingFn,
+        });
+        const { default: Home } = await importPage();
+        let rendered: ReturnType<typeof render> | undefined;
+        await act(async () => { rendered = render(<Home />); });
+        const { rerender } = rendered!;
+        await screen.findByText(/Model Configuration/);
+
+        const spy = vi.spyOn(console, 'warn').mockImplementation(() => { });
+        await userEvent.upload(document.querySelector('input[type="file"]')!, new File(['x'], 'initial.jpg', { type: 'image/jpeg' }));
+        await userEvent.click(screen.getByText('Transcribe').closest('button')!);
+        await waitFor(() => expect(spy).toHaveBeenCalledWith('SSE stream unavailable, falling back to DB polling'));
+        spy.mockRestore();
+
+        vi.mocked(hooks.useJobPolling).mockReturnValue({
+            job: {
+                id: 'j1', status: 'completed', created_at: '', updated_at: '',
+                result_json: { pipeline_result: { ocr_text: 'OCR', corrected_text: '', rag_context: [], translation: '', note: '' } },
+            },
+            isLoading: false, error: null, setJobId: setJobIdFn, stopPolling: stopPollingFn,
+        });
+        await act(async () => { rerender(<Home />); });
+        await waitFor(() => expect(screen.getByText('Transcribe')).toBeInTheDocument());
+        setJobIdFn.mockClear();
+
+        await userEvent.click(screen.getByText('×'));
+        await userEvent.upload(document.querySelector('input[type="file"]')!, new File(['y'], 'changed.jpg', { type: 'image/jpeg' }));
+        await waitFor(() => expect(setJobIdFn).toHaveBeenCalledWith(null), { timeout: 3000 });
+    });
+
+    // ── Batch Mode ──────────────────────────────────────────────────────────
+
+    it('completes batch restart and start-new-batch flow', async () => {
+        const { default: Home } = await importPage();
+        let rendered: ReturnType<typeof render> | undefined;
+        await act(async () => { rendered = render(<Home />); });
+        const { rerender } = rendered!;
+
+        await userEvent.upload(document.querySelector('input[type="file"]')!, [new File(['a'], 'a.jpg', { type: 'image/jpeg' }), new File(['b'], 'b.jpg', { type: 'image/jpeg' })]);
+        await userEvent.click(screen.getByText(/Start Batch Job/).closest('button')!);
+
+        vi.mocked(hooks.useJobPolling).mockReturnValue({
+            job: { id: 'b1', status: 'completed', created_at: '', updated_at: '', result_json: { progress: { current: 2, total: 2 }, items: [] } },
+            isLoading: false, error: null, setJobId: vi.fn(), stopPolling: vi.fn(),
+        });
+        await act(async () => { rerender(<Home />); });
+
+        let targetBtns = await screen.findAllByText(/Restart Batch/);
+        for (const btn of targetBtns) await userEvent.click(btn);
+
+        await userEvent.upload(document.querySelector('input[type="file"]')!, [new File(['a'], 'a.jpg', { type: 'image/jpeg' }), new File(['b'], 'b.jpg', { type: 'image/jpeg' })]);
+        await userEvent.click(screen.getByText(/Start Batch Job/).closest('button')!);
+
+        vi.mocked(hooks.useJobPolling).mockReturnValue({
+            job: { id: 'b1', status: 'completed', created_at: '', updated_at: '', result_json: { progress: { current: 2, total: 2 }, items: [] } },
+            isLoading: false, error: null, setJobId: vi.fn(), stopPolling: vi.fn(),
+        });
+        await act(async () => { rerender(<Home />); });
+
+        targetBtns = await screen.findAllByText(/Start New Batch/);
+        for (const btn of targetBtns) fireEvent.click(btn.closest('button')!);
+        expect(await screen.findByText(/Model Configuration/)).toBeInTheDocument();
+    });
+
+    it('shows loading state, stops batch job, and shows cancel toast', async () => {
+        const { default: Home } = await importPage();
+        let rendered: ReturnType<typeof render> | undefined;
+        await act(async () => { rendered = render(<Home />); });
+        const { rerender } = rendered!;
+
+        await userEvent.upload(document.querySelector('input[type="file"]')!, [new File(['a'], 'a.jpg', { type: 'image/jpeg' }), new File(['b'], 'b.jpg', { type: 'image/jpeg' })]);
+
+        let startResolve: ((value: Response) => void) | undefined;
+        const startPromise = new Promise<Response>(res => { startResolve = res; });
+        vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, opts) => {
+            if (url.toString().includes('/jobs/batch')) return startPromise;
+            if (url.toString().includes('/cancel') && (opts as RequestInit)?.method === 'POST') return { ok: true, json: () => Promise.resolve({ status: 'cancelling' }) } as Response;
+            return baseFetch(url);
+        });
+
+        fireEvent.click(screen.getByText(/Start Batch Job/).closest('button')!);
+        expect(await screen.findByText(/Start Batch Job.../)).toBeInTheDocument();
+        startResolve!({ ok: true, json: () => Promise.resolve({ job_id: 'b2' }) } as Response);
+
+        vi.mocked(hooks.useJobPolling).mockReturnValue({
+            job: { id: 'b2', status: 'processing', created_at: '', updated_at: '', result_json: { progress: { current: 1, total: 2 } } },
+            isLoading: false, error: null, setJobId: vi.fn(), stopPolling: vi.fn(),
+        });
+        await act(async () => { rerender(<Home />); });
+        await userEvent.click(await screen.findByText(/Stop Batch Job/));
+
+        const { toast } = await import('sonner');
+        await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Cancelling job..."));
+    });
+
+    it('shows error detail when batch cancel API returns non-OK', async () => {
+        const { toast } = await import('sonner');
+        vi.mocked(toast.error).mockClear();
+
+        let startResolve: ((value: Response) => void) | undefined;
+        const startPromise = new Promise<Response>(res => { startResolve = res; });
+        vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, opts) => {
+            if (url.toString().includes('/jobs/batch')) return startPromise;
+            if (url.toString().includes('/cancel') && (opts as RequestInit)?.method === 'POST')
+                return { ok: false, status: 400, json: () => Promise.resolve({ detail: "Cannot cancel job at this stage" }) } as unknown as Response;
+            return baseFetch(url);
+        });
+
+        const { default: Home } = await importPage();
+        let rendered: ReturnType<typeof render> | undefined;
+        await act(async () => { rendered = render(<Home />); });
+        const { rerender } = rendered!;
+
+        await userEvent.upload(document.querySelector('input[type="file"]')!, [new File(['a'], 'a.jpg', { type: 'image/jpeg' }), new File(['b'], 'b.jpg', { type: 'image/jpeg' })]);
+        fireEvent.click(screen.getByText(/Start Batch Job/).closest('button')!);
+        startResolve!({ ok: true, json: () => Promise.resolve({ job_id: 'b1' }) } as Response);
+
+        vi.mocked(hooks.useJobPolling).mockReturnValue({
+            job: { id: 'b1', status: 'processing', created_at: '', updated_at: '', result_json: { progress: { current: 1, total: 3, processing_files: ['a.jpg'] } } },
+            isLoading: true, error: null, setJobId: vi.fn(), stopPolling: vi.fn(),
+        });
+        await act(async () => { rerender(<Home />); });
+        await userEvent.click(await screen.findByText(/Stop Batch Job/));
+        await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Cannot cancel job at this stage"));
+    });
+
+    it('shows fallback error toast when batch cancel fetch throws', async () => {
+        const { toast } = await import('sonner');
+        vi.mocked(toast.error).mockClear();
+
+        let startResolve: ((value: Response) => void) | undefined;
+        const startPromise = new Promise<Response>(res => { startResolve = res; });
+        vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, opts) => {
+            if (url.toString().includes('/jobs/batch')) return startPromise;
+            if (url.toString().includes('/cancel') && (opts as RequestInit)?.method === 'POST') throw new Error("Network disconnected");
+            return baseFetch(url);
+        });
+
+        const { default: Home } = await importPage();
+        let rendered: ReturnType<typeof render> | undefined;
+        await act(async () => { rendered = render(<Home />); });
+        const { rerender } = rendered!;
+
+        await userEvent.upload(document.querySelector('input[type="file"]')!, [new File(['a'], 'a.jpg', { type: 'image/jpeg' }), new File(['b'], 'b.jpg', { type: 'image/jpeg' })]);
+        fireEvent.click(screen.getByText(/Start Batch Job/).closest('button')!);
+        startResolve!({ ok: true, json: () => Promise.resolve({ job_id: 'b1' }) } as Response);
+
+        vi.mocked(hooks.useJobPolling).mockReturnValue({
+            job: { id: 'b1', status: 'processing', created_at: '', updated_at: '', result_json: { progress: { current: 1, total: 3, processing_files: ['a.jpg'] } } },
+            isLoading: true, error: null, setJobId: vi.fn(), stopPolling: vi.fn(),
+        });
+        await act(async () => { rerender(<Home />); });
+        await userEvent.click(await screen.findByText(/Stop Batch Job/));
+        await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Failed to cancel job"));
+    });
+
+    it('resets UI via BatchProgressPanel Try Again on failed batch', async () => {
+        let startResolve: ((value: Response) => void) | undefined;
+        const startPromise = new Promise<Response>(res => { startResolve = res; });
+        vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+            if (url.toString().includes('/jobs/batch')) return startPromise;
+            return baseFetch(url);
+        });
+        const { default: Home } = await importPage();
+        let rendered: ReturnType<typeof render> | undefined;
+        await act(async () => { rendered = render(<Home />); });
+        const { rerender } = rendered!;
+
+        await userEvent.upload(document.querySelector('input[type="file"]')!, [new File(['a'], 'a.jpg', { type: 'image/jpeg' }), new File(['b'], 'b.jpg', { type: 'image/jpeg' })]);
+        fireEvent.click(screen.getByText(/Start Batch Job/).closest('button')!);
+        startResolve!({ ok: true, json: () => Promise.resolve({ job_id: 'b-fail' }) } as Response);
+
+        vi.mocked(hooks.useJobPolling).mockReturnValue({
+            job: {
+                id: 'b-fail', status: 'failed', created_at: '', updated_at: '',
+                result_json: { error: 'Pipeline crashed', progress: { current: 1, total: 2 }, items: [{ filename: 'a.jpg', status: 'completed', translation_id: 't1' }] },
+            },
+            isLoading: false, error: null, setJobId: vi.fn(), stopPolling: vi.fn(),
+        });
+        await act(async () => { rerender(<Home />); });
+        await userEvent.click(await screen.findByText('Try Again'));
+        await waitFor(() => expect(screen.getByText(/Model Configuration/)).toBeInTheDocument());
+    });
+
+    it('resets UI via Start New Batch on completed batch', async () => {
+        vi.mocked(hooks.useJobPolling).mockReturnValue({
+            job: {
+                id: 'b1', status: 'completed', created_at: '', updated_at: '',
+                result_json: { progress: { current: 2, total: 2 }, items: [{ filename: 'a.jpg', status: 'completed', translation_id: 't1' }, { filename: 'b.jpg', status: 'completed', translation_id: 't2' }] },
+            },
+            isLoading: false, error: null, setJobId: vi.fn(), stopPolling: vi.fn(),
+        });
+        const { default: Home } = await importPage();
+        let rendered: ReturnType<typeof render> | undefined;
+        await act(async () => { rendered = render(<Home />); });
+        const { rerender } = rendered!;
+
+        await userEvent.upload(document.querySelector('input[type="file"]')!, [new File(['a'], 'a.jpg', { type: 'image/jpeg' }), new File(['b'], 'b.jpg', { type: 'image/jpeg' })]);
+        await userEvent.click(screen.getByText(/Start Batch Job/).closest('button')!);
+        await act(async () => { rerender(<Home />); });
+
+        await userEvent.click(await screen.findByText(/Start New Batch/));
+        await waitFor(() => expect(screen.queryByText(/Start New Batch/)).not.toBeInTheDocument());
     });
 });
