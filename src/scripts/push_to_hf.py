@@ -6,7 +6,7 @@ from huggingface_hub import login
 
 # Configuration
 DATA_FILE = "data_unified.jsonl"
-REPO_ID = "wnkh/interpres-medieval-latin"
+REPO_ID = "wnkh/IRC"
 
 
 def load_data():

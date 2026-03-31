@@ -20,7 +20,7 @@ def test_init_valid_yayamomt():
 
 def test_init_valid_wnkh():
     srv = CorrectionService("byt5-wnkh")
-    assert srv.repo_id == "wnkh/interpres-ocr-correction"
+    assert srv.repo_id == "wnkh/IOC"
 
 
 def test_init_all_known_variants():
@@ -94,7 +94,7 @@ async def test_correct_modal_exception(mock_get_service):
 def test_factory_byt5_returns_correction_service():
     srv = get_correction_service("byt5", "byt5-wnkh")
     assert isinstance(srv, CorrectionService)
-    assert srv.repo_id == "wnkh/interpres-ocr-correction"
+    assert srv.repo_id == "wnkh/IOC"
 
 
 def test_factory_skip_returns_skip_service():

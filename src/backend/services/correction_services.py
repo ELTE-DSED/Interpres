@@ -13,7 +13,7 @@ logger = logging.getLogger(__name__)
 # Maps sub-model ID to HuggingFace repo
 BYT5_VARIANTS = {
     "byt5-yayamomt": "yayamomt/byt5-medieval-ocr-correction",
-    "byt5-wnkh": "wnkh/interpres-ocr-correction",
+    "byt5-wnkh": "wnkh/IOC",
 }
 
 

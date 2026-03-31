@@ -1,7 +1,7 @@
 """
 Unified Ingestion Script — builds the two default LanceDB collections:
 
-  1. latin_dictionary  ← wnkh/interpres-medieval-latin (all configs)
+  1. latin_dictionary  ← wnkh/IRC (all configs)
   2. latin_texts       ← grosenthal + tridis parallel corpora
 
 Embeddings are generated via Modal (EmbeddingProcessor).
@@ -20,10 +20,10 @@ BATCH_SIZE = 256
 MAX_CONCURRENT = 10  # Modal GPU limit
 
 # ---------------------------------------------------------------------------
-# 1. Latin Dictionary — wnkh/interpres-medieval-latin (prebuilt dataset)
+# 1. Latin Dictionary — wnkh/IRC (prebuilt dataset)
 # ---------------------------------------------------------------------------
 
-DICTIONARY_DATASET = "wnkh/interpres-medieval-latin"
+DICTIONARY_DATASET = "wnkh/IRC"
 DICTIONARY_TABLE = "latin_dictionary"
 
 

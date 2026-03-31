@@ -342,7 +342,7 @@ class QwenService:
 
 @app.cls(gpu="T4", timeout=600, scaledown_window=60)
 class CorrectionService:
-    DEFAULT_MODEL = "wnkh/interpres-ocr-correction"
+    DEFAULT_MODEL = "wnkh/IOC"
     MAX_LENGTH = 512
     NUM_BEAMS = 4
 
