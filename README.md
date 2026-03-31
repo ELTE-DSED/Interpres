@@ -237,7 +237,7 @@ uv run python src/scripts/ingest.py
 ```
 
 This script:
-1. Loads the `wnkh/interpres-medieval-latin` dataset from Hugging Face (Latin dictionary).
+1. Loads the `wnkh/IRC` dataset from Hugging Face (Latin dictionary).
 2. Loads the `grosenthal/latin_english_parallel` and `magistermilitum/tridis_translate_la_en` parallel corpora.
 3. Generates embeddings via the Modal EmbeddingService.
 4. Stores everything in a local LanceDB directory.
@@ -459,7 +459,7 @@ Interpres/
 |   |   |   +-- models.py                    # Pipeline configuration models
 |   |   |-- utils/
 |   |   |   +-- text_processing.py           # Text chunking and normalization
-|   |   +-- tests/                           # Pytest test suite (131 tests, 95% coverage)
+|   |   +-- tests/                           # Pytest test suite (216 tests, 97% coverage)
 |   |
 |   |-- frontend/
 |   |   |-- Dockerfile                       # Multi-stage Node.js 20 build
