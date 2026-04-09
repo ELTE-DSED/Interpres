@@ -56,6 +56,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Interpres API", lifespan=lifespan)
 
+
 # Trust Railway's reverse proxy headers (fixes https:// in url_for behind proxy)
 app.add_middleware(ProxyHeadersMiddleware, trusted_hosts="*")
 
